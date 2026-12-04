@@ -90,14 +90,22 @@
       const files = [...(e.target.files || [])];
       for (const file of files) {
         try {
-          const { src, name } = await L.compressUploadedImage(file);
-          L.addImageObjectToScene(src, name, 'torn');
+          const { src, name, hasTransparency } = await L.compressUploadedImage(file);
+          L.addImageObjectToScene(src, name, hasTransparency ? 'none' : 'torn');
         } catch (_) {
           L.showToast('Không thể đọc ảnh: ' + file.name);
         }
       }
       e.target.value = '';
     };
+
+    if (document.getElementById('inpImportImgPack')) {
+      document.getElementById('inpImportImgPack').onchange = (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file && L.importImagePack) L.importImagePack(file);
+        e.target.value = '';
+      };
+    }
 
     document.getElementById('inpCutoutFile').onchange = async (e) => {
       const file = e.target.files && e.target.files[0];
