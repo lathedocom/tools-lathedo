@@ -238,6 +238,7 @@
   <input id="inpCutoutFile" type="file" accept="image/*" class="hidden" />
   <input id="inpBgFile" type="file" accept="image/*" class="hidden" />
   <input id="inpAudioFiles" type="file" accept="audio/*" multiple class="hidden" />
+  <input id="inpImportImgPack" type="file" accept=".json,application/json" class="hidden" />
   <input id="inpOpenJson" type="file" accept=".json,application/json" class="hidden" />
 
   <!-- Mobile File/Ratio Drawer Modal -->
@@ -308,22 +309,38 @@
         </div>
       </div>
 
+      <!-- Video Format Picker -->
+      <div class="space-y-1.5">
+        <div class="text-xs font-semibold text-zinc-300">Định dạng Video</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnFmtWebm" class="py-2 rounded-lg border border-amber-400 bg-amber-500/20 text-amber-300 text-xs font-bold">
+            WebM Chuẩn Tua <span class="block text-[10px] font-normal text-amber-200/80">Tua mượt trên VLC &amp; PC</span>
+          </button>
+          <button id="btnFmtMp4" class="py-2 rounded-lg border border-zinc-700 bg-zinc-800 text-zinc-300 text-xs font-bold">
+            MP4 (H.264) <span class="block text-[10px] font-normal text-zinc-400">Phát nhanh trên điện thoại</span>
+          </button>
+        </div>
+      </div>
+
       <!-- Export Actions -->
       <div id="exportActionsBox" class="space-y-2 pt-1">
         <button id="btnDoExportVideo" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-extrabold text-xs shadow flex items-center justify-center gap-1.5">
           <span class="material-symbols-rounded ic-md">movie_creation</span>
           Xuất Video (MP4 / WebM)
         </button>
-        <div class="grid grid-cols-2 gap-2">
-          <button id="btnDoExportPng" class="py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold flex items-center justify-center gap-1.5">
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="btnDoExportPng" class="py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[11px] font-bold flex items-center justify-center gap-1">
             <span class="material-symbols-rounded ic-sm">photo_camera</span> Ảnh PNG
           </button>
-          <button id="btnDoExportJson" class="py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold flex items-center justify-center gap-1.5">
-            <span class="material-symbols-rounded ic-sm">data_object</span> Dự án .json
+          <button id="btnDoExportImgPack" title="Xuất toàn bộ ảnh đã cắt/chỉnh sửa thành gói tái sử dụng" class="py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[11px] font-bold flex items-center justify-center gap-1">
+            <span class="material-symbols-rounded ic-sm">collections</span> Gói ảnh
+          </button>
+          <button id="btnDoExportJson" class="py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[11px] font-bold flex items-center justify-center gap-1">
+            <span class="material-symbols-rounded ic-sm">data_object</span> Dự án
           </button>
         </div>
         <p class="text-[10px] text-zinc-400 leading-relaxed">
-          Lưu ý: Khi xuất video, hãy <b>giữ tab trình duyệt luôn mở ở phía trước</b> để đảm bảo tốc độ khung hình chuẩn thời gian thực và trộn âm thanh đầy đủ.
+          Lưu ý: Khi xuất video, hãy <b>giữ tab trình duyệt luôn mở ở phía trước</b>. Chọn <b>WebM Chuẩn Tua</b> để chèn đầy đủ chỉ mục tua (SeekHead &amp; Cues) cho VLC và máy tính.
         </p>
       </div>
 
