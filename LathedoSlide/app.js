@@ -233,14 +233,20 @@
       }
     });
 
+    // Chỉ đổi bố cục khi chuyển giữa chế độ Máy tính <-> Điện thoại (tránh vẽ lại DOM làm tụt bàn phím ảo)
+    let lastIsDesktop = window.innerWidth >= 1024;
     window.addEventListener('resize', () => {
-      if (window.innerWidth >= 1024) {
-        document.getElementById('leftSidebar').classList.remove('mobile-hidden');
-        document.getElementById('rightInspector').classList.remove('mobile-hidden');
-      } else if (L.state.mobileDrawerOpen) {
-        L.setMobileTab(L.state.mobileTab, true);
-      } else {
-        L.closeMobileSheet();
+      const isDesktop = window.innerWidth >= 1024;
+      if (isDesktop !== lastIsDesktop) {
+        lastIsDesktop = isDesktop;
+        if (isDesktop) {
+          document.getElementById('leftSidebar').classList.remove('mobile-hidden');
+          document.getElementById('rightInspector').classList.remove('mobile-hidden');
+        } else if (L.state.mobileDrawerOpen) {
+          L.setMobileTab(L.state.mobileTab, true);
+        } else {
+          L.closeMobileSheet();
+        }
       }
       L.requestRender();
     });
