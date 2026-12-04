@@ -1,0 +1,503 @@
+/* ==========================================================================
+   Lathedo Slide — Main Stylesheet (Icon-Driven UI + Mobile Bottom Sheet)
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  background: #09090b;
+  color: #f4f4f5;
+  margin: 0;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Custom thin scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #18181b;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #3f3f46;
+  border-radius: 99px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #52525b;
+}
+
+/* Form controls */
+input[type="range"] {
+  accent-color: #f59e0b;
+  cursor: pointer;
+}
+
+input,
+textarea,
+select {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Stage background dot grid */
+.stage-checker {
+  background-color: #121215;
+  background-image: radial-gradient(#27272a 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* ==========================================================================
+   Google Material Symbols Rounded
+   ========================================================================== */
+.material-symbols-rounded {
+  font-family: 'Material Symbols Rounded';
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  user-select: none;
+  font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+}
+
+.material-symbols-rounded.filled {
+  font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+}
+
+.ic-xs {
+  font-size: 14px;
+}
+
+.ic-sm {
+  font-size: 16px;
+}
+
+.ic-md {
+  font-size: 19px;
+}
+
+.ic-lg {
+  font-size: 22px;
+}
+
+/* ==========================================================================
+   Icon-Driven UI Buttons & Segmented Controls
+   ========================================================================== */
+.icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #27272a;
+  color: #e4e4e7;
+  border: 1px solid #3f3f46;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: #3f3f46;
+  color: #ffffff;
+}
+
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.icon-btn-sm {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: #27272a;
+  color: #d4d4d8;
+  border: 1px solid #3f3f46;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.icon-btn-sm:hover:not(:disabled) {
+  background: #3f3f46;
+  color: #ffffff;
+}
+
+.icon-btn-xs {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: #27272a;
+  color: #d4d4d8;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.icon-btn-xs:hover:not(:disabled) {
+  background: #3f3f46;
+  color: #ffffff;
+}
+
+.seg-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: #09090b;
+  border: 1px solid #27272a;
+}
+
+.seg-btn {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #a1a1aa;
+  background: transparent;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.seg-btn:hover {
+  color: #ffffff;
+}
+
+.seg-btn.active {
+  background: #f59e0b;
+  color: #09090b;
+}
+
+/* ==========================================================================
+   Audio Dock (3-Track Timeline & Track List)
+   ========================================================================== */
+.audio-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.audio-lane-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.audio-lane-head {
+  width: 78px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  background: #09090b;
+  border: 1px solid #27272a;
+  border-radius: 7px;
+  padding: 3px 5px;
+}
+
+.audio-lane-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  background: #09090b;
+  border: 1px solid #27272a;
+  border-radius: 7px;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.audio-clip {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  min-width: 18px;
+  border-radius: 5px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  border: 1px solid transparent;
+  overflow: hidden;
+}
+
+.audio-clip:active {
+  cursor: grabbing;
+}
+
+.audio-clip.selected {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.8);
+  z-index: 2;
+}
+
+.audio-clip-bgm {
+  background: rgba(16, 185, 129, 0.28);
+  border-color: rgba(16, 185, 129, 0.65);
+  color: #d1fae5;
+}
+
+.audio-clip-voice {
+  background: rgba(14, 165, 233, 0.28);
+  border-color: rgba(14, 165, 233, 0.65);
+  color: #e0f2fe;
+}
+
+.audio-clip-sfx {
+  background: rgba(245, 158, 11, 0.28);
+  border-color: rgba(245, 158, 11, 0.65);
+  color: #fef3c7;
+}
+
+.audio-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #f59e0b;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.audio-list-box {
+  max-height: 112px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.audio-list-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  background: #09090b;
+  border: 1px solid #27272a;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.audio-list-item:hover {
+  border-color: #3f3f46;
+}
+
+.audio-list-item.selected {
+  border-color: rgba(245, 158, 11, 0.75);
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.audio-clip-editor {
+  margin-top: 4px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: #09090b;
+  border: 1px solid #27272a;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* ==========================================================================
+   A-B Audio Trimmer Modal
+   ========================================================================== */
+.ab-wave-wrap {
+  position: relative;
+  height: 112px;
+  border-radius: 10px;
+  background: #09090b;
+  border: 1px solid #3f3f46;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+}
+
+.ab-mask {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.62);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ab-selection {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-top: 2px solid #f59e0b;
+  border-bottom: 2px solid #f59e0b;
+  background: rgba(245, 158, 11, 0.08);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.ab-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #ffffff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.ab-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 20px;
+  transform: translateX(-50%);
+  cursor: ew-resize;
+  z-index: 6;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  touch-action: none;
+}
+
+.ab-handle::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 3px;
+  transform: translateX(-50%);
+}
+
+.ab-handle span {
+  position: relative;
+  margin-top: 4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #09090b;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.ab-handle-a::before {
+  background: #10b981;
+}
+
+.ab-handle-a span {
+  background: #10b981;
+}
+
+.ab-handle-b::before {
+  background: #ef4444;
+}
+
+.ab-handle-b span {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   Mobile Layout: Full-Stage Preview (9:16 Friendly) + Floating Bottom Sheet
+   ========================================================================== */
+@media (max-width: 1023px) {
+  #appShell {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+
+  #workspaceGrid {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* Khung xem chiếm trọn màn hình để tỷ lệ 9:16 hiển thị to, rõ chữ */
+  #centerStageCol {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+  }
+
+  /* Bảng công cụ dạng ngăn trượt nổi (Bottom Sheet) từ đáy lên */
+  #leftSidebar,
+  #rightInspector {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100% !important;
+    height: 52dvh;
+    max-height: 76dvh;
+    z-index: 40;
+    background: rgba(24, 24, 27, 0.97);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-top: 1px solid #3f3f46;
+    border-left: none !important;
+    border-right: none !important;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.72);
+    transition: height 0.2s ease;
+  }
+
+  #leftSidebar.sheet-tall,
+  #rightInspector.sheet-tall {
+    height: 74dvh;
+  }
+
+  .mobile-hidden {
+    display: none !important;
+  }
+
+  .audio-lane-head {
+    width: 72px;
+  }
+}

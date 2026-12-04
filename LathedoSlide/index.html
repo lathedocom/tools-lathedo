@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lathedo Slide — Trình Tạo Video Kiểu VOX</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts (Tiếng Việt) & Google Material Symbols Rounded -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,600;0,700;0,800;1,400&family=Chakra+Petch:wght@600;700&family=Merriweather:wght@700;900&family=Montserrat:wght@700;800&family=Oswald:wght@600;700&family=Playfair+Display:wght@700;800&family=Roboto+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&display=swap" rel="stylesheet">
+
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="bg-zinc-950 text-zinc-100 select-none">
+
+  <!-- Main App Shell -->
+  <div id="appShell" class="h-screen w-screen flex flex-col overflow-hidden">
+
+    <!-- Top Header (Icon-Driven Toolbar) -->
+    <header class="h-12 shrink-0 bg-zinc-900/95 border-b border-zinc-800 px-2.5 lg:px-4 flex items-center justify-between gap-2 z-30">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-400 to-red-600 flex items-center justify-center font-black text-zinc-950 text-sm shadow">
+          L
+        </div>
+        <div class="leading-tight truncate">
+          <div class="font-extrabold text-sm tracking-tight text-white truncate">Lathedo Slide</div>
+          <div class="text-[10px] text-zinc-400 hidden sm:block">VOX Motion Slide Studio</div>
+        </div>
+      </div>
+
+      <!-- Center Quick Icon Controls (Desktop) -->
+      <div class="hidden md:flex items-center gap-1.5">
+        <div class="seg-group" role="group" aria-label="Tỷ lệ khung hình">
+          <button id="btnRatio169" title="Tỷ lệ 16:9 Ngang" class="seg-btn active">
+            <span class="material-symbols-rounded ic-sm">crop_16_9</span>
+            <span>16:9</span>
+          </button>
+          <button id="btnRatio916" title="Tỷ lệ 9:16 Dọc" class="seg-btn">
+            <span class="material-symbols-rounded ic-sm">crop_portrait</span>
+            <span>9:16</span>
+          </button>
+        </div>
+
+        <div class="h-5 w-px bg-zinc-800 mx-0.5"></div>
+
+        <button id="btnUndo" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác" class="icon-btn">
+          <span class="material-symbols-rounded ic-md">undo</span>
+        </button>
+        <button id="btnRedo" title="Làm lại (Ctrl+Y)" aria-label="Làm lại" class="icon-btn">
+          <span class="material-symbols-rounded ic-md">redo</span>
+        </button>
+
+        <div class="h-5 w-px bg-zinc-800 mx-0.5"></div>
+
+        <button id="btnSaveJson" title="Lưu dự án (.json)" aria-label="Lưu dự án" class="icon-btn">
+          <span class="material-symbols-rounded ic-md">save</span>
+        </button>
+        <button id="btnOpenJson" title="Mở dự án (.json)" aria-label="Mở dự án" class="icon-btn">
+          <span class="material-symbols-rounded ic-md">folder_open</span>
+        </button>
+      </div>
+
+      <!-- Right Actions -->
+      <div class="flex items-center gap-1.5">
+        <button id="btnMobileMenu" title="Tùy chọn tệp & tỷ lệ" aria-label="Menu tệp" class="md:hidden icon-btn">
+          <span class="material-symbols-rounded ic-md">menu</span>
+        </button>
+        <button id="btnOpenExport" title="Xuất Video / PNG / JSON" class="h-8 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-extrabold shadow flex items-center gap-1.5 transition">
+          <span class="material-symbols-rounded ic-sm">ios_share</span>
+          <span>Xuất</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Workspace 3-Column (Desktop) / Stacked (Mobile) -->
+    <div id="workspaceGrid" class="flex-1 flex min-h-0 overflow-hidden">
+
+      <!-- LEFT SIDEBAR: Scenes List & Elements in Active Scene -->
+      <aside id="leftSidebar" class="w-64 shrink-0 bg-zinc-900/80 border-r border-zinc-800 flex flex-col min-h-0 mobile-hidden lg:flex">
+        <!-- Mobile Bottom Sheet Header -->
+        <div class="lg:hidden px-3 py-2 border-b border-zinc-800 flex items-center justify-between bg-zinc-900/95 rounded-t-[18px]">
+          <span class="text-xs font-extrabold text-amber-400 flex items-center gap-1.5">
+            <span class="material-symbols-rounded ic-sm">layers</span>
+            Cảnh &amp; Thành Phần
+          </span>
+          <div class="flex items-center gap-1.5">
+            <button id="btnLeftSheetSize" title="Mở rộng / Thu gọn bảng" class="icon-btn-sm">
+              <span class="material-symbols-rounded ic-sm">expand_less</span>
+            </button>
+            <button id="btnCloseLeftSheet" title="Đóng bảng để xem toàn màn hình" class="icon-btn-sm">
+              <span class="material-symbols-rounded ic-sm">close</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Scenes Header -->
+        <div class="px-3 py-2 border-b border-zinc-800 flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
+            <span class="material-symbols-rounded ic-sm text-amber-400">view_carousel</span>
+            Cảnh
+          </span>
+          <button id="btnAddScene" title="Thêm cảnh mới" class="h-7 px-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[11px] font-bold flex items-center gap-1 transition">
+            <span class="material-symbols-rounded ic-sm">add</span>
+            <span>Cảnh</span>
+          </button>
+        </div>
+
+        <!-- Scenes List -->
+        <div id="sceneList" class="p-2 space-y-1.5 overflow-y-auto max-h-56 border-b border-zinc-800"></div>
+
+        <!-- Elements in Active Scene -->
+        <div class="px-3 py-2 flex items-center justify-between border-b border-zinc-800/60">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
+            <span class="material-symbols-rounded ic-sm text-zinc-400">layers</span>
+            Thành Phần
+          </span>
+          <button id="btnSelectScene" title="Cài đặt cảnh hiện tại" class="icon-btn-sm">
+            <span class="material-symbols-rounded ic-sm">tune</span>
+          </button>
+        </div>
+        <div id="elementList" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
+      </aside>
+
+      <!-- CENTER STAGE & TIMELINE -->
+      <main id="centerStageCol" class="flex-1 flex flex-col min-w-0 min-h-0 bg-zinc-950">
+        <!-- Canvas Container -->
+        <div id="stageWrap" class="flex-1 min-h-0 stage-checker flex items-center justify-center p-2 lg:p-4 relative overflow-hidden">
+          <canvas id="stageCanvas" class="rounded-lg shadow-2xl border border-zinc-800 max-w-full max-h-full bg-black"></canvas>
+          <div id="draftBadge" class="hidden absolute top-2 left-2 px-2 py-0.5 rounded-md bg-zinc-900/90 border border-zinc-700 text-[10px] text-emerald-400 flex items-center gap-1">
+            <span class="material-symbols-rounded ic-xs">cloud_done</span>
+            <span>Đã tự lưu</span>
+          </div>
+        </div>
+
+        <!-- Timeline & Playback Bar (Icon-Driven) -->
+        <div class="shrink-0 bg-zinc-900/95 border-t border-zinc-800 px-2.5 lg:px-3 py-1.5 lg:py-2 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <button id="btnPlayPause" title="Phát / Tạm dừng toàn bộ (Space)" class="h-8 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-extrabold flex items-center gap-1 transition">
+                <span class="material-symbols-rounded ic-md filled">play_arrow</span>
+                <span class="hidden sm:inline">Phát</span>
+              </button>
+              <button id="btnPlayScene" title="Chạy thử riêng slide này" class="icon-btn">
+                <span class="material-symbols-rounded ic-md">slideshow</span>
+              </button>
+              <button id="btnTogglePreviewMode" title="Chuyển chế độ Hiện tất cả / Xem hoạt ảnh" class="h-8 px-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5 transition">
+                <span class="material-symbols-rounded ic-sm">visibility</span>
+                <span class="hidden sm:inline">Hiện tất cả</span>
+              </button>
+              <button id="btnToggleAudioDock" title="Mở / Thu gọn bảng âm thanh 3 hàng" class="h-8 px-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5 transition">
+                <span class="material-symbols-rounded ic-sm">music_note</span>
+                <span class="hidden sm:inline">Âm thanh</span>
+                <span id="audioCountBadge" class="hidden px-1.5 py-0.2 rounded-full bg-amber-500 text-zinc-950 text-[9px] font-extrabold">0</span>
+              </button>
+            </div>
+            <div class="text-[11px] font-mono text-zinc-300 bg-zinc-950/80 px-2 py-1 rounded-md border border-zinc-800">
+              <span id="lblTimeNow" class="text-amber-400 font-bold">0.0s</span>
+              <span class="text-zinc-600 mx-0.5">/</span>
+              <span id="lblTimeTotal">0.0s</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="timelineScrubber" type="range" min="0" max="5" step="0.02" value="0" class="w-full h-2" />
+          </div>
+          <!-- 3-Track Audio Dock (BGM / Voiceover / SFX) -->
+          <div id="audioDockPanel" class="hidden pt-1.5 border-t border-zinc-800/90"></div>
+        </div>
+      </main>
+
+      <!-- RIGHT INSPECTOR -->
+      <aside id="rightInspector" class="w-80 xl:w-96 shrink-0 bg-zinc-900/90 border-l border-zinc-800 flex flex-col min-h-0 mobile-hidden lg:flex">
+        <!-- Mobile Bottom Sheet Header -->
+        <div class="lg:hidden px-3 py-2 border-b border-zinc-800 flex items-center justify-between bg-zinc-900/95 rounded-t-[18px]">
+          <span id="mobSheetTitle" class="text-xs font-extrabold text-amber-400">Chỉnh sửa</span>
+          <div class="flex items-center gap-1.5">
+            <button id="btnRightSheetSize" title="Mở rộng / Thu gọn bảng" class="icon-btn-sm">
+              <span class="material-symbols-rounded ic-sm">expand_less</span>
+            </button>
+            <button id="btnCloseRightSheet" title="Đóng bảng để xem toàn màn hình" class="icon-btn-sm">
+              <span class="material-symbols-rounded ic-sm">close</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Desktop Icon Tabs -->
+        <div id="desktopTabs" class="hidden lg:grid grid-cols-4 border-b border-zinc-800 bg-zinc-950/60">
+          <button data-tab="scene" title="Cảnh, Nền & Kịch bản" class="insp-tab py-2 flex flex-col items-center justify-center gap-0.5 border-b-2 border-amber-500 text-amber-400 transition">
+            <span class="material-symbols-rounded ic-md">movie</span>
+            <span class="text-[10px] font-bold">Cảnh</span>
+          </button>
+          <button data-tab="image" title="Ảnh, Cắt xé, Sticker & Vòng đời" class="insp-tab py-2 flex flex-col items-center justify-center gap-0.5 border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 transition">
+            <span class="material-symbols-rounded ic-md">image</span>
+            <span class="text-[10px] font-bold">Ảnh</span>
+          </button>
+          <button data-tab="red" title="Ghim, Đường nối & Khoanh đỏ" class="insp-tab py-2 flex flex-col items-center justify-center gap-0.5 border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 transition">
+            <span class="material-symbols-rounded ic-md">timeline</span>
+            <span class="text-[10px] font-bold">Đường</span>
+          </button>
+          <button data-tab="text" title="Tiêu đề & Phụ đề" class="insp-tab py-2 flex flex-col items-center justify-center gap-0.5 border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 transition">
+            <span class="material-symbols-rounded ic-md">title</span>
+            <span class="text-[10px] font-bold">Chữ</span>
+          </button>
+        </div>
+
+        <!-- Inspector Body -->
+        <div id="inspectorBody" class="flex-1 overflow-y-auto p-3 space-y-3 text-xs"></div>
+      </aside>
+    </div>
+
+    <!-- Mobile Bottom Navigation Bar (Icon-Driven CapCut style) -->
+    <nav id="mobileBottomNav" class="lg:hidden h-14 shrink-0 bg-zinc-900 border-t border-zinc-800 grid grid-cols-5 text-[10px] font-bold z-30">
+      <button data-mtab="layers" class="mob-tab flex flex-col items-center justify-center gap-0.5 text-zinc-400">
+        <span class="material-symbols-rounded ic-md">layers</span><span>Cảnh/Lớp</span>
+      </button>
+      <button data-mtab="scene" class="mob-tab flex flex-col items-center justify-center gap-0.5 text-amber-400">
+        <span class="material-symbols-rounded ic-md">movie</span><span>Nền/Cam</span>
+      </button>
+      <button data-mtab="image" class="mob-tab flex flex-col items-center justify-center gap-0.5 text-zinc-400">
+        <span class="material-symbols-rounded ic-md">image</span><span>Ảnh/Cắt</span>
+      </button>
+      <button data-mtab="red" class="mob-tab flex flex-col items-center justify-center gap-0.5 text-zinc-400">
+        <span class="material-symbols-rounded ic-md">timeline</span><span>Đường</span>
+      </button>
+      <button data-mtab="text" class="mob-tab flex flex-col items-center justify-center gap-0.5 text-zinc-400">
+        <span class="material-symbols-rounded ic-md">title</span><span>Chữ</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Hidden File Inputs -->
+  <input id="inpImgFiles" type="file" accept="image/*" multiple class="hidden" />
+  <input id="inpCutoutFile" type="file" accept="image/*" class="hidden" />
+  <input id="inpBgFile" type="file" accept="image/*" class="hidden" />
+  <input id="inpAudioFiles" type="file" accept="audio/*" multiple class="hidden" />
+  <input id="inpOpenJson" type="file" accept=".json,application/json" class="hidden" />
+
+  <!-- Mobile File/Ratio Drawer Modal -->
+  <div id="mobileMenuModal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-sm bg-zinc-900 border border-zinc-700 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm flex items-center gap-1.5">
+          <span class="material-symbols-rounded ic-md text-amber-400">tune</span>
+          Tùy chọn dự án
+        </h3>
+        <button id="btnCloseMobMenu" class="icon-btn-sm"><span class="material-symbols-rounded ic-sm">close</span></button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="mobRatio169" class="py-2 rounded-lg bg-amber-500 text-zinc-950 font-bold text-xs flex items-center justify-center gap-1.5">
+          <span class="material-symbols-rounded ic-sm">crop_16_9</span> 16:9 Ngang
+        </button>
+        <button id="mobRatio916" class="py-2 rounded-lg bg-zinc-800 text-zinc-200 font-semibold text-xs flex items-center justify-center gap-1.5">
+          <span class="material-symbols-rounded ic-sm">crop_portrait</span> 9:16 Dọc
+        </button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="mobUndo" class="py-2 rounded-lg bg-zinc-800 text-xs font-semibold flex items-center justify-center gap-1.5">
+          <span class="material-symbols-rounded ic-sm">undo</span> Hoàn tác
+        </button>
+        <button id="mobRedo" class="py-2 rounded-lg bg-zinc-800 text-xs font-semibold flex items-center justify-center gap-1.5">
+          <span class="material-symbols-rounded ic-sm">redo</span> Làm lại
+        </button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="mobSave" class="py-2 rounded-lg bg-zinc-800 text-xs font-semibold flex items-center justify-center gap-1.5">
+          <span class="material-symbols-rounded ic-sm">save</span> Lưu (.json)
+        </button>
+        <button id="mobOpen" class="py-2 rounded-lg bg-zinc-800 text-xs font-semibold flex items-center justify-center gap-1.5">
+          <span class="material-symbols-rounded ic-sm">folder_open</span> Mở (.json)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Modal (Video / PNG / JSON + Filename + 720p/1080p) -->
+  <div id="exportModal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-3">
+    <div class="w-full max-w-md bg-zinc-900 border border-zinc-700 rounded-2xl p-4 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-2.5">
+        <h3 class="font-extrabold text-sm text-amber-400 flex items-center gap-1.5">
+          <span class="material-symbols-rounded ic-md">ios_share</span>
+          Xuất Thành Phẩm
+        </h3>
+        <button id="btnCloseExport" class="icon-btn-sm"><span class="material-symbols-rounded ic-sm">close</span></button>
+      </div>
+
+      <!-- Custom Filename -->
+      <div class="space-y-1">
+        <label class="block text-xs font-semibold text-zinc-300">Tên tệp xuất (không cần nhập đuôi file)</label>
+        <input id="inpExportName" type="text" value="lathedo_slide" placeholder="Ví dụ: video_lich_su_01"
+          class="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 focus:border-amber-500 outline-none text-xs text-white" />
+      </div>
+
+      <!-- Resolution Picker -->
+      <div class="space-y-1.5">
+        <div class="text-xs font-semibold text-zinc-300">Độ phân giải Video &amp; PNG</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnRes720" class="py-2 rounded-lg border border-zinc-700 bg-zinc-800 text-zinc-300 text-xs font-bold">
+            HD 720p <span class="block text-[10px] font-normal text-zinc-400">Nhẹ &amp; nhanh</span>
+          </button>
+          <button id="btnRes1080" class="py-2 rounded-lg border border-amber-400 bg-amber-500/20 text-amber-300 text-xs font-bold">
+            Full HD 1080p <span class="block text-[10px] font-normal text-amber-200/80">Sắc nét (Khuyên dùng)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Export Actions -->
+      <div id="exportActionsBox" class="space-y-2 pt-1">
+        <button id="btnDoExportVideo" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-extrabold text-xs shadow flex items-center justify-center gap-1.5">
+          <span class="material-symbols-rounded ic-md">movie_creation</span>
+          Xuất Video (MP4 / WebM)
+        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnDoExportPng" class="py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold flex items-center justify-center gap-1.5">
+            <span class="material-symbols-rounded ic-sm">photo_camera</span> Ảnh PNG
+          </button>
+          <button id="btnDoExportJson" class="py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold flex items-center justify-center gap-1.5">
+            <span class="material-symbols-rounded ic-sm">data_object</span> Dự án .json
+          </button>
+        </div>
+        <p class="text-[10px] text-zinc-400 leading-relaxed">
+          Lưu ý: Khi xuất video, hãy <b>giữ tab trình duyệt luôn mở ở phía trước</b> để đảm bảo tốc độ khung hình chuẩn thời gian thực và trộn âm thanh đầy đủ.
+        </p>
+      </div>
+
+      <!-- Progress Box -->
+      <div id="exportProgressBox" class="hidden space-y-2.5 pt-1">
+        <div class="flex justify-between text-xs">
+          <span id="exportStatusText" class="text-amber-300 font-semibold">Đang chuẩn bị tài nguyên...</span>
+          <span id="exportPctText" class="font-mono font-bold text-white">0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden">
+          <div id="exportProgressBar" class="h-full bg-amber-500 transition-all duration-150" style="width: 0%"></div>
+        </div>
+        <button id="btnCancelExport" class="w-full py-2 rounded-lg bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-300 text-xs font-bold flex items-center justify-center gap-1.5">
+          <span class="material-symbols-rounded ic-sm">stop_circle</span> Hủy xuất video
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cutout Studio Modal -->
+  <div id="cutoutModal" class="hidden fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-2 sm:p-4">
+    <div class="w-full max-w-3xl max-h-[94dvh] bg-zinc-900 border border-zinc-700 rounded-2xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-2.5 border-b border-zinc-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-rounded ic-lg text-amber-400">content_cut</span>
+          <div>
+            <h3 class="font-extrabold text-sm text-amber-400">Phòng Cắt Xé Nhân Vật / Đồ Vật</h3>
+            <p class="text-[11px] text-zinc-400">Khoanh 1 vòng kín quanh đối tượng muốn giữ lại</p>
+          </div>
+        </div>
+        <button id="btnCloseCutout" class="icon-btn-sm"><span class="material-symbols-rounded ic-sm">close</span></button>
+      </div>
+
+      <div class="flex-1 min-h-0 stage-checker flex items-center justify-center p-2 overflow-hidden">
+        <canvas id="cutoutCanvas" class="max-w-full max-h-[54dvh] rounded-lg border border-zinc-700 cursor-crosshair"></canvas>
+      </div>
+
+      <div class="p-3 bg-zinc-950/90 border-t border-zinc-800 space-y-2.5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div>
+            <div class="flex justify-between text-[11px] text-zinc-400"><span>Viền giấy xé</span><b id="valCutBorder" class="text-amber-300">14px</b></div>
+            <input id="rngCutBorder" type="range" min="0" max="36" step="1" value="14" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] text-zinc-400"><span>Độ nham nhở</span><b id="valCutJag" class="text-amber-300">6</b></div>
+            <input id="rngCutJag" type="range" min="0" max="16" step="1" value="6" class="w-full" />
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] text-zinc-400">Màu viền giấy:</span>
+            <div class="flex items-center gap-1.5">
+              <button data-cc="#f7f4ec" title="Trắng ngà" class="cut-color w-6 h-6 rounded-full border-2 border-amber-400 bg-[#f7f4ec]"></button>
+              <button data-cc="#ffffff" title="Trắng tinh" class="cut-color w-6 h-6 rounded-full border border-zinc-600 bg-white"></button>
+              <button data-cc="#efe2c3" title="Giấy cũ" class="cut-color w-6 h-6 rounded-full border border-zinc-600 bg-[#efe2c3]"></button>
+              <button data-cc="#ef4444" title="Đỏ nổi bật" class="cut-color w-6 h-6 rounded-full border border-zinc-600 bg-[#ef4444]"></button>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <button id="btnCutClear" class="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold flex items-center gap-1.5">
+            <span class="material-symbols-rounded ic-sm">refresh</span> Vẽ lại
+          </button>
+          <button id="btnCutApply" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-extrabold flex items-center gap-1.5">
+            <span class="material-symbols-rounded ic-sm">check</span> Cắt trong suốt &amp; Áp dụng
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- A-B Audio Trimmer Modal -->
+  <div id="audioTrimModal" class="hidden fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-2 sm:p-4">
+    <div class="w-full max-w-2xl bg-zinc-900 border border-zinc-700 rounded-2xl overflow-hidden shadow-2xl">
+      <div class="px-4 py-2.5 border-b border-zinc-800 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="material-symbols-rounded ic-lg text-amber-400">content_cut</span>
+          <div class="min-w-0">
+            <h3 id="lblTrimTitle" class="font-extrabold text-sm text-amber-400 truncate">Cắt đoạn âm thanh (A → B)</h3>
+            <p class="text-[11px] text-zinc-400">Kéo thanh A (đầu) và thanh B (cuối), bấm Phát để nghe thử đúng đoạn cần giữ</p>
+          </div>
+        </div>
+        <button id="btnCloseAudioTrim" class="icon-btn-sm"><span class="material-symbols-rounded ic-sm">close</span></button>
+      </div>
+
+      <div class="p-4 space-y-3">
+        <!-- Waveform + A/B Draggable Handles + Playhead -->
+        <div id="abWaveWrap" class="ab-wave-wrap">
+          <canvas id="abWaveCanvas" class="w-full h-full block"></canvas>
+          <div id="abMaskLeft" class="ab-mask left-0"></div>
+          <div id="abMaskRight" class="ab-mask right-0"></div>
+          <div id="abSelection" class="ab-selection"></div>
+          <div id="abPlayhead" class="ab-playhead"></div>
+          <div id="abHandleA" class="ab-handle ab-handle-a" title="Kéo điểm bắt đầu A"><span>A</span></div>
+          <div id="abHandleB" class="ab-handle ab-handle-b" title="Kéo điểm kết thúc B"><span>B</span></div>
+        </div>
+
+        <!-- Time Info & Play Control -->
+        <div class="flex items-center justify-between gap-2 flex-wrap text-xs">
+          <div class="flex items-center gap-2">
+            <button id="btnTrimPlay" class="h-8 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs flex items-center gap-1 transition">
+              <span class="material-symbols-rounded ic-md filled">play_arrow</span>
+              <span>Nghe đoạn A→B</span>
+            </button>
+            <button id="btnTrimReset" class="h-8 px-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-xs font-semibold flex items-center gap-1">
+              <span class="material-symbols-rounded ic-sm">refresh</span>
+              <span>Đặt lại</span>
+            </button>
+          </div>
+          <div class="flex items-center gap-2 font-mono text-[11px] bg-zinc-950 px-2.5 py-1.5 rounded-lg border border-zinc-800">
+            <span class="text-emerald-400">A: <b id="lblTrimA">0.0s</b></span>
+            <span class="text-zinc-600">|</span>
+            <span class="text-red-400">B: <b id="lblTrimB">0.0s</b></span>
+            <span class="text-zinc-600">|</span>
+            <span class="text-amber-300">Giữ: <b id="lblTrimDur">0.0s</b></span>
+          </div>
+        </div>
+
+        <!-- Apply Bar -->
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
+          <button id="btnCancelAudioTrim" class="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold">Hủy</button>
+          <button id="btnTrimApply" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-extrabold flex items-center gap-1.5">
+            <span class="material-symbols-rounded ic-sm">check</span> Áp dụng cắt (A → B)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastBox" class="pointer-events-none fixed bottom-16 lg:bottom-5 left-1/2 -translate-x-1/2 z-[60] opacity-0 transition-opacity duration-200">
+    <div id="toastMsg" class="px-4 py-2 rounded-xl bg-zinc-900/95 border border-amber-500/50 text-xs font-semibold text-amber-200 shadow-2xl"></div>
+  </div>
+
+  <!-- Modular Application Scripts -->
+  <script src="js/utils.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/playback.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/stage.js"></script>
+  <script src="js/cutout.js"></script>
+  <script src="js/exporter.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
