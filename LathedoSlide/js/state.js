@@ -113,6 +113,7 @@
       width: 1280,
       height: 720,
       exportRes: 1080,
+      exportFormat: (/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) ? 'mp4' : 'webm',
       exportFilename: 'lathedo_slide',
       scenes: [s1],
       audioTracks: [],
