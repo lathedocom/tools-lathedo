@@ -4,19 +4,300 @@
 
   let exportModal = null;
 
+  // =========================================================================
+  // 1. BỘ VÁ CHỈ MỤC TUA & THỜI LƯỢNG WEBM THUẦN JS (SEEKHEAD + DURATION + CUES)
+  // Giúp video WebM từ MediaRecorder tua mượt tức thì, không nhòe/vỡ trên VLC & WMP
+  // =========================================================================
+  function readVintId(buf, pos) {
+    if (pos >= buf.length) return null;
+    const first = buf[pos];
+    if (first === 0) return null;
+    let mask = 0x80, len = 1;
+    while (len <= 4 && !(first & mask)) {
+      mask >>= 1;
+      len++;
+    }
+    if (len > 4 || pos + len > buf.length) return null;
+    let id = 0;
+    for (let i = 0; i < len; i++) id = id * 256 + buf[pos + i];
+    return { id, len };
+  }
+
+  function readVintSize(buf, pos) {
+    if (pos >= buf.length) return null;
+    const first = buf[pos];
+    if (first === 0) return null;
+    let mask = 0x80, len = 1;
+    while (len <= 8 && !(first & mask)) {
+      mask >>= 1;
+      len++;
+    }
+    if (len > 8 || pos + len > buf.length) return null;
+    let val = first & (mask - 1);
+    let allOnes = val === (mask - 1);
+    for (let i = 1; i < len; i++) {
+      const b = buf[pos + i];
+      if (b !== 0xff) allOnes = false;
+      val = val * 256 + b;
+    }
+    return { size: val, len, unknown: allOnes };
+  }
+
+  function encodeVintSize(val) {
+    if (val <= 0x7e) return new Uint8Array([0x80 | val]);
+    if (val <= 0x3ffe) return new Uint8Array([0x40 | (val >> 8), val & 0xff]);
+    if (val <= 0x1ffffe) return new Uint8Array([0x20 | (val >> 16), (val >> 8) & 0xff, val & 0xff]);
+    if (val <= 0x0ffffffe) {
+      return new Uint8Array([0x10 | (val >>> 24), (val >>> 16) & 0xff, (val >>> 8) & 0xff, val & 0xff]);
+    }
+    const hi = Math.floor(val / 0x100000000);
+    const lo = val >>> 0;
+    return new Uint8Array([
+      0x01,
+      (hi >>> 16) & 0xff, (hi >>> 8) & 0xff, hi & 0xff,
+      (lo >>> 24) & 0xff, (lo >>> 16) & 0xff, (lo >>> 8) & 0xff, lo & 0xff
+    ]);
+  }
+
+  function encodeUint(val) {
+    if (val === 0) return new Uint8Array([0]);
+    const out = [];
+    let v = Math.floor(val);
+    while (v > 0) {
+      out.unshift(v & 0xff);
+      v = Math.floor(v / 256);
+    }
+    return new Uint8Array(out);
+  }
+
+  function encodeElement(idBytes, payload) {
+    const sz = encodeVintSize(payload.length);
+    const res = new Uint8Array(idBytes.length + sz.length + payload.length);
+    res.set(idBytes, 0);
+    res.set(sz, idBytes.length);
+    res.set(payload, idBytes.length + sz.length);
+    return res;
+  }
+
+  function concatUint8(arrays) {
+    let total = 0;
+    for (const a of arrays) total += a.length;
+    const res = new Uint8Array(total);
+    let off = 0;
+    for (const a of arrays) {
+      res.set(a, off);
+      off += a.length;
+    }
+    return res;
+  }
+
+  function readUintBE(buf, pos, len) {
+    let val = 0;
+    for (let i = 0; i < len; i++) val = val * 256 + buf[pos + i];
+    return val;
+  }
+
+  function findNextTopLevel(buf, fromPos) {
+    for (let i = fromPos; i < buf.length - 3; i++) {
+      const b0 = buf[i], b1 = buf[i + 1], b2 = buf[i + 2], b3 = buf[i + 3];
+      // Cluster (1F43B675) hoặc Cues (1C53BB6B) hoặc Tags (1254C367)
+      if (
+        (b0 === 0x1f && b1 === 0x43 && b2 === 0xb6 && b3 === 0x75) ||
+        (b0 === 0x1c && b1 === 0x53 && b2 === 0xbb && b3 === 0x6b) ||
+        (b0 === 0x12 && b1 === 0x54 && b2 === 0xc3 && b3 === 0x67)
+      ) {
+        return i;
+      }
+    }
+    return buf.length;
+  }
+
+  function extractClusterTimecode(clusterBytes) {
+    const idInfo = readVintId(clusterBytes, 0);
+    if (!idInfo) return 0;
+    const szInfo = readVintSize(clusterBytes, idInfo.len);
+    if (!szInfo) return 0;
+    let pos = idInfo.len + szInfo.len;
+    const limit = Math.min(clusterBytes.length, pos + 64);
+    while (pos < limit) {
+      const cid = readVintId(clusterBytes, pos);
+      if (!cid) break;
+      const csz = readVintSize(clusterBytes, pos + cid.len);
+      if (!csz) break;
+      const dataPos = pos + cid.len + csz.len;
+      if (cid.id === 0xe7 && csz.size <= 8 && dataPos + csz.size <= clusterBytes.length) {
+        return readUintBE(clusterBytes, dataPos, csz.size);
+      }
+      if (csz.unknown) break;
+      pos = dataPos + csz.size;
+    }
+    return 0;
+  }
+
+  async function makeWebmSeekable(blob, durationMs) {
+    try {
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      // 1. Đọc EBML Header (0x1A45DFA3)
+      const ebmlId = readVintId(buf, 0);
+      if (!ebmlId || ebmlId.id !== 0x1a45dfa3) return blob;
+      const ebmlSz = readVintSize(buf, ebmlId.len);
+      if (!ebmlSz || ebmlSz.unknown) return blob;
+      const ebmlEnd = ebmlId.len + ebmlSz.len + ebmlSz.size;
+      const ebmlHeader = buf.subarray(0, ebmlEnd);
+
+      // 2. Đọc Segment (0x18538067)
+      const segId = readVintId(buf, ebmlEnd);
+      if (!segId || segId.id !== 0x18538067) return blob;
+      const segSz = readVintSize(buf, ebmlEnd + segId.len);
+      if (!segSz) return blob;
+      const segDataStart = ebmlEnd + segId.len + segSz.len;
+      const segEnd = segSz.unknown ? buf.length : Math.min(buf.length, segDataStart + segSz.size);
+
+      // 3. Quét các thành phần cấp 1 bên trong Segment
+      let infoPayload = null;
+      let tracksElem = null;
+      const otherMeta = [];
+      const clusters = [];
+      let pos = segDataStart;
+
+      while (pos < segEnd) {
+        const cid = readVintId(buf, pos);
+        if (!cid) break;
+        const csz = readVintSize(buf, pos + cid.len);
+        if (!csz) break;
+        const dataPos = pos + cid.len + csz.len;
+        let nextPos = csz.unknown ? findNextTopLevel(buf, dataPos) : Math.min(segEnd, dataPos + csz.size);
+        if (nextPos <= pos) break;
+
+        if (cid.id === 0x1549a966) {
+          // Info
+          infoPayload = buf.subarray(dataPos, nextPos);
+        } else if (cid.id === 0x1654ae6b) {
+          // Tracks
+          tracksElem = buf.subarray(pos, nextPos);
+        } else if (cid.id === 0x1f43b675) {
+          // Cluster
+          const rawCluster = buf.subarray(pos, nextPos);
+          const tc = extractClusterTimecode(rawCluster);
+          clusters.push({ bytes: rawCluster, timecode: tc });
+        } else if (cid.id !== 0x114d9b74 && cid.id !== 0x1c53bb6b && cid.id !== 0xec) {
+          // Giữ lại các thẻ phụ khác (bỏ SeekHead / Cues / Void cũ)
+          otherMeta.push(buf.subarray(pos, nextPos));
+        }
+        pos = nextPos;
+      }
+
+      if (!infoPayload || !tracksElem || !clusters.length) return blob;
+
+      // 4. Tạo Info mới có Duration chính xác (float64)
+      let timecodeScale = 1000000;
+      const keptInfoParts = [];
+      let ip = 0;
+      while (ip < infoPayload.length) {
+        const iid = readVintId(infoPayload, ip);
+        if (!iid) break;
+        const isz = readVintSize(infoPayload, ip + iid.len);
+        if (!isz || isz.unknown) break;
+        const iData = ip + iid.len + isz.len;
+        const iEnd = Math.min(infoPayload.length, iData + isz.size);
+        if (iid.id === 0x2ad7b1 && isz.size <= 8) {
+          timecodeScale = readUintBE(infoPayload, iData, isz.size) || 1000000;
+        }
+        if (iid.id !== 0x4489) {
+          keptInfoParts.push(infoPayload.subarray(ip, iEnd));
+        }
+        ip = iEnd;
+      }
+      const durVal = (Math.max(100, durationMs) * 1e6) / timecodeScale;
+      const durBytes = new Uint8Array(8);
+      new DataView(durBytes.buffer).setFloat64(0, durVal, false);
+      keptInfoParts.push(encodeElement([0x44, 0x89], durBytes));
+      const newInfoElem = encodeElement([0x15, 0x49, 0xa9, 0x66], concatUint8(keptInfoParts));
+
+      // 5. Tính toán vị trí chính xác (SeekHead 3 mục cố định 56 byte)
+      const seekHeadTotalLen = 56; // 4 (ID) + 1 (VINT 51) + 3 * 17
+      const infoOffset = seekHeadTotalLen;
+      const tracksOffset = infoOffset + newInfoElem.length;
+      let cursor = tracksOffset + tracksElem.length;
+      for (const m of otherMeta) cursor += m.length;
+
+      // 6. Tạo bảng Cues trỏ tới từng Cluster
+      const cuePoints = [];
+      for (const cl of clusters) {
+        const cueTime = encodeElement([0xb3], encodeUint(cl.timecode));
+        const cueTrack = encodeElement([0xf7], new Uint8Array([1]));
+        const cueClusterPos = encodeElement([0xf1], encodeUint(cursor));
+        const cueTrackPos = encodeElement([0xb7], concatUint8([cueTrack, cueClusterPos]));
+        cuePoints.push(encodeElement([0xbb], concatUint8([cueTime, cueTrackPos])));
+        cursor += cl.bytes.length;
+      }
+      const cuesOffset = cursor;
+      const cuesElem = encodeElement([0x1c, 0x53, 0xbb, 0x6b], concatUint8(cuePoints));
+      const segPayloadSize = cuesOffset + cuesElem.length;
+
+      // 7. Tạo SeekHead trỏ tới Info, Tracks và Cues (mỗi mục cố định 17 byte)
+      const buildSeekEntry = (targetId4, offset) => {
+        const pos4 = new Uint8Array(4);
+        new DataView(pos4.buffer).setUint32(0, offset, false);
+        const sId = encodeElement([0x53, 0xab], new Uint8Array(targetId4));
+        const sPos = encodeElement([0x53, 0xac], pos4);
+        return encodeElement([0x4d, 0xbb], concatUint8([sId, sPos]));
+      };
+      const seekHeadElem = encodeElement([0x11, 0x4d, 0x9b, 0x74], concatUint8([
+        buildSeekEntry([0x15, 0x49, 0xa9, 0x66], infoOffset),
+        buildSeekEntry([0x16, 0x54, 0xae, 0x6b], tracksOffset),
+        buildSeekEntry([0x1c, 0x53, 0xbb, 0x6b], cuesOffset)
+      ]));
+
+      // 8. Ghép toàn bộ thành tệp WebM hoàn chỉnh với kích thước Segment 8-byte chính xác
+      const hi = Math.floor(segPayloadSize / 0x100000000);
+      const lo = segPayloadSize >>> 0;
+      const segHeader = new Uint8Array([
+        0x18, 0x53, 0x80, 0x67,
+        0x01,
+        (hi >>> 16) & 0xff, (hi >>> 8) & 0xff, hi & 0xff,
+        (lo >>> 24) & 0xff, (lo >>> 16) & 0xff, (lo >>> 8) & 0xff, lo & 0xff
+      ]);
+
+      const parts = [ebmlHeader, segHeader, seekHeadElem, newInfoElem, tracksElem, ...otherMeta];
+      for (const cl of clusters) parts.push(cl.bytes);
+      parts.push(cuesElem);
+
+      return new Blob(parts, { type: blob.type || 'video/webm' });
+    } catch (err) {
+      console.warn('WebM seek patch fallback:', err);
+      return blob;
+    }
+  }
+
+  // =========================================================================
+  // 2. ĐỒNG BỘ GIAO DIỆN XUẤT & TÁI SỬ DỤNG ẢNH (PNG / GÓI THƯ VIỆN ẢNH)
+  // =========================================================================
   L.syncExportUI = () => {
     const inp = document.getElementById('inpExportName');
     if (inp && document.activeElement !== inp) inp.value = L.state.exportFilename || 'lathedo_slide';
     const b720 = document.getElementById('btnRes720');
     const b1080 = document.getElementById('btnRes1080');
-    if (!b720 || !b1080) return;
-    const is1080 = L.state.exportRes === 1080;
-    b720.className = !is1080
-      ? 'py-2 rounded-lg border border-amber-400 bg-amber-500/20 text-amber-300 text-xs font-bold'
-      : 'py-2 rounded-lg border border-zinc-700 bg-zinc-800 text-zinc-300 text-xs font-bold';
-    b1080.className = is1080
-      ? 'py-2 rounded-lg border border-amber-400 bg-amber-500/20 text-amber-300 text-xs font-bold'
-      : 'py-2 rounded-lg border border-zinc-700 bg-zinc-800 text-zinc-300 text-xs font-bold';
+    if (b720 && b1080) {
+      const is1080 = L.state.exportRes === 1080;
+      b720.className = !is1080
+        ? 'py-2 rounded-lg border border-amber-400 bg-amber-500/20 text-amber-300 text-xs font-bold'
+        : 'py-2 rounded-lg border border-zinc-700 bg-zinc-800 text-zinc-300 text-xs font-bold';
+      b1080.className = is1080
+        ? 'py-2 rounded-lg border border-amber-400 bg-amber-500/20 text-amber-300 text-xs font-bold'
+        : 'py-2 rounded-lg border border-zinc-700 bg-zinc-800 text-zinc-300 text-xs font-bold';
+    }
+    const bWebm = document.getElementById('btnFmtWebm');
+    const bMp4 = document.getElementById('btnFmtMp4');
+    if (bWebm && bMp4) {
+      const isWebm = (L.state.exportFormat || 'webm') === 'webm';
+      bWebm.className = isWebm
+        ? 'py-2 rounded-lg border border-amber-400 bg-amber-500/20 text-amber-300 text-xs font-bold'
+        : 'py-2 rounded-lg border border-zinc-700 bg-zinc-800 text-zinc-300 text-xs font-bold';
+      bMp4.className = !isWebm
+        ? 'py-2 rounded-lg border border-amber-400 bg-amber-500/20 text-amber-300 text-xs font-bold'
+        : 'py-2 rounded-lg border border-zinc-700 bg-zinc-800 text-zinc-300 text-xs font-bold';
+    }
   };
 
   L.openExportModal = () => {
@@ -54,6 +335,111 @@
     reader.readAsText(file);
   };
 
+  // Xuất riêng 1 ảnh đã cắt xé / chỉnh bộ lọc ra tệp PNG nền trong suốt để tái sử dụng
+  L.exportSingleImagePng = async (im) => {
+    if (!im || !im.src) return;
+    await L.preloadAllImages();
+    const prevExp = L.state.isExporting;
+    L.state.isExporting = true;
+    const off = L.getProcessedImageCache(im);
+    L.state.isExporting = prevExp;
+    if (!off) {
+      L.showToast('Không thể xuất ảnh này');
+      return;
+    }
+    const safeName = L.sanitizeFilename(im.name || 'anh_cat_xe', 'anh_cat_xe');
+    const url = off.toDataURL('image/png');
+    L.triggerDownload(url, `${safeName}.png`);
+    L.processedImgCache.clear();
+    L.showToast(`Đã tải ảnh trong suốt: ${safeName}.png`);
+  };
+
+  // Xuất gói toàn bộ ảnh (đã cắt xé, khung, bộ lọc, vòng đời) thành 1 tệp JSON để nhập lại ở slide khác
+  L.exportImagePack = (onlyActiveScene = false) => {
+    const targetScenes = onlyActiveScene ? [L.getActiveScene()] : L.state.scenes;
+    const list = [];
+    const seenKeys = new Set();
+    targetScenes.forEach((sc) => {
+      (sc.images || []).forEach((im) => {
+        const sig = `${im.name}|${im.frame}|${im.src ? im.src.slice(0, 64) : ''}|${im.src ? im.src.length : 0}`;
+        if (seenKeys.has(sig)) return;
+        seenKeys.add(sig);
+        list.push(JSON.parse(JSON.stringify(im)));
+      });
+    });
+
+    if (!list.length) {
+      L.showToast('Chưa có ảnh nào để xuất gói thư viện');
+      return;
+    }
+    const base = L.sanitizeFilename(document.getElementById('inpExportName')?.value || L.state.exportFilename);
+    const payload = JSON.stringify({
+      type: 'lathedo-image-pack',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      images: list
+    });
+    const blob = new Blob([payload], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    L.triggerDownload(url, `${base}_goi_anh.json`);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    L.showToast(`Đã xuất ${list.length} ảnh vào ${base}_goi_anh.json`);
+  };
+
+  // Nhập gói ảnh đã xuất trước đó vào cảnh hiện tại
+  L.importImagePack = (file) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        let imgs = [];
+        if (data && data.type === 'lathedo-image-pack' && Array.isArray(data.images)) {
+          imgs = data.images;
+        } else if (data && Array.isArray(data.scenes)) {
+          // Cho phép lấy trực tiếp tất cả ảnh từ 1 tệp dự án .json khác!
+          const seen = new Set();
+          data.scenes.forEach((s) => {
+            (s.images || []).forEach((im) => {
+              const sig = `${im.name}|${im.src ? im.src.length : 0}|${im.src ? im.src.slice(0, 48) : ''}`;
+              if (!seen.has(sig)) { seen.add(sig); imgs.push(im); }
+            });
+          });
+        }
+
+        if (!imgs.length) {
+          L.showToast('Tệp không chứa ảnh nào để nhập');
+          return;
+        }
+
+        const sc = L.getActiveScene();
+        const dur = Number(sc.duration) || 6;
+        let lastId = null;
+        imgs.forEach((rawIm, idx) => {
+          if (!rawIm || !rawIm.src) return;
+          const copy = JSON.parse(JSON.stringify(rawIm));
+          copy.id = L.uid('img');
+          copy.x = L.clamp(Math.round(copy.x ?? (L.state.width / 2 + (idx % 5) * 24)), 40, L.state.width - 40);
+          copy.y = L.clamp(Math.round(copy.y ?? (L.state.height / 2 + (idx % 4) * 20)), 40, L.state.height - 40);
+          if (typeof copy.startTime === 'number') copy.startTime = Math.min(copy.startTime, dur);
+          if (typeof copy.midTime === 'number') copy.midTime = Math.min(copy.midTime, dur);
+          if (typeof copy.exitTime === 'number') copy.exitTime = Math.min(copy.exitTime, dur);
+          sc.images.push(copy);
+          lastId = copy.id;
+        });
+
+        L.commitHistory();
+        if (lastId) L.selectElement('image', lastId, 'image');
+        else L.renderAllUI();
+        L.requestRender();
+        L.showToast(`Đã nhập ${imgs.length} ảnh vào cảnh hiện tại`);
+      } catch (_) {
+        L.showToast('Tệp gói ảnh không hợp lệ');
+      }
+    };
+    reader.readAsText(file);
+  };
+
   L.exportCurrentPng = async () => {
     const base = L.sanitizeFilename(document.getElementById('inpExportName').value || L.state.exportFilename);
     L.state.exportFilename = base;
@@ -79,6 +465,7 @@
     L.state.exportFilename = base;
     const rScale = L.state.exportRes === 1080 ? 1.5 : 1;
     const totalDur = L.getTotalDuration();
+    const preferFmt = L.state.exportFormat || 'webm';
 
     document.getElementById('exportActionsBox').classList.add('hidden');
     document.getElementById('exportProgressBox').classList.remove('hidden');
@@ -103,26 +490,14 @@
       const audioExport = L.prepareExportAudio ? await L.prepareExportAudio() : null;
       const hasAudio = !!(audioExport && audioExport.stream && audioExport.stream.getAudioTracks().length > 0);
 
-      // Ưu tiên H.264 High/Main Profile Level 4.0 (chuẩn 1080p) hoặc VP9 sắc nét; tránh Baseline 3.0 gây vỡ hạt
-      const candidates = hasAudio
-        ? [
-            'video/mp4;codecs=avc1.640028,mp4a.40.2',
-            'video/mp4;codecs=avc1.4D4028,mp4a.40.2',
-            'video/webm;codecs=vp9,opus',
-            'video/mp4;codecs=avc1,mp4a.40.2',
-            'video/mp4',
-            'video/webm;codecs=vp8,opus',
-            'video/webm'
-          ]
-        : [
-            'video/mp4;codecs=avc1.640028',
-            'video/mp4;codecs=avc1.4D4028',
-            'video/webm;codecs=vp9',
-            'video/mp4;codecs=avc1',
-            'video/mp4',
-            'video/webm;codecs=vp8',
-            'video/webm'
-          ];
+      const webmList = hasAudio
+        ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+        : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+      const mp4List = hasAudio
+        ? ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.4D4028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4']
+        : ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.4D4028', 'video/mp4;codecs=avc1', 'video/mp4'];
+
+      const candidates = preferFmt === 'mp4' ? [...mp4List, ...webmList] : [...webmList, ...mp4List];
       const mimeType = candidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
       const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
 
@@ -132,14 +507,15 @@
       await new Promise((r) => requestAnimationFrame(r));
       await new Promise((r) => requestAnimationFrame(r));
 
+      // Dùng captureStream(0) + requestFrame() nếu trình duyệt hỗ trợ để đẩy từng khung đúng nhịp 30fps (giảm nhòe)
       const videoStream = L.stageCanvas.captureStream(30);
+      const vTrack = videoStream.getVideoTracks()[0];
       exportStream = hasAudio
         ? new MediaStream([...videoStream.getVideoTracks(), ...audioExport.stream.getAudioTracks()])
         : videoStream;
 
-      // Tăng Bitrate đủ cao (16 Mbps cho 1080p, 9 Mbps cho 720p) để không bị nhòe/vỡ hạt khi Ken Burns
       const recOpts = {
-        videoBitsPerSecond: L.state.exportRes === 1080 ? 16000000 : 9000000,
+        videoBitsPerSecond: L.state.exportRes === 1080 ? 18000000 : 10000000,
         ...(hasAudio ? { audioBitsPerSecond: 192000 } : {}),
         ...(mimeType ? { mimeType } : {})
       };
@@ -148,27 +524,42 @@
       recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
 
       const stopPromise = new Promise((resolve) => { recorder.onstop = resolve; });
-      recorder.start(1000);
+      // Timeslice 500ms tạo nhiều Cluster ngắn giúp tua seekbar chính xác và mượt hơn
+      recorder.start(500);
       if (hasAudio && L.startAudioPlayback) {
         L.startAudioPlayback(0, totalDur, audioExport.dest);
       }
       statusEl.textContent = `Đang ghi video ${L.state.exportRes}p${hasAudio ? ' (có âm thanh)' : ''} (${ext.toUpperCase()})... Giữ tab mở!`;
 
+      // Vòng lặp giữ nhịp chuẩn 30 FPS theo đồng hồ thực (tránh vẽ thừa 60/120Hz gây quá tải encoder)
       const t0 = performance.now();
+      let lastFrameTs = -100;
+      const frameInterval = 1000 / 30;
       while (!L.state.cancelExportFlag) {
-        const elapsed = (performance.now() - t0) / 1000;
+        const now = performance.now();
+        const elapsed = (now - t0) / 1000;
         if (elapsed >= totalDur) break;
-        L.state.currentTime = elapsed;
-        L.renderFrame(rScale);
-        const pct = Math.min(99, Math.round((elapsed / totalDur) * 100));
-        pctEl.textContent = pct + '%';
-        barEl.style.width = pct + '%';
+
+        if (now - lastFrameTs >= frameInterval - 2) {
+          lastFrameTs = now;
+          L.state.currentTime = elapsed;
+          L.renderFrame(rScale);
+          if (vTrack && typeof vTrack.requestFrame === 'function') {
+            try { vTrack.requestFrame(); } catch (_) {}
+          }
+          const pct = Math.min(99, Math.round((elapsed / totalDur) * 100));
+          pctEl.textContent = pct + '%';
+          barEl.style.width = pct + '%';
+        }
         await new Promise((r) => requestAnimationFrame(r));
       }
 
       if (!L.state.cancelExportFlag) {
         L.state.currentTime = Math.max(0, totalDur - 0.001);
         L.renderFrame(rScale);
+        if (vTrack && typeof vTrack.requestFrame === 'function') {
+          try { vTrack.requestFrame(); } catch (_) {}
+        }
         pctEl.textContent = '100%';
         barEl.style.width = '100%';
       }
@@ -178,8 +569,12 @@
       await stopPromise;
 
       if (!L.state.cancelExportFlag && chunks.length > 0) {
-        const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
-        const url = URL.createObjectURL(blob);
+        let finalBlob = new Blob(chunks, { type: mimeType || 'video/webm' });
+        if (ext === 'webm') {
+          statusEl.textContent = 'Đang tối ưu chỉ mục tua (SeekHead & Cues) cho VLC...';
+          finalBlob = await makeWebmSeekable(finalBlob, Math.round(totalDur * 1000));
+        }
+        const url = URL.createObjectURL(finalBlob);
         L.triggerDownload(url, `${base}_${L.state.exportRes}p.${ext}`);
         setTimeout(() => URL.revokeObjectURL(url), 4000);
         L.showToast(`Xuất xong ${base}_${L.state.exportRes}p.${ext}`);
@@ -212,8 +607,17 @@
     document.getElementById('btnCloseExport').onclick = () => { if (!L.state.isExporting) exportModal.classList.add('hidden'); };
     document.getElementById('btnRes720').onclick = () => { L.state.exportRes = 720; L.syncExportUI(); };
     document.getElementById('btnRes1080').onclick = () => { L.state.exportRes = 1080; L.syncExportUI(); };
+    if (document.getElementById('btnFmtWebm')) {
+      document.getElementById('btnFmtWebm').onclick = () => { L.state.exportFormat = 'webm'; L.syncExportUI(); };
+    }
+    if (document.getElementById('btnFmtMp4')) {
+      document.getElementById('btnFmtMp4').onclick = () => { L.state.exportFormat = 'mp4'; L.syncExportUI(); };
+    }
     document.getElementById('btnDoExportVideo').onclick = L.exportVideoFile;
     document.getElementById('btnDoExportPng').onclick = L.exportCurrentPng;
+    if (document.getElementById('btnDoExportImgPack')) {
+      document.getElementById('btnDoExportImgPack').onclick = () => { L.exportImagePack(false); exportModal.classList.add('hidden'); };
+    }
     document.getElementById('btnDoExportJson').onclick = () => { L.saveProjectFile(); exportModal.classList.add('hidden'); };
     document.getElementById('btnCancelExport').onclick = () => { L.state.cancelExportFlag = true; };
   };
