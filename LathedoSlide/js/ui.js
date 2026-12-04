@@ -77,7 +77,7 @@
     const titleEl = document.getElementById('mobSheetTitle');
     const titles = {
       scene: 'Cài đặt Cảnh & Ảnh nền',
-      image: 'Ảnh, Cắt xé, Sticker & Vòng đời',
+      image: 'Ảnh, Cắt xé & Vòng đời',
       red: 'Ghim, Đường nối & Khoanh đỏ',
       text: 'Tiêu đề & Phụ đề'
     };
@@ -203,6 +203,7 @@
     L.showToast('Đã xếp kịch bản xuất hiện lần lượt');
   };
 
+  // Nén ảnh đầu vào (giữ nét tối đa 1920px & tự phát hiện ảnh PNG/WebP tách nền trong suốt)
   L.compressUploadedImage = (file, maxDim = 1920) => new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -220,10 +221,28 @@
         g.imageSmoothingEnabled = true;
         g.imageSmoothingQuality = 'high';
         g.drawImage(img, 0, 0, w, h);
-        const isPng = file.type === 'image/png' || file.type === 'image/webp';
+
+        const isPng = file.type === 'image/png' || file.type === 'image/webp' || /\.png$/i.test(file.name) || /\.webp$/i.test(file.name);
+        let hasTransparency = false;
+        if (isPng) {
+          try {
+            const probeW = Math.min(96, w);
+            const probeH = Math.min(96, h);
+            const probe = document.createElement('canvas');
+            probe.width = probeW; probe.height = probeH;
+            const pg = probe.getContext('2d', { willReadFrequently: true });
+            pg.drawImage(img, 0, 0, probeW, probeH);
+            const px = pg.getImageData(0, 0, probeW, probeH).data;
+            for (let i = 3; i < px.length; i += 4) {
+              if (px[i] < 245) { hasTransparency = true; break; }
+            }
+            probe.width = 0; probe.height = 0;
+          } catch (_) {}
+        }
+
         const dataUrl = isPng ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.92);
         c.width = 0; c.height = 0;
-        resolve({ src: dataUrl, name: file.name.replace(/\.[^.]+$/, '') });
+        resolve({ src: dataUrl, name: file.name.replace(/\.[^.]+$/, ''), hasTransparency });
       };
       img.onerror = reject;
       img.src = reader.result;
@@ -248,6 +267,8 @@
       opacity: 100,
       flipX: false,
       frame,
+      contourSize: 14,
+      contourColor: '#f7f4ec',
       filters: { bw: false, crumple: false, stained: false, newspaper: false, noir: false },
       motion: { type: 'none', dx: 140, dy: 0 },
       anim: 'pop',
@@ -627,7 +648,7 @@
                 ...(sc.images || []).map((i) => ({ icon: 'image', name: i.name || 'Ảnh', t: i.startTime ?? 0 })),
                 ...(sc.stickers || []).map((st) => ({ icon: st.kind === 'stamp' ? 'approval' : 'mood', name: st.kind === 'stamp' ? `[${st.text}]` : st.text, t: st.startTime ?? 0 })),
                 ...(sc.nodes || []).map((n) => ({ icon: 'push_pin', name: n.label || 'Ghim', t: n.startTime ?? 0 })),
-                ...(sc.connections || []).map((c, idx) => ({ icon: 'timeline', name: `Đường #${idx + 1}`, t: c.startTime ?? 0 })),
+                ...(sc.connections || []).map((c, idx) => ({ icon: 'timeline', name: `Đường nối #${idx + 1}`, t: c.startTime ?? 0 })),
                 ...(sc.circles || []).map((c, idx) => ({ icon: 'radio_button_unchecked', name: `Khoanh #${idx + 1}`, t: c.startTime ?? 0 })),
                 ...(sc.subtitles || []).map((s, idx) => ({ icon: 'subtitles', name: s.text || `Phụ đề #${idx + 1}`, t: s.startTime ?? 0 }))
               ].sort((a, b) => a.t - b.t).map((it) => `
@@ -656,12 +677,12 @@
         L.renderInspector();
         L.requestRender();
         if (sc.atmosphere === 'custom_image' && !sc.bgImage) {
-          document.getElementById('inpBgFile').click();
+          const inpBg = document.getElementById('inpBgFile');
+          if (inpBg) inpBg.click();
         }
       };
-      if (document.getElementById('btnPickBgImg')) {
-        document.getElementById('btnPickBgImg').onclick = () => document.getElementById('inpBgFile').click();
-      }
+      const btnBg = document.getElementById('btnPickBgImg');
+      if (btnBg) btnBg.onclick = () => document.getElementById('inpBgFile').click();
       document.getElementById('selScCam').onchange = (e) => { sc.camera = e.target.value; L.commitHistory(); L.requestRender(); };
       document.getElementById('btnAutoStagger').onclick = () => L.autoStaggerScene(sc);
       return;
@@ -689,12 +710,24 @@
         </div>
       `;
 
-      const bindStickerGallery = () => {
+      const imgPackBarHtml = `
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btnImportImgPack" title="Nhập ảnh đã xuất từ bản slide khác (hoặc lấy ảnh từ tệp dự án .json)" class="px-2 py-1.5 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-[10px] font-semibold flex items-center justify-center gap-1">${L.ico('file_upload', 'ic-sm')} Nhập gói ảnh</button>
+          <button id="btnExportImgPack" title="Xuất toàn bộ ảnh đã cắt/chỉnh sửa thành 1 tệp để tái sử dụng sau" class="px-2 py-1.5 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-[10px] font-semibold flex items-center justify-center gap-1">${L.ico('collections', 'ic-sm')} Xuất gói ảnh</button>
+        </div>
+      `;
+
+      const bindStickerAndPack = () => {
         body.querySelectorAll('.add-stk-btn').forEach((b) => {
           b.onclick = () => L.addStickerToActiveScene(b.dataset.stkKind, b.dataset.stkText, b.dataset.stkColor);
         });
+        const btnImp = document.getElementById('btnImportImgPack');
+        const btnExp = document.getElementById('btnExportImgPack');
+        if (btnImp) btnImp.onclick = () => document.getElementById('inpImportImgPack')?.click();
+        if (btnExp) btnExp.onclick = () => L.exportImagePack && L.exportImagePack(false);
       };
 
+      // Nếu đang chọn 1 Sticker -> Hiện bảng chỉnh sửa Sticker
       const selStk = L.state.selectedType === 'sticker'
         ? sc.stickers.find((st) => st.id === L.state.selectedId) || null
         : null;
@@ -706,7 +739,7 @@
               <button id="btnInspAddImg" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[10px] font-semibold flex items-center justify-center gap-1">${L.ico('add_photo_alternate', 'ic-sm')} + Ảnh</button>
               <button id="btnInspAddCut2" class="px-2 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-[10px] font-semibold flex items-center justify-center gap-1">${L.ico('content_cut', 'ic-sm')} + Cắt mới</button>
             </div>
-
+            ${imgPackBarHtml}
             ${stickerGalleryHtml}
 
             <div class="p-2.5 rounded-xl bg-zinc-950/70 border border-amber-500/40 space-y-2.5">
@@ -779,7 +812,7 @@
 
         document.getElementById('btnInspAddImg').onclick = () => document.getElementById('inpImgFiles').click();
         document.getElementById('btnInspAddCut2').onclick = () => document.getElementById('inpCutoutFile').click();
-        bindStickerGallery();
+        bindStickerAndPack();
 
         document.getElementById('btnDupStk').onclick = () => {
           const copy = JSON.parse(JSON.stringify(selStk));
@@ -829,15 +862,16 @@
               <button id="btnInspAddImg" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-extrabold text-xs flex items-center justify-center gap-1.5">${L.ico('add_photo_alternate', 'ic-md')} Thêm Ảnh</button>
               <button id="btnInspAddCut" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-amber-500/40 text-amber-300 font-bold text-xs flex items-center justify-center gap-1.5">${L.ico('content_cut', 'ic-md')} Cắt Xé Mới</button>
             </div>
+            ${imgPackBarHtml}
             ${stickerGalleryHtml}
             <div class="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800 text-center text-zinc-400 text-xs">
-              Chưa có ảnh trong cảnh này. Hãy thêm ảnh, cắt xé nhân vật hoặc dán sticker ở trên.
+              Chưa có ảnh trong cảnh này. Hãy thêm ảnh, nhập gói ảnh đã lưu, cắt xé nhân vật hoặc dán sticker ở trên.
             </div>
           </div>
         `;
         document.getElementById('btnInspAddImg').onclick = () => document.getElementById('inpImgFiles').click();
         document.getElementById('btnInspAddCut').onclick = () => document.getElementById('inpCutoutFile').click();
-        bindStickerGallery();
+        bindStickerAndPack();
         return;
       }
 
@@ -851,13 +885,16 @@
             <button id="btnInspAddCut2" title="Tải ảnh mới và cắt xé" class="px-2 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-[10px] font-semibold flex items-center justify-center gap-1">${L.ico('content_cut', 'ic-sm')} Cắt mới</button>
             <button id="btnCutThisImg" title="Cắt xé ảnh đang chọn" class="px-2 py-1.5 rounded-lg bg-amber-500/25 hover:bg-amber-500/35 border border-amber-500/50 text-amber-200 text-[10px] font-bold flex items-center justify-center gap-1">${L.ico('crop', 'ic-sm')} Cắt này</button>
           </div>
-
+          ${imgPackBarHtml}
           ${stickerGalleryHtml}
 
           <div class="p-2.5 rounded-xl bg-zinc-950/70 border border-zinc-800 space-y-2">
             <div class="flex items-center justify-between gap-2">
               <span class="font-bold text-amber-300 truncate flex items-center gap-1.5">${L.ico('image', 'ic-sm')} ${L.escapeHtml(selImg.name || 'Ảnh')}</span>
-              <button id="btnDelImg" title="Xóa ảnh" class="icon-btn-sm !bg-red-500/20 hover:!bg-red-500/35 !text-red-300">${L.ico('delete', 'ic-sm')}</button>
+              <div class="flex items-center gap-1 shrink-0">
+                <button id="btnExportImgPng" title="Xuất riêng ảnh này ra tệp PNG trong suốt để dùng lại" class="px-2 h-6 rounded-md bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold flex items-center gap-1">${L.ico('download', 'ic-xs')} PNG</button>
+                <button id="btnDelImg" title="Xóa ảnh" class="icon-btn-sm !bg-red-500/20 hover:!bg-red-500/35 !text-red-300">${L.ico('delete', 'ic-sm')}</button>
+              </div>
             </div>
             <div class="grid grid-cols-4 gap-1">
               <button id="btnLayTop" title="Đưa lên đầu cùng" class="py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 flex items-center justify-center">${L.ico('vertical_align_top', 'ic-sm')}</button>
@@ -919,13 +956,36 @@
               <label class="block text-[10px] text-zinc-400 mb-1">Khung &amp; Vật liệu dán</label>
               <select id="selImgFrame" class="w-full px-2 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs">
                 <option value="none" ${selImg.frame === 'none' ? 'selected' : ''}>Không khung (Trong suốt / Cutout)</option>
-                <option value="torn" ${selImg.frame === 'torn' ? 'selected' : ''}>Xé viền nham nhở (Torn Paper)</option>
+                <option value="contour_torn" ${selImg.frame === 'contour_torn' ? 'selected' : ''}>Viền xé giấy theo dáng (Ảnh tách nền)</option>
+                <option value="torn" ${selImg.frame === 'torn' ? 'selected' : ''}>Khung giấy xé vuông (Torn Paper)</option>
                 <option value="polaroid" ${selImg.frame === 'polaroid' ? 'selected' : ''}>Khung Polaroid cổ điển</option>
                 <option value="tape" ${selImg.frame === 'tape' ? 'selected' : ''}>Dán băng dính mờ (Masking Tape)</option>
                 <option value="staple" ${selImg.frame === 'staple' ? 'selected' : ''}>Ghim bấm kim loại (Staples)</option>
                 <option value="pin" ${selImg.frame === 'pin' ? 'selected' : ''}>Đinh ghim đỏ (Pushpin)</option>
               </select>
             </div>
+            ${selImg.frame === 'none' ? `
+              <button id="btnQuickContourTorn" class="w-full py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-[11px] font-bold flex items-center justify-center gap-1.5">
+                ${L.ico('auto_fix_high', 'ic-sm')} Thêm viền xé giấy theo dáng đối tượng
+              </button>
+            ` : ''}
+            ${selImg.frame === 'contour_torn' ? `
+              <div class="p-2 rounded-lg bg-zinc-900/90 border border-amber-500/30 space-y-2">
+                <div>
+                  <div class="flex justify-between text-[10px] text-zinc-400"><span>Độ dày viền giấy</span><b id="valContourSize" class="text-amber-300">${selImg.contourSize ?? 14}px</b></div>
+                  <input id="rngContourSize" type="range" min="4" max="28" step="1" value="${selImg.contourSize ?? 14}" class="w-full" />
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[10px] text-zinc-400">Màu viền giấy:</span>
+                  <div class="flex items-center gap-1.5">
+                    ${['#f7f4ec', '#ffffff', '#efe2c3', '#ef4444', '#f59e0b'].map((col) => `
+                      <button data-ctcol="${col}" title="${col}" class="ct-col-btn w-5 h-5 rounded-full border ${(selImg.contourColor || '#f7f4ec') === col ? 'border-2 border-amber-400 scale-110' : 'border-zinc-600'}" style="background:${col};"></button>
+                    `).join('')}
+                    <input id="inpContourColor" type="color" value="${selImg.contourColor || '#f7f4ec'}" title="Màu viền tùy chỉnh" class="w-6 h-6 rounded bg-transparent cursor-pointer" />
+                  </div>
+                </div>
+              </div>
+            ` : ''}
             <div class="grid grid-cols-2 gap-1.5 text-[11px]">
               <label class="flex items-center gap-1.5 px-2 py-1 rounded bg-zinc-900 border border-zinc-800 cursor-pointer"><input id="chkFbw" type="checkbox" ${f.bw ? 'checked' : ''}> Đen trắng</label>
               <label class="flex items-center gap-1.5 px-2 py-1 rounded bg-zinc-900 border border-zinc-800 cursor-pointer"><input id="chkFcr" type="checkbox" ${f.crumple ? 'checked' : ''}> Nhàu nát</label>
@@ -1024,7 +1084,10 @@
       document.getElementById('btnInspAddImg').onclick = () => document.getElementById('inpImgFiles').click();
       document.getElementById('btnInspAddCut2').onclick = () => document.getElementById('inpCutoutFile').click();
       document.getElementById('btnCutThisImg').onclick = () => L.openCutoutStudio(selImg.src, selImg.id);
-      bindStickerGallery();
+      bindStickerAndPack();
+
+      const btnExpPng = document.getElementById('btnExportImgPng');
+      if (btnExpPng) btnExpPng.onclick = () => L.exportSingleImagePng && L.exportSingleImagePng(selImg);
 
       document.getElementById('btnDelImg').onclick = () => {
         sc.images = sc.images.filter((i) => i.id !== selImg.id);
@@ -1078,8 +1141,40 @@
       document.getElementById('selImgFrame').onchange = (e) => {
         selImg.frame = e.target.value;
         L.clearImageCacheForId(selImg.id);
-        L.commitHistory(); L.requestRender();
+        L.commitHistory(); L.renderInspector(); L.requestRender();
       };
+      if (document.getElementById('btnQuickContourTorn')) {
+        document.getElementById('btnQuickContourTorn').onclick = () => {
+          selImg.frame = 'contour_torn';
+          selImg.contourSize = selImg.contourSize ?? 14;
+          selImg.contourColor = selImg.contourColor || '#f7f4ec';
+          L.clearImageCacheForId(selImg.id);
+          L.commitHistory(); L.renderInspector(); L.requestRender();
+          L.showToast('Đã thêm viền xé giấy theo dáng đối tượng');
+        };
+      }
+      if (document.getElementById('rngContourSize')) {
+        document.getElementById('rngContourSize').oninput = (e) => {
+          selImg.contourSize = parseInt(e.target.value, 10);
+          document.getElementById('valContourSize').textContent = selImg.contourSize + 'px';
+          L.clearImageCacheForId(selImg.id);
+          L.requestRender();
+        };
+        document.getElementById('rngContourSize').onchange = () => L.commitHistory();
+        body.querySelectorAll('.ct-col-btn').forEach((b) => {
+          b.onclick = () => {
+            selImg.contourColor = b.dataset.ctcol;
+            L.clearImageCacheForId(selImg.id);
+            L.commitHistory(); L.renderInspector(); L.requestRender();
+          };
+        });
+        document.getElementById('inpContourColor').oninput = (e) => {
+          selImg.contourColor = e.target.value;
+          L.clearImageCacheForId(selImg.id);
+          L.requestRender();
+        };
+        document.getElementById('inpContourColor').onchange = () => L.commitHistory();
+      }
 
       const bindFilt = (id, key) => {
         document.getElementById(id).onchange = (e) => {
