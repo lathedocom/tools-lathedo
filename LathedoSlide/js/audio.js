@@ -709,34 +709,34 @@
       </div>
     `;
 
-    // Bộ chỉnh sửa chi tiết cho đoạn âm thanh đang chọn
+    // Bộ chỉnh sửa chi tiết cho đoạn âm thanh đang chọn (tách 2 hàng gọn gàng trên điện thoại, không bị đè nút)
     const isSelPreviewing = selClip && previewingClipId === selClip.id;
     const editorHtml = selClip ? `
       <div class="audio-clip-editor">
-        <div class="flex items-center justify-between gap-1.5 flex-wrap">
-          <div class="flex items-center gap-1.5 min-w-0 flex-1">
+        <div class="audio-editor-top">
+          <div class="audio-editor-info">
             <button id="btnClipPreview" title="${isSelPreviewing ? 'Dừng nghe thử' : 'Nghe thử đoạn này'}"
-              class="h-6 px-2 rounded-md text-[10px] font-extrabold flex items-center gap-0.5 shrink-0 ${isSelPreviewing ? 'bg-amber-500 text-zinc-950' : 'bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300'}">
+              class="h-7 px-2 rounded-md text-[10px] font-extrabold flex items-center gap-0.5 shrink-0 ${isSelPreviewing ? 'bg-amber-500 text-zinc-950' : 'bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300'}">
               ${L.ico(isSelPreviewing ? 'stop' : 'play_arrow', 'ic-xs filled')}
               <span>${isSelPreviewing ? 'Dừng' : 'Nghe thử'}</span>
             </button>
             <input id="inpAudName" type="text" value="${L.escapeHtml(selClip.name)}" title="Đổi tên đoạn âm thanh"
-              class="min-w-0 flex-1 max-w-[150px] px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[11px] font-bold text-amber-200" />
-            <select id="selAudLane" title="Chuyển sang hàng khác" class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] text-zinc-200">
+              class="min-w-0 flex-1 h-7 px-2 rounded bg-zinc-900 border border-zinc-700 text-[11px] font-bold text-amber-200" />
+            <select id="selAudLane" title="Chuyển sang hàng khác" class="shrink-0 h-7 px-1.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] text-zinc-200">
               ${LANES.map((l) => `<option value="${l.id}" ${selClip.lane === l.id ? 'selected' : ''}>${l.label}</option>`).join('')}
             </select>
           </div>
-          <div class="flex items-center gap-1 flex-wrap">
-            <button id="btnClipTrimAB" title="Cắt đoạn âm thanh theo thanh A-B" class="px-2 h-6 rounded-md bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-[10px] font-bold flex items-center gap-0.5">
+          <div class="audio-editor-actions">
+            <button id="btnClipTrimAB" title="Cắt đoạn âm thanh theo thanh A-B" class="px-2 h-7 rounded-md bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-[10px] font-bold flex items-center gap-1 shrink-0">
               ${L.ico('content_cut', 'ic-xs')} Cắt A-B
             </button>
-            <button id="btnClipCopy" title="Sao chép đoạn âm thanh (Copy)" class="icon-btn-xs">${L.ico('content_copy', 'ic-xs')}</button>
+            <button id="btnClipCopy" title="Sao chép đoạn âm thanh (Copy)" class="icon-btn-sm">${L.ico('content_copy', 'ic-xs')}</button>
             <button id="btnClipPaste" title="${audioClipboard ? 'Dán đoạn đã sao chép tại kim phát' : 'Hãy sao chép 1 đoạn trước'}" ${audioClipboard ? '' : 'disabled'}
-              class="px-1.5 h-6 rounded-md text-[10px] font-bold flex items-center gap-0.5 ${audioClipboard ? 'bg-amber-500 hover:bg-amber-400 text-zinc-950' : 'bg-zinc-800 text-zinc-500 opacity-45 cursor-not-allowed'}">
+              class="px-2 h-7 rounded-md text-[10px] font-bold flex items-center gap-0.5 shrink-0 ${audioClipboard ? 'bg-amber-500 hover:bg-amber-400 text-zinc-950' : 'bg-zinc-800 text-zinc-500 opacity-45 cursor-not-allowed'}">
               ${L.ico('content_paste', 'ic-xs')} Dán
             </button>
-            <button id="btnClipAtPlayhead" title="Đặt điểm bắt đầu về vị trí kim phát hiện tại" class="icon-btn-xs">${L.ico('first_page', 'ic-xs')}</button>
-            <button id="btnClipDel" title="Xóa đoạn âm thanh" class="icon-btn-xs !bg-red-500/20 hover:!bg-red-500/35 !text-red-300">
+            <button id="btnClipAtPlayhead" title="Đặt điểm bắt đầu về vị trí kim phát hiện tại" class="icon-btn-sm">${L.ico('first_page', 'ic-xs')}</button>
+            <button id="btnClipDel" title="Xóa đoạn âm thanh" class="icon-btn-sm !bg-red-500/20 hover:!bg-red-500/35 !text-red-300">
               ${L.ico('delete', 'ic-xs')}
             </button>
           </div>
