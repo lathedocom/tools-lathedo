@@ -34,7 +34,9 @@
     const maxRawScale = Math.max(1, raw.naturalWidth / Math.max(1, imgW));
     const texScale = +L.clamp(Math.min(desiredScale, maxRawScale), 1, 2.5).toFixed(2);
 
-    const key = `${im.id}|${im.frame || 'none'}|${f.bw ? 1 : 0}|${f.crumple ? 1 : 0}|${f.stained ? 1 : 0}|${f.newspaper ? 1 : 0}|${f.noir ? 1 : 0}|${im.brightness ?? 100}|${im.contrast ?? 100}|${im.flipX ? 1 : 0}|ts${texScale}`;
+    const cSize = L.clamp(Number(im.contourSize) || 14, 4, 28);
+    const cColor = im.contourColor || '#f7f4ec';
+    const key = `${im.id}|${im.frame || 'none'}|${f.bw ? 1 : 0}|${f.crumple ? 1 : 0}|${f.stained ? 1 : 0}|${f.newspaper ? 1 : 0}|${f.noir ? 1 : 0}|${im.brightness ?? 100}|${im.contrast ?? 100}|${im.flipX ? 1 : 0}|ts${texScale}|cs${im.frame === 'contour_torn' ? cSize + cColor : ''}`;
     if (L.processedImgCache.has(key)) return L.processedImgCache.get(key);
 
     const pad = 42;
@@ -162,6 +164,52 @@
       g.shadowOffsetY = 8;
       g.drawImage(imgCanvas, pad, pad, imgW, imgH);
       g.restore();
+    } else if (frame === 'contour_torn') {
+      // Viền xé giấy bám sát theo hình dáng đối tượng nền trong suốt
+      const paperCol = f.stained && cColor === '#f7f4ec' ? '#efe3c8' : cColor;
+
+      // 1. Tạo bóng hình (silhouette) cùng màu giấy từ kênh alpha của đối tượng
+      const silCanvas = document.createElement('canvas');
+      silCanvas.width = imgW;
+      silCanvas.height = imgH;
+      const sg = silCanvas.getContext('2d');
+      sg.drawImage(imgCanvas, 0, 0, imgW, imgH);
+      sg.globalCompositeOperation = 'source-in';
+      sg.fillStyle = paperCol;
+      sg.fillRect(0, 0, imgW, imgH);
+
+      // 2. Mở rộng viền bám theo dáng đối tượng với độ nham nhở tự nhiên như xé giấy
+      const borderCanvas = document.createElement('canvas');
+      borderCanvas.width = cw;
+      borderCanvas.height = ch;
+      const bg = borderCanvas.getContext('2d');
+
+      const innerSteps = 8;
+      const innerR = cSize * 0.5;
+      for (let i = 0; i < innerSteps; i++) {
+        const ang = (i / innerSteps) * Math.PI * 2;
+        bg.drawImage(silCanvas, pad + Math.cos(ang) * innerR, pad + Math.sin(ang) * innerR, imgW, imgH);
+      }
+      const outerSteps = 24;
+      for (let i = 0; i < outerSteps; i++) {
+        const ang = (i / outerSteps) * Math.PI * 2;
+        const jagR = cSize * (0.8 + L.seededRand(i * 23 + 7) * 0.38);
+        bg.drawImage(silCanvas, pad + Math.cos(ang) * jagR, pad + Math.sin(ang) * jagR, imgW, imgH);
+      }
+      bg.drawImage(silCanvas, pad, pad, imgW, imgH);
+
+      // 3. Vẽ viền giấy kèm bóng đổ, sau đó đặt đối tượng sắc nét lên trên
+      g.save();
+      g.shadowColor = 'rgba(0,0,0,0.45)';
+      g.shadowBlur = 14;
+      g.shadowOffsetX = 3;
+      g.shadowOffsetY = 7;
+      g.drawImage(borderCanvas, 0, 0, cw, ch);
+      g.restore();
+      g.drawImage(imgCanvas, pad, pad, imgW, imgH);
+
+      silCanvas.width = 0; silCanvas.height = 0;
+      borderCanvas.width = 0; borderCanvas.height = 0;
     } else if (frame === 'torn') {
       g.save();
       g.shadowColor = 'rgba(0,0,0,0.45)';
@@ -234,6 +282,8 @@
         g.restore();
       }
     }
+
+    imgCanvas.width = 0; imgCanvas.height = 0;
 
     if (L.processedImgCache.size > 40) {
       L.processedImgCache.delete(L.processedImgCache.keys().next().value);
@@ -708,14 +758,14 @@
       ctx.lineWidth = (conn.width || 4) + 2;
       applyDash();
       ctx.beginPath();
-      pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x + 2, p.y + 4) : ctx.lineTo(p.x + 2, p.y + 4));
+      pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x + 2, p.y + 4) : ctx.lineTo(p.x + 2, p.y + 4)));
       ctx.stroke();
 
       ctx.strokeStyle = conn.color || '#ef4444';
       ctx.lineWidth = conn.width || 4;
       applyDash();
       ctx.beginPath();
-      pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+      pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
       ctx.stroke();
 
       if (conn.arrow && pts.length >= 2) {
