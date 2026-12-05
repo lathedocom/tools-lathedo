@@ -20,7 +20,8 @@ class ExportManager {
   async renderPageToCanvas(page, scale = 2, transparentBg = false) {
     const svgStr = this.app.renderEngine.buildPageSvgString(page, {
       showSelection: false,
-      transparentBg
+      transparentBg,
+      quality: 'full'
     });
     const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
