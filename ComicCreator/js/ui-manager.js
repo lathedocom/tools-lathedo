@@ -1,0 +1,1029 @@
+/**
+ * UIManager – Giao diện Dark Mode Icon-driven (Material Symbols Rounded), 100% Tiếng Việt, tối ưu Web & Mobile.
+ */
+class UIManager {
+  constructor(app) {
+    this.app = app;
+    this.activeLeftTab = 'page-templates';
+    this.activeRightTab = 'properties';
+    this.searchQuery = '';
+    this.fontOptions = [
+      { label: 'Be Vietnam Pro', value: '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif' },
+      { label: 'Arial', value: 'Arial, Helvetica, sans-serif' },
+      { label: 'Times New Roman', value: '"Times New Roman", Georgia, serif' },
+      { label: 'Georgia', value: 'Georgia, serif' },
+      { label: 'Courier New', value: '"Courier New", monospace' },
+      { label: 'Impact', value: 'Impact, "Arial Black", sans-serif' },
+      { label: 'Comic Sans', value: '"Comic Sans MS", "Segoe Print", cursive' }
+    ];
+    this.quickColors = ['#ffffff', '#f8fafc', '#fff8dc', '#f5c518', '#fde2e4', '#dbeafe', '#dcfce7', '#181b22'];
+    this._bindTabs();
+  }
+
+  _bindTabs() {
+    document.getElementById('left-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.tab-btn');
+      if (!btn) return;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      this.activeLeftTab = btn.dataset.tab;
+      this.searchQuery = '';
+      document.getElementById('left-search').value = '';
+      this.renderLeftSidebar();
+    });
+
+    document.getElementById('left-search').addEventListener('input', (e) => {
+      this.searchQuery = e.target.value.trim().toLowerCase();
+      this.renderLeftSidebar();
+    });
+
+    document.querySelectorAll('.right-tab').forEach(btn => {
+      btn.addEventListener('click', () => this.switchRightTab(btn.dataset.rightTab));
+    });
+
+    const activePanelSelect = document.getElementById('active-panel-select');
+    if (activePanelSelect) {
+      activePanelSelect.addEventListener('change', (e) => {
+        const val = e.target.value || null;
+        this.app.setActivePanel(val, true);
+        if (val) this.app.selectObjects([val]);
+        else this.app.selectObjects([]);
+      });
+    }
+
+    document.getElementById('modal-close').addEventListener('click', () => this.closeModal());
+    document.getElementById('modal-overlay').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-overlay') this.closeModal();
+    });
+
+    document.getElementById('btn-toggle-left').addEventListener('click', () => this.toggleDrawer('left'));
+    document.getElementById('btn-toggle-right').addEventListener('click', () => this.toggleDrawer('right'));
+    document.getElementById('drawer-backdrop').addEventListener('click', () => this.closeAllDrawers());
+
+    const mobNav = document.getElementById('mobile-bottom-nav');
+    if (mobNav) {
+      mobNav.addEventListener('click', (e) => {
+        const btn = e.target.closest('.mob-nav-btn');
+        if (!btn) return;
+        const mode = btn.dataset.mob;
+        if (mode === 'pan') {
+          this.closeAllDrawers();
+          this.app.togglePanMode();
+          return;
+        }
+        if (mode === 'library') {
+          this.toggleDrawer('left');
+        } else if (mode === 'properties') {
+          this.switchRightTab('properties');
+          this.toggleDrawer('right', true);
+        } else if (mode === 'layers') {
+          this.switchRightTab('layers');
+          this.toggleDrawer('right', true);
+        } else if (mode === 'pages') {
+          this.toggleDrawer('storyboard');
+        }
+      });
+    }
+  }
+
+  switchRightTab(tabName) {
+    this.activeRightTab = tabName;
+    document.querySelectorAll('.right-tab').forEach(b => {
+      b.classList.toggle('active', b.dataset.rightTab === tabName);
+    });
+    document.getElementById('properties-panel').classList.toggle('hidden', tabName !== 'properties');
+    document.getElementById('layers-panel').classList.toggle('hidden', tabName !== 'layers');
+    this.renderRightSidebar();
+  }
+
+  toggleDrawer(which, forceOpen = false) {
+    const left = document.getElementById('left-sidebar');
+    const right = document.getElementById('right-sidebar');
+    const sb = document.getElementById('storyboard-bar');
+    const backdrop = document.getElementById('drawer-backdrop');
+
+    const target = which === 'left' ? left : (which === 'right' ? right : sb);
+    const shouldOpen = forceOpen ? true : !target.classList.contains('open');
+
+    left.classList.remove('open');
+    right.classList.remove('open');
+    sb.classList.remove('open');
+
+    if (shouldOpen) {
+      target.classList.add('open');
+      backdrop.classList.remove('hidden');
+    } else {
+      backdrop.classList.add('hidden');
+    }
+    this._syncMobileNavActive();
+  }
+
+  closeAllDrawers() {
+    document.getElementById('left-sidebar').classList.remove('open');
+    document.getElementById('right-sidebar').classList.remove('open');
+    document.getElementById('storyboard-bar').classList.remove('open');
+    document.getElementById('drawer-backdrop').classList.add('hidden');
+    this._syncMobileNavActive();
+  }
+
+  _syncMobileNavActive() {
+    const leftOpen = document.getElementById('left-sidebar').classList.contains('open');
+    const rightOpen = document.getElementById('right-sidebar').classList.contains('open');
+    const sbOpen = document.getElementById('storyboard-bar').classList.contains('open');
+    const panOn = this.app.renderEngine.panMode;
+    document.querySelectorAll('.mob-nav-btn').forEach(b => {
+      const m = b.dataset.mob;
+      const active = (m === 'library' && leftOpen) ||
+        (m === 'properties' && rightOpen && this.activeRightTab === 'properties') ||
+        (m === 'layers' && rightOpen && this.activeRightTab === 'layers') ||
+        (m === 'pages' && sbOpen) ||
+        (m === 'pan' && panOn);
+      b.classList.toggle('active', active);
+    });
+    const panBtn = document.getElementById('btn-pan-mode');
+    if (panBtn) panBtn.classList.toggle('active', panOn);
+  }
+
+  toast(msg) {
+    const container = document.getElementById('toast-container');
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    container.appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  }
+
+  openModal(title, bodyHtml, footerButtons = [], wide = false) {
+    document.getElementById('modal-title').textContent = title;
+    document.getElementById('modal-body').innerHTML = bodyHtml;
+    const footer = document.getElementById('modal-footer');
+    footer.innerHTML = '';
+    footerButtons.forEach(btn => {
+      const b = document.createElement('button');
+      b.className = `pill-btn ${btn.primary ? 'primary' : ''} ${btn.danger ? 'danger' : ''}`;
+      b.textContent = btn.label;
+      b.onclick = () => btn.onClick && btn.onClick();
+      footer.appendChild(b);
+    });
+    document.getElementById('modal-box').classList.toggle('wide', wide);
+    document.getElementById('modal-overlay').classList.remove('hidden');
+  }
+
+  closeModal() {
+    document.getElementById('modal-overlay').classList.add('hidden');
+  }
+
+  renderAll() {
+    this.renderHeaderState();
+    this.renderLeftSidebar();
+    this.renderRightSidebar();
+    this.renderStoryboard();
+    this._syncMobileNavActive();
+  }
+
+  renderHeaderState() {
+    const proj = this.app.projectManager.project;
+    const page = this.app.projectManager.getCurrentPage();
+    if (!proj || !page) return;
+    document.getElementById('page-size-badge').textContent = `${proj.pagePreset} • ${page.width} × ${page.height}`;
+
+    const sel = document.getElementById('active-panel-select');
+    if (sel) {
+      const panels = this.app.projectManager.getPanels(page);
+      sel.innerHTML = panels.map(p =>
+        `<option value="${p.id}" ${this.app.activePanelId === p.id ? 'selected' : ''}>${p.name}</option>`
+      ).join('') + `<option value="" ${!this.app.activePanelId ? 'selected' : ''}>Ngoài khung</option>`;
+    }
+
+    const selCount = this.app.selectedIds.length;
+    document.getElementById('selection-badge').textContent = selCount
+      ? `Đang chọn ${selCount} đối tượng`
+      : 'Chưa chọn đối tượng';
+  }
+
+  renderLeftSidebar() {
+    const titleEl = document.getElementById('left-panel-title');
+    const actEl = document.getElementById('left-panel-actions');
+    const content = document.getElementById('left-content');
+    actEl.innerHTML = '';
+    content.innerHTML = '';
+    const q = this.searchQuery;
+
+    if (this.activeLeftTab === 'page-templates') {
+      titleEl.textContent = 'Mẫu Bố Cục Trang (26)';
+      const groups = [...new Set(this.app.templateManager.pageTemplates.map(t => t.group))];
+      groups.forEach(g => {
+        const items = this.app.templateManager.pageTemplates.filter(
+          t => t.group === g && (!q || t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q))
+        );
+        if (!items.length) return;
+        content.insertAdjacentHTML('beforeend', `<div class="group-title">${g}</div><div class="card-grid" data-g="${g}"></div>`);
+        const grid = content.querySelector(`[data-g="${g}"]`);
+        items.forEach(tpl => {
+          const card = document.createElement('div');
+          card.className = 'lib-card';
+          card.title = tpl.desc;
+          card.innerHTML = `<div class="lib-thumb">${this.app.templateManager.renderTemplateThumbSvg(tpl)}</div><div class="lib-card-title">${tpl.name}</div>`;
+          card.onclick = () => {
+            this.app.promptApplyPageTemplate(tpl);
+            if (window.innerWidth <= 768) this.closeAllDrawers();
+          };
+          grid.appendChild(card);
+        });
+      });
+    }
+
+    else if (this.activeLeftTab === 'panel-templates') {
+      titleEl.textContent = 'Hình Dạng Khung (13)';
+      const grid = document.createElement('div');
+      grid.className = 'card-grid';
+      this.app.templateManager.panelShapes
+        .filter(s => !q || s.name.toLowerCase().includes(q))
+        .forEach(shape => {
+          const card = document.createElement('div');
+          card.className = 'lib-card';
+          card.draggable = true;
+          card.innerHTML = `<div class="lib-thumb">${this.app.templateManager.renderPanelShapeThumbSvg(shape)}</div><div class="lib-card-title">${shape.name}</div>`;
+          card.ondragstart = (e) => e.dataTransfer.setData('application/comic-item', JSON.stringify({ kind: 'panel', shapeId: shape.id }));
+          card.onclick = () => {
+            this.app.addPanelShape(shape.id);
+            if (window.innerWidth <= 768) this.closeAllDrawers();
+          };
+          grid.appendChild(card);
+        });
+      content.appendChild(grid);
+    }
+
+    else if (['characters', 'backgrounds', 'objects'].includes(this.activeLeftTab)) {
+      const labels = { characters: 'Nhân Vật', backgrounds: 'Ảnh Nền', objects: 'Đạo Cụ & Vật Thể' };
+      titleEl.textContent = labels[this.activeLeftTab];
+      const importBtn = document.createElement('button');
+      importBtn.className = 'mini-btn primary';
+      importBtn.innerHTML = '<span class="ms">add_photo_alternate</span><span>Nhập ảnh</span>';
+      importBtn.onclick = () => {
+        this.app.importCategory = this.activeLeftTab;
+        document.getElementById('file-asset-input').click();
+      };
+      actEl.appendChild(importBtn);
+
+      const assets = this.app.assetManager.getByCategory(this.activeLeftTab)
+        .filter(a => !q || a.name.toLowerCase().includes(q));
+      if (!assets.length) {
+        content.innerHTML = `<p style="color:var(--text-2);font-size:12px;margin-top:14px;line-height:1.6;">Chưa có ảnh. Nhấn <b>Nhập ảnh</b> để thêm vào thư viện.</p>`;
+        return;
+      }
+      const grid = document.createElement('div');
+      grid.className = 'card-grid';
+      assets.forEach(asset => {
+        const card = document.createElement('div');
+        card.className = 'lib-card';
+        card.draggable = true;
+        card.innerHTML = `
+          <div class="card-hover-actions">
+            <button class="card-mini-act" data-act="rename" title="Đổi tên"><span class="ms">edit</span></button>
+            <button class="card-mini-act" data-act="dup" title="Nhân bản"><span class="ms">content_copy</span></button>
+            <button class="card-mini-act" data-act="del" title="Xóa"><span class="ms">close</span></button>
+          </div>
+          <div class="lib-thumb"><img src="${asset.dataUrl}" alt="${asset.name}"/></div>
+          <div class="lib-card-title">${asset.name}</div>
+          <div class="lib-card-meta">${asset.width}×${asset.height}</div>`;
+        card.ondragstart = (e) => e.dataTransfer.setData('application/comic-item', JSON.stringify({ kind: 'asset', assetId: asset.id }));
+        card.onclick = (e) => {
+          const btnAct = e.target.closest('[data-act]');
+          if (btnAct) {
+            const act = btnAct.dataset.act;
+            if (act === 'rename') {
+              const nn = prompt('Đổi tên tài nguyên:', asset.name);
+              if (nn) this.app.assetManager.renameAsset(asset.id, nn).then(() => this.renderLeftSidebar());
+            } else if (act === 'dup') {
+              this.app.assetManager.duplicateAsset(asset.id).then(() => this.renderLeftSidebar());
+            } else if (act === 'del') {
+              if (confirm(`Xóa tài nguyên "${asset.name}"?`)) {
+                this.app.assetManager.deleteAsset(asset.id).then(() => { this.renderLeftSidebar(); this.app.renderEngine.render(); });
+              }
+            }
+            return;
+          }
+          this.app.addAssetToCanvas(asset.id);
+          if (window.innerWidth <= 768) this.closeAllDrawers();
+        };
+        grid.appendChild(card);
+      });
+      content.appendChild(grid);
+    }
+
+    else if (this.activeLeftTab === 'bubbles') {
+      titleEl.textContent = 'Bong Bóng Hội Thoại';
+      const list = this.app.bubbleManager.styles.filter(s =>
+        s.category === 'bubble' &&
+        (!q || s.name.toLowerCase().includes(q) || s.group.toLowerCase().includes(q))
+      );
+      const groups = [...new Set(list.map(s => s.group))];
+      groups.forEach(g => {
+        content.insertAdjacentHTML('beforeend', `<div class="group-title">${g}</div><div class="card-grid" data-bg="${g}"></div>`);
+        const grid = content.querySelector(`[data-bg="${g}"]`);
+        list.filter(s => s.group === g).forEach(st => {
+          const card = document.createElement('div');
+          card.className = 'lib-card';
+          card.draggable = true;
+          card.innerHTML = `<div class="lib-thumb">${this.app.bubbleManager.renderThumbSvg(st)}</div><div class="lib-card-title">${st.name}</div>`;
+          card.ondragstart = (e) => e.dataTransfer.setData('application/comic-item', JSON.stringify({ kind: 'bubble', styleId: st.id }));
+          card.onclick = () => {
+            this.app.addBubble(st.id);
+            if (window.innerWidth <= 768) this.closeAllDrawers();
+          };
+          grid.appendChild(card);
+        });
+      });
+    }
+
+    else if (this.activeLeftTab === 'text') {
+      titleEl.textContent = 'Thêm Văn Bản & Khung Chữ';
+      const addQuickBtn = document.createElement('button');
+      addQuickBtn.className = 'mini-btn primary';
+      addQuickBtn.innerHTML = '<span class="ms">add</span><span>Thêm chữ</span>';
+      addQuickBtn.onclick = () => {
+        this.app.addText('plain');
+        if (window.innerWidth <= 768) this.closeAllDrawers();
+      };
+      actEl.appendChild(addQuickBtn);
+
+      const grid = document.createElement('div');
+      grid.className = 'card-grid single-col';
+      ProjectManager.TEXT_PRESETS
+        .filter(p => !q || p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q))
+        .forEach(p => {
+          const card = document.createElement('div');
+          card.className = 'lib-card';
+          card.draggable = true;
+          const previewStyle = p.hasBg
+            ? `background:${p.bgColor};color:${p.textColor};border:${p.borderWidth}px solid ${p.borderColor};border-radius:${p.cornerRadius}px;padding:6px 10px;`
+            : `color:#f3f6fc;`;
+          card.innerHTML = `
+            <div class="lib-thumb tall-auto">
+              <span style="font-weight:${p.fontWeight};font-size:13px;${previewStyle}">${p.text}</span>
+            </div>
+            <div class="lib-card-title">${p.name}</div>
+            <div class="lib-card-meta">${p.desc}</div>`;
+          card.ondragstart = (e) => e.dataTransfer.setData('application/comic-item', JSON.stringify({ kind: 'text', presetId: p.id }));
+          card.onclick = () => {
+            this.app.addText(p.id);
+            if (window.innerWidth <= 768) this.closeAllDrawers();
+          };
+          grid.appendChild(card);
+        });
+      content.appendChild(grid);
+    }
+
+    else if (this.activeLeftTab === 'sfx') {
+      titleEl.textContent = 'Chữ Tượng Thanh (11)';
+      const grid = document.createElement('div');
+      grid.className = 'card-grid';
+      this.app.textEffectManager.presets
+        .filter(p => !q || p.text.toLowerCase().includes(q) || p.style.toLowerCase().includes(q))
+        .forEach(p => {
+          const card = document.createElement('div');
+          card.className = 'lib-card';
+          card.draggable = true;
+          card.innerHTML = `<div class="lib-thumb"><span style="font-family:Impact,sans-serif;font-size:19px;color:${p.color};-webkit-text-stroke:1px ${p.outline};transform:skewX(${p.skew}deg)">${p.text}</span></div><div class="lib-card-title">${p.text} (${p.style})</div>`;
+          card.ondragstart = (e) => e.dataTransfer.setData('application/comic-item', JSON.stringify({ kind: 'sfx', presetId: p.id }));
+          card.onclick = () => {
+            this.app.addSfx(p.id);
+            if (window.innerWidth <= 768) this.closeAllDrawers();
+          };
+          grid.appendChild(card);
+        });
+      content.appendChild(grid);
+    }
+
+    else if (this.activeLeftTab === 'gfx') {
+      titleEl.textContent = 'Hiệu Ứng Đồ Họa (14)';
+      const grid = document.createElement('div');
+      grid.className = 'card-grid';
+      this.app.graphicEffectManager.effects
+        .filter(ef => !q || ef.name.toLowerCase().includes(q))
+        .forEach(ef => {
+          const card = document.createElement('div');
+          card.className = 'lib-card';
+          card.draggable = true;
+          card.innerHTML = `<div class="lib-thumb">${this.app.graphicEffectManager.renderThumbSvg(ef)}</div><div class="lib-card-title">${ef.name}</div>`;
+          card.ondragstart = (e) => e.dataTransfer.setData('application/comic-item', JSON.stringify({ kind: 'gfx', effectId: ef.id }));
+          card.onclick = () => {
+            this.app.addGfx(ef.id);
+            if (window.innerWidth <= 768) this.closeAllDrawers();
+          };
+          grid.appendChild(card);
+        });
+      content.appendChild(grid);
+    }
+
+    else if (this.activeLeftTab === 'my-templates') {
+      titleEl.textContent = 'Mẫu Của Tôi';
+      const savePageBtn = document.createElement('button');
+      savePageBtn.className = 'mini-btn primary';
+      savePageBtn.innerHTML = '<span class="ms">bookmark_add</span><span>Lưu trang</span>';
+      savePageBtn.onclick = () => this.app.saveCurrentPageAsTemplate();
+      actEl.appendChild(savePageBtn);
+
+      const ioBtn = document.createElement('button');
+      ioBtn.className = 'icon-btn sm';
+      ioBtn.title = 'Xuất tệp mẫu JSON';
+      ioBtn.innerHTML = '<span class="ms">upload</span>';
+      ioBtn.onclick = () => this.app.exportCustomTemplatesJson();
+      actEl.appendChild(ioBtn);
+
+      const impBtn = document.createElement('button');
+      impBtn.className = 'icon-btn sm';
+      impBtn.title = 'Nhập tệp mẫu JSON';
+      impBtn.innerHTML = '<span class="ms">download</span>';
+      impBtn.onclick = () => document.getElementById('file-import-templates').click();
+      actEl.appendChild(impBtn);
+
+      const list = (this.app.templateManager.customTemplates || []).filter(t => !q || t.name.toLowerCase().includes(q));
+      if (!list.length) {
+        content.innerHTML = `<p style="color:var(--text-2);font-size:12px;margin-top:14px;line-height:1.6;">Chưa có mẫu cá nhân. Nhấn <b>Lưu trang</b> hoặc <b>Lưu mẫu</b> ở bảng Thuộc tính.</p>`;
+        return;
+      }
+      const grid = document.createElement('div');
+      grid.className = 'card-grid';
+      const kindMap = { page: 'TRANG', panel: 'KHUNG', bubble: 'THOẠI', text: 'VĂN BẢN', sfx: 'ÂM THANH', gfx: 'HIỆU ỨNG', image: 'ẢNH' };
+      list.forEach(tpl => {
+        const card = document.createElement('div');
+        card.className = 'lib-card';
+        card.innerHTML = `
+          <div class="card-hover-actions"><button class="card-mini-act" data-del="1" title="Xóa mẫu"><span class="ms">close</span></button></div>
+          <div class="lib-thumb">${tpl.kind === 'page' ? this.app.templateManager.renderTemplateThumbSvg(tpl) : `<span style="font-size:11px;font-weight:700;color:var(--accent)">${kindMap[tpl.kind] || tpl.kind}</span>`}</div>
+          <div class="lib-card-title">${tpl.name}</div>`;
+        card.onclick = (e) => {
+          if (e.target.closest('[data-del]')) {
+            this.app.templateManager.deleteCustomTemplate(tpl.id).then(() => this.renderLeftSidebar());
+            return;
+          }
+          if (tpl.kind === 'page') this.app.promptApplyPageTemplate(tpl);
+          else this.app.instantiateCustomObjectTemplate(tpl);
+          if (window.innerWidth <= 768) this.closeAllDrawers();
+        };
+        grid.appendChild(card);
+      });
+      content.appendChild(grid);
+    }
+  }
+
+  renderRightSidebar() {
+    if (this.activeRightTab === 'layers') {
+      this.renderLayersPanel();
+    } else {
+      this.renderPropertiesPanel();
+    }
+  }
+
+  _buildSwatchesHtml(targetProp) {
+    return `<div class="color-swatches">${this.quickColors.map(c =>
+      `<button type="button" class="swatch-btn" data-swatch-prop="${targetProp}" data-color="${c}" style="background:${c}" title="${c}"></button>`
+    ).join('')}</div>`;
+  }
+
+  renderPropertiesPanel() {
+    const panel = document.getElementById('properties-panel');
+    const page = this.app.projectManager.getCurrentPage();
+    if (!page) return;
+
+    if (this.app.selectedIds.length !== 1) {
+      panel.innerHTML = `
+        <div class="prop-section">
+          <div class="prop-title">Thiết lập trang hiện tại</div>
+          <div class="prop-row single">
+            <div class="field"><label>Tên trang</label><input id="p-page-name" type="text" value="${page.name}"/></div>
+          </div>
+          <div class="prop-row">
+            <div class="field"><label>Chiều rộng (px)</label><input id="p-page-w" type="number" value="${page.width}"/></div>
+            <div class="field"><label>Chiều cao (px)</label><input id="p-page-h" type="number" value="${page.height}"/></div>
+          </div>
+          <div class="prop-row single">
+            <div class="field"><label>Màu nền trang</label><input id="p-page-bg" type="color" value="${page.background || '#ffffff'}"/></div>
+          </div>
+          <div class="prop-row single">
+            <div class="field"><label>Khổ trang chuẩn</label>
+              <select id="p-page-preset">
+                ${Object.entries(this.app.templateManager.pagePresets).map(([k, v]) =>
+                  `<option value="${k}" ${this.app.projectManager.project.pagePreset === k ? 'selected' : ''}>${v.label}</option>`
+                ).join('')}
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="prop-section">
+          <div class="prop-title">Trợ giúp</div>
+          <p style="font-size:11.5px;color:var(--text-2);line-height:1.55;">
+            Xem chi tiết cách dùng, chế độ tràn khung và phím tắt tại nút <b>Hướng dẫn</b> (phím <b>F1</b>).
+          </p>
+        </div>`;
+
+      panel.querySelector('#p-page-name').onchange = (e) => { page.name = e.target.value; this.app.commitChange('Đổi tên trang'); };
+      panel.querySelector('#p-page-w').onchange = (e) => { page.width = Math.max(200, +e.target.value); this.app.commitChange('Đổi kích cỡ trang'); };
+      panel.querySelector('#p-page-h').onchange = (e) => { page.height = Math.max(200, +e.target.value); this.app.commitChange('Đổi kích cỡ trang'); };
+      panel.querySelector('#p-page-bg').oninput = (e) => { page.background = e.target.value; this.app.renderEngine.render(); };
+      panel.querySelector('#p-page-bg').onchange = () => this.app.commitChange('Đổi màu nền trang');
+      panel.querySelector('#p-page-preset').onchange = (e) => {
+        const pr = this.app.templateManager.pagePresets[e.target.value];
+        if (pr) {
+          this.app.projectManager.project.pagePreset = e.target.value;
+          page.width = pr.width; page.height = pr.height;
+          this.app.commitChange('Đổi khổ trang');
+          this.app.renderEngine.fitCanvas();
+        }
+      };
+      return;
+    }
+
+    const obj = this.app.projectManager.getObjectById(this.app.selectedIds[0]);
+    if (!obj) return;
+
+    const panels = this.app.projectManager.getPanels(page);
+    const typeNames = { panel: 'KHUNG TRUYỆN', image: 'HÌNH ẢNH', bubble: 'BONG BÓNG', text: 'VĂN BẢN', sfx: 'CHỮ TƯỢNG THANH', gfx: 'HIỆU ỨNG' };
+
+    let html = `
+      <div class="prop-section">
+        <div class="prop-title">Vị trí &amp; Kích thước (${typeNames[obj.type] || obj.type})</div>
+        <div class="prop-row single">
+          <div class="field"><label>Tên đối tượng</label><input data-prop="name" type="text" value="${obj.name || ''}"/></div>
+        </div>
+        <div class="prop-row">
+          <div class="field"><label>Tọa độ X</label><input data-prop="x" type="number" value="${obj.x}"/></div>
+          <div class="field"><label>Tọa độ Y</label><input data-prop="y" type="number" value="${obj.y}"/></div>
+        </div>
+        <div class="prop-row">
+          <div class="field"><label>Chiều rộng</label><input data-prop="w" type="number" value="${obj.w}"/></div>
+          <div class="field"><label>Chiều cao</label><input data-prop="h" type="number" value="${obj.h}"/></div>
+        </div>
+        <div class="prop-row">
+          <div class="field"><label>Góc xoay (°)</label><input data-prop="rotation" type="number" value="${obj.rotation || 0}"/></div>
+          <div class="field"><label>Độ mờ</label><input data-prop="opacity" type="range" min="0.05" max="1" step="0.05" value="${obj.opacity ?? 1}"/></div>
+        </div>
+        <div class="btn-row">
+          <button class="icon-btn sm" data-order="front" title="Đưa lên trên cùng (Ctrl+])"><span class="ms">flip_to_front</span></button>
+          <button class="icon-btn sm" data-order="forward" title="Lên 1 lớp (])"><span class="ms">arrow_upward</span></button>
+          <button class="icon-btn sm" data-order="backward" title="Xuống 1 lớp ([)"><span class="ms">arrow_downward</span></button>
+          <button class="icon-btn sm" data-order="back" title="Đưa xuống dưới cùng (Ctrl+[)"><span class="ms">flip_to_back</span></button>
+          <button class="mini-btn" id="btn-save-my-obj" title="Lưu vào Mẫu của tôi"><span class="ms">star</span><span>Lưu mẫu</span></button>
+        </div>
+      </div>`;
+
+    if (obj.type !== 'panel') {
+      html += `
+        <div class="prop-section">
+          <div class="prop-title">Khung Truyện &amp; Tràn Viền</div>
+          <div class="prop-row">
+            <div class="field"><label>Thuộc khung</label>
+              <select data-prop="panelId">
+                <option value="">Ngoài khung</option>
+                ${panels.map(p => `<option value="${p.id}" ${obj.panelId === p.id ? 'selected' : ''}>${p.name}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field"><label>Lớp nội dung</label>
+              <select data-prop="layerRole">
+                <option value="background" ${obj.layerRole === 'background' ? 'selected' : ''}>1. Ảnh nền</option>
+                <option value="character" ${obj.layerRole === 'character' ? 'selected' : ''}>2. Nhân vật</option>
+                <option value="object" ${obj.layerRole === 'object' ? 'selected' : ''}>3. Đạo cụ</option>
+                <option value="bubble" ${obj.layerRole === 'bubble' ? 'selected' : ''}>4. Hội thoại</option>
+                <option value="text" ${obj.layerRole === 'text' ? 'selected' : ''}>5. Văn bản</option>
+                <option value="effect" ${obj.layerRole === 'effect' ? 'selected' : ''}>6. Hiệu ứng</option>
+              </select>
+            </div>
+          </div>
+          <div class="prop-row single">
+            <div class="field"><label>Hiển thị khung</label>
+              <select data-prop="overflowMode">
+                <option value="clipped" ${(!obj.overflowMode || obj.overflowMode === 'clipped') ? 'selected' : ''}>Trong khung</option>
+                <option value="pop-top" ${obj.overflowMode === 'pop-top' ? 'selected' : ''}>Tràn cạnh trên</option>
+                <option value="pop-bottom" ${obj.overflowMode === 'pop-bottom' ? 'selected' : ''}>Tràn cạnh dưới</option>
+                <option value="pop-left" ${obj.overflowMode === 'pop-left' ? 'selected' : ''}>Tràn cạnh trái</option>
+                <option value="pop-right" ${obj.overflowMode === 'pop-right' ? 'selected' : ''}>Tràn cạnh phải</option>
+                <option value="break-all" ${obj.overflowMode === 'break-all' ? 'selected' : ''}>Tràn toàn bộ</option>
+              </select>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    if (obj.type === 'panel') {
+      html += `
+        <div class="prop-section">
+          <div class="prop-title">Màu nền &amp; Viền Khung</div>
+          <div class="prop-row">
+            <div class="field"><label>Màu nền khung</label><input data-prop="fill" type="color" value="${obj.fill || '#f8fafc'}"/></div>
+            <div class="field"><label>Màu viền</label><input data-prop="borderColor" type="color" value="${obj.borderColor || '#111111'}"/></div>
+          </div>
+          <div class="field"><label>Màu nền nhanh</label>${this._buildSwatchesHtml('fill')}</div>
+          <div class="prop-row">
+            <div class="field"><label>Độ dày viền</label><input data-prop="borderWidth" type="number" min="0" max="20" value="${obj.borderWidth ?? 3}"/></div>
+            <div class="field"><label>Bo góc</label><input data-prop="cornerRadius" type="number" min="0" max="120" value="${obj.cornerRadius || 0}"/></div>
+          </div>
+          <div class="prop-row">
+            <div class="field"><label>Kiểu viền</label>
+              <select data-prop="borderStyle">
+                <option value="solid" ${obj.borderStyle === 'solid' ? 'selected' : ''}>Nét liền</option>
+                <option value="dashed" ${obj.borderStyle === 'dashed' ? 'selected' : ''}>Nét đứt</option>
+                <option value="dotted" ${obj.borderStyle === 'dotted' ? 'selected' : ''}>Nét chấm</option>
+              </select>
+            </div>
+            <div class="field"><label>Cắt theo khung</label>
+              <select data-prop="clipping">
+                <option value="true" ${obj.clipping !== false ? 'selected' : ''}>Bật</option>
+                <option value="false" ${obj.clipping === false ? 'selected' : ''}>Tắt</option>
+              </select>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="mini-btn primary" id="btn-edit-poly">
+              <span class="ms">polyline</span>
+              <span>${this.app.renderEngine.editingPolygonId === obj.id ? 'Xong sửa đỉnh' : 'Chỉnh đỉnh đa giác'}</span>
+            </button>
+          </div>
+        </div>`;
+    }
+
+    else if (obj.type === 'text') {
+      html += `
+        <div class="prop-section">
+          <div class="prop-title">Nội dung &amp; Kiểu chữ</div>
+          <div class="prop-row single">
+            <div class="field"><label>Nội dung văn bản</label>
+              <textarea data-prop="text" rows="3">${obj.text || ''}</textarea>
+            </div>
+          </div>
+          <div class="prop-row single">
+            <div class="field"><label>Phông chữ</label>
+              <select data-prop="fontFamily">
+                ${this.fontOptions.map(f => `<option value='${f.value}' ${obj.fontFamily === f.value ? 'selected' : ''}>${f.label}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="prop-row">
+            <div class="field"><label>Cỡ chữ</label><input data-prop="fontSize" type="number" min="10" max="120" value="${obj.fontSize || 18}"/></div>
+            <div class="field"><label>Màu chữ</label><input data-prop="textColor" type="color" value="${obj.textColor || '#111111'}"/></div>
+          </div>
+          <div class="prop-row">
+            <div class="field"><label>Độ đậm</label>
+              <select data-prop="fontWeight">
+                <option value="400" ${obj.fontWeight === '400' ? 'selected' : ''}>Thường</option>
+                <option value="600" ${obj.fontWeight === '600' ? 'selected' : ''}>Đậm vừa</option>
+                <option value="700" ${obj.fontWeight === '700' ? 'selected' : ''}>Đậm</option>
+                <option value="800" ${obj.fontWeight === '800' ? 'selected' : ''}>Siêu đậm</option>
+              </select>
+            </div>
+            <div class="field"><label>Kiểu chữ</label>
+              <select data-prop="fontStyle">
+                <option value="normal" ${obj.fontStyle !== 'italic' ? 'selected' : ''}>Đứng</option>
+                <option value="italic" ${obj.fontStyle === 'italic' ? 'selected' : ''}>In nghiêng</option>
+              </select>
+            </div>
+          </div>
+          <div class="prop-row">
+            <div class="field"><label>Căn lề</label>
+              <select data-prop="textAlign">
+                <option value="left" ${obj.textAlign === 'left' ? 'selected' : ''}>Căn trái</option>
+                <option value="center" ${obj.textAlign === 'center' ? 'selected' : ''}>Căn giữa</option>
+                <option value="right" ${obj.textAlign === 'right' ? 'selected' : ''}>Căn phải</option>
+              </select>
+            </div>
+            <div class="field"><label>Giãn dòng</label><input data-prop="lineHeight" type="number" min="0.9" max="2.5" step="0.05" value="${obj.lineHeight || 1.35}"/></div>
+          </div>
+        </div>
+        <div class="prop-section">
+          <div class="prop-title">Khung chữ &amp; Màu nền</div>
+          <div class="prop-row single">
+            <div class="field"><label>Khung nền</label>
+              <select data-prop="hasBg">
+                <option value="true" ${obj.hasBg ? 'selected' : ''}>Có nền</option>
+                <option value="false" ${!obj.hasBg ? 'selected' : ''}>Không nền</option>
+              </select>
+            </div>
+          </div>
+          <div class="prop-row">
+            <div class="field"><label>Màu nền khung</label><input data-prop="bgColor" type="color" value="${obj.bgColor || '#fff8dc'}"/></div>
+            <div class="field"><label>Màu viền khung</label><input data-prop="borderColor" type="color" value="${obj.borderColor || '#111111'}"/></div>
+          </div>
+          <div class="field"><label>Màu nền nhanh</label>${this._buildSwatchesHtml('bgColor')}</div>
+          <div class="prop-row">
+            <div class="field"><label>Độ dày viền</label><input data-prop="borderWidth" type="number" min="0" max="12" step="0.5" value="${obj.borderWidth || 0}"/></div>
+            <div class="field"><label>Bo góc</label><input data-prop="cornerRadius" type="number" min="0" max="60" value="${obj.cornerRadius || 0}"/></div>
+          </div>
+          <div class="prop-row">
+            <div class="field"><label>Độ mờ nền</label><input data-prop="bgOpacity" type="range" min="0.1" max="1" step="0.05" value="${obj.bgOpacity ?? 1}"/></div>
+            <div class="field"><label>Lề trong</label><input data-prop="padding" type="number" min="0" max="40" value="${obj.padding ?? 10}"/></div>
+          </div>
+        </div>`;
+    }
+
+    else if (obj.type === 'image') {
+      html += `
+        <div class="prop-section">
+          <div class="prop-title">Hình ảnh &amp; Cắt cúp</div>
+          <div class="prop-row">
+            <div class="field"><label>Cắt trên (%)</label><input data-prop="cropTop" type="number" min="0" max="45" value="${obj.cropTop || 0}"/></div>
+            <div class="field"><label>Cắt dưới (%)</label><input data-prop="cropBottom" type="number" min="0" max="45" value="${obj.cropBottom || 0}"/></div>
+          </div>
+          <div class="prop-row">
+            <div class="field"><label>Cắt trái (%)</label><input data-prop="cropLeft" type="number" min="0" max="45" value="${obj.cropLeft || 0}"/></div>
+            <div class="field"><label>Cắt phải (%)</label><input data-prop="cropRight" type="number" min="0" max="45" value="${obj.cropRight || 0}"/></div>
+          </div>
+          <div class="btn-row">
+            <button class="mini-btn" id="btn-fit-cover" title="Phủ kín toàn bộ khung"><span class="ms">crop_free</span><span>Phủ kín</span></button>
+            <button class="mini-btn" id="btn-fit-contain" title="Thu gọn vừa trong khung"><span class="ms">fit_screen</span><span>Vừa khung</span></button>
+            <button class="icon-btn sm" id="btn-flip-h" title="Lật ngang"><span class="ms">flip</span></button>
+            <button class="icon-btn sm" id="btn-flip-v" title="Lật dọc"><span class="ms" style="transform:rotate(90deg)">flip</span></button>
+            <button class="mini-btn" id="btn-lock-aspect" title="Khóa tỷ lệ gốc"><span class="ms">${obj.lockAspect ? 'lock' : 'lock_open'}</span><span>Tỷ lệ</span></button>
+            <button class="mini-btn primary" id="btn-replace-img"><span class="ms">swap_horiz</span><span>Thay ảnh</span></button>
+          </div>
+        </div>`;
+    }
+
+    else if (obj.type === 'bubble') {
+      html += `
+        <div class="prop-section">
+          <div class="prop-title">Hội thoại &amp; Bong bóng</div>
+          <div class="prop-row single">
+            <div class="field"><label>Nội dung lời thoại</label>
+              <textarea data-prop="text" rows="3">${obj.text || ''}</textarea>
+            </div>
+          </div>
+          <div class="prop-row single">
+            <div class="field"><label>Phông chữ</label>
+              <select data-prop="fontFamily">
+                ${this.fontOptions.map(f => `<option value='${f.value}' ${obj.fontFamily === f.value ? 'selected' : ''}>${f.label}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="prop-row">
+            <div class="field"><label>Màu nền</label><input data-prop="fill" type="color" value="${obj.fill || '#ffffff'}"/></div>
+            <div class="field"><label>Màu viền</label><input data-prop="borderColor" type="color" value="${obj.borderColor || '#111111'}"/></div>
+          </div>
+          <div class="prop-row">
+            <div class="field"><label>Màu chữ</label><input data-prop="textColor" type="color" value="${obj.textColor || '#111111'}"/></div>
+            <div class="field"><label>Cỡ chữ</label><input data-prop="fontSize" type="number" min="8" max="72" value="${obj.fontSize || 15}"/></div>
+          </div>
+          <div class="prop-row">
+            <div class="field"><label>Độ dày viền</label><input data-prop="borderWidth" type="number" min="0" max="12" step="0.5" value="${obj.borderWidth ?? 2.5}"/></div>
+            <div class="field"><label>Lề trong</label><input data-prop="padding" type="number" min="4" max="48" value="${obj.padding || 14}"/></div>
+          </div>
+          <div class="prop-row">
+            <div class="field"><label>Căn lề chữ</label>
+              <select data-prop="textAlign">
+                <option value="center" ${obj.textAlign === 'center' ? 'selected' : ''}>Căn giữa</option>
+                <option value="left" ${obj.textAlign === 'left' ? 'selected' : ''}>Căn trái</option>
+                <option value="right" ${obj.textAlign === 'right' ? 'selected' : ''}>Căn phải</option>
+              </select>
+            </div>
+            <div class="field"><label>Độ cong đuôi</label><input data-prop="tailCurve" type="number" min="-80" max="80" value="${obj.tailCurve ?? 16}"/></div>
+          </div>
+        </div>`;
+    }
+
+    else if (obj.type === 'sfx') {
+      html += `
+        <div class="prop-section">
+          <div class="prop-title">Chữ tượng thanh</div>
+          <div class="prop-row single">
+            <div class="field"><label>Nội dung chữ</label><input data-prop="text" type="text" value="${obj.text || ''}"/></div>
+          </div>
+          <div class="prop-row">
+            <div class="field"><label>Cỡ chữ</label><input data-prop="fontSize" type="number" min="16" max="140" value="${obj.fontSize || 48}"/></div>
+            <div class="field"><label>Độ nghiêng</label><input data-prop="skew" type="number" min="-45" max="45" value="${obj.skew || 0}"/></div>
+          </div>
+          <div class="prop-row">
+            <div class="field"><label>Màu chữ</label><input data-prop="color" type="color" value="${obj.color || '#ff3b30'}"/></div>
+            <div class="field"><label>Viền trong</label><input data-prop="outlineColor" type="color" value="${obj.outlineColor || '#111111'}"/></div>
+          </div>
+          <div class="prop-row">
+            <div class="field"><label>Viền ngoài</label><input data-prop="doubleOutlineColor" type="color" value="${obj.doubleOutlineColor || '#ffd60a'}"/></div>
+            <div class="field"><label>Giãn chữ</label><input data-prop="letterSpacing" type="number" min="-4" max="30" value="${obj.letterSpacing || 0}"/></div>
+          </div>
+        </div>`;
+    }
+
+    else if (obj.type === 'gfx') {
+      html += `
+        <div class="prop-section">
+          <div class="prop-title">Hiệu ứng đồ họa</div>
+          <div class="prop-row">
+            <div class="field"><label>Màu chính</label><input data-prop="color" type="color" value="${obj.color || '#f5c518'}"/></div>
+            <div class="field"><label>Màu viền</label><input data-prop="strokeColor" type="color" value="${obj.strokeColor || '#111111'}"/></div>
+          </div>
+          <div class="prop-row single">
+            <div class="field"><label>Độ dày nét</label><input data-prop="strokeWidth" type="number" min="0" max="14" value="${obj.strokeWidth ?? 2}"/></div>
+          </div>
+        </div>`;
+    }
+
+    panel.innerHTML = html;
+
+    panel.querySelectorAll('[data-prop]').forEach(el => {
+      const prop = el.dataset.prop;
+      const updateVal = (commit) => {
+        let val = el.value;
+        if (el.type === 'number' || el.type === 'range') val = parseFloat(val) || 0;
+        if (prop === 'clipping' || prop === 'hasBg') val = val === 'true';
+        if (prop === 'panelId') val = val || null;
+        obj[prop] = val;
+        if (prop === 'layerRole' && obj.panelId) {
+          this.app.projectManager.sortPanelChildrenByRole(obj.panelId);
+        }
+        if (prop === 'panelId' && val) {
+          this.app.setActivePanel(val, false);
+          this.app.projectManager.sortPanelChildrenByRole(val);
+        }
+        this.app.renderEngine.render();
+        if (commit) this.app.commitChange('Cập nhật thuộc tính');
+      };
+      el.oninput = () => updateVal(false);
+      el.onchange = () => updateVal(true);
+    });
+
+    panel.querySelectorAll('[data-swatch-prop]').forEach(btn => {
+      btn.onclick = () => {
+        const prop = btn.dataset.swatchProp;
+        obj[prop] = btn.dataset.color;
+        if (prop === 'bgColor') obj.hasBg = true;
+        this.app.commitChange('Đổi màu nền');
+      };
+    });
+
+    panel.querySelectorAll('[data-order]').forEach(btn => {
+      btn.onclick = () => {
+        this.app.projectManager.reorderLayer(obj.id, btn.dataset.order);
+        this.app.commitChange('Sắp xếp lớp');
+      };
+    });
+
+    const saveTplBtn = panel.querySelector('#btn-save-my-obj');
+    if (saveTplBtn) saveTplBtn.onclick = () => this.app.saveObjectAsTemplate(obj);
+
+    const editPolyBtn = panel.querySelector('#btn-edit-poly');
+    if (editPolyBtn) {
+      editPolyBtn.onclick = () => {
+        if (!obj.points) obj.points = [[0, 0], [1, 0], [1, 1], [0, 1]];
+        this.app.renderEngine.editingPolygonId = this.app.renderEngine.editingPolygonId === obj.id ? null : obj.id;
+        this.app.renderEngine.render();
+        this.renderPropertiesPanel();
+      };
+    }
+
+    const fitCover = panel.querySelector('#btn-fit-cover');
+    if (fitCover) fitCover.onclick = () => this.app.fitImageToPanel(obj, 'cover');
+    const fitContain = panel.querySelector('#btn-fit-contain');
+    if (fitContain) fitContain.onclick = () => this.app.fitImageToPanel(obj, 'contain');
+
+    const flipH = panel.querySelector('#btn-flip-h');
+    if (flipH) flipH.onclick = () => { obj.flipH = !obj.flipH; this.app.commitChange('Lật ngang'); };
+    const flipV = panel.querySelector('#btn-flip-v');
+    if (flipV) flipV.onclick = () => { obj.flipV = !obj.flipV; this.app.commitChange('Lật dọc'); };
+    const lockAsp = panel.querySelector('#btn-lock-aspect');
+    if (lockAsp) lockAsp.onclick = () => { obj.lockAspect = !obj.lockAspect; this.renderPropertiesPanel(); };
+    const repImg = panel.querySelector('#btn-replace-img');
+    if (repImg) repImg.onclick = () => {
+      this.app.replaceTargetObjId = obj.id;
+      document.getElementById('file-replace-image').click();
+    };
+  }
+
+  renderLayersPanel() {
+    const container = document.getElementById('layers-panel');
+    const page = this.app.projectManager.getCurrentPage();
+    if (!page) return;
+    container.innerHTML = '';
+
+    const icons = { panel: 'crop_square', image: 'image', bubble: 'chat_bubble', text: 'title', sfx: 'campaign', gfx: 'auto_awesome' };
+    const roleLabels = { background: 'Nền', character: 'Nhân vật', object: 'Đạo cụ', bubble: 'Thoại', text: 'Văn bản', effect: 'Hiệu ứng' };
+
+    const makeChildRow = (obj) => {
+      const row = document.createElement('div');
+      row.className = `layer-item ${this.app.selectedIds.includes(obj.id) ? 'selected' : ''}`;
+      const isPop = obj.overflowMode && obj.overflowMode !== 'clipped';
+      row.innerHTML = `
+        <span class="layer-icon"><span class="ms">${icons[obj.type] || 'shapes'}</span></span>
+        <span class="layer-name" title="${obj.name}">${obj.groupId ? '[Nhóm] ' : ''}${obj.name || obj.type}</span>
+        ${isPop ? `<span class="layer-role-tag pop" title="Tràn viền khung">Tràn</span>` : ''}
+        <span class="layer-role-tag">${roleLabels[obj.layerRole] || obj.type}</span>
+        <button class="layer-act ${obj.visible === false ? 'active' : ''}" data-act="vis" title="Ẩn/Hiện (H)">
+          <span class="ms">${obj.visible === false ? 'visibility_off' : 'visibility'}</span>
+        </button>
+        <button class="layer-act ${obj.locked ? 'active' : ''}" data-act="lock" title="Khóa/Mở (L)">
+          <span class="ms">${obj.locked ? 'lock' : 'lock_open'}</span>
+        </button>
+        <button class="layer-act" data-act="del" title="Xóa">
+          <span class="ms">delete</span>
+        </button>`;
+
+      row.onclick = (e) => {
+        const actBtn = e.target.closest('[data-act]');
+        if (actBtn) {
+          const act = actBtn.dataset.act;
+          if (act === 'vis') { obj.visible = obj.visible === false; this.app.commitChange('Ẩn/Hiện lớp'); }
+          else if (act === 'lock') { obj.locked = !obj.locked; this.app.commitChange('Khóa/Mở lớp'); }
+          else if (act === 'del') { this.app.projectManager.deleteObjects([obj.id]); this.app.selectObjects([]); this.app.commitChange('Xóa lớp'); }
+          return;
+        }
+        if (obj.panelId) this.app.setActivePanel(obj.panelId, false);
+        this.app.selectObjects([obj.id]);
+      };
+      return row;
+    };
+
+    const panels = this.app.projectManager.getPanels(page);
+    panels.forEach(panel => {
+      const group = document.createElement('div');
+      group.className = `layer-panel-group ${this.app.activePanelId === panel.id ? 'active-panel' : ''}`;
+
+      const header = document.createElement('div');
+      header.className = `layer-panel-header ${this.app.selectedIds.includes(panel.id) ? 'selected' : ''}`;
+      header.innerHTML = `
+        <span class="ms" style="font-size:17px">crop_square</span>
+        <span class="layer-name">${panel.name}</span>
+        ${this.app.activePanelId === panel.id ? '<span class="layer-role-tag pop">Đang chọn</span>' : ''}
+        <button class="layer-act ${panel.visible === false ? 'active' : ''}" data-act="vis" title="Ẩn/Hiện khung">
+          <span class="ms">${panel.visible === false ? 'visibility_off' : 'visibility'}</span>
+        </button>
+        <button class="layer-act ${panel.locked ? 'active' : ''}" data-act="lock" title="Khóa khung">
+          <span class="ms">${panel.locked ? 'lock' : 'lock_open'}</span>
+        </button>
+        <button class="layer-act" data-act="del" title="Xóa khung">
+          <span class="ms">delete</span>
+        </button>`;
+
+      header.onclick = (e) => {
+        const actBtn = e.target.closest('[data-act]');
+        if (actBtn) {
+          const act = actBtn.dataset.act;
+          if (act === 'vis') { panel.visible = panel.visible === false; this.app.commitChange('Ẩn/Hiện khung'); }
+          else if (act === 'lock') { panel.locked = !panel.locked; this.app.commitChange('Khóa/Mở khung'); }
+          else if (act === 'del') { this.app.projectManager.deleteObjects([panel.id]); this.app.selectObjects([]); this.app.commitChange('Xóa khung'); }
+          return;
+        }
+        this.app.setActivePanel(panel.id, false);
+        this.app.selectObjects([panel.id]);
+      };
+      group.appendChild(header);
+
+      const childrenWrap = document.createElement('div');
+      childrenWrap.className = 'layer-panel-children';
+      const children = this.app.projectManager.getPanelChildren(panel.id, page);
+      if (!children.length) {
+        childrenWrap.innerHTML = `<div style="font-size:11px;color:var(--text-2);padding:4px 4px 6px;">(Khung trống)</div>`;
+      } else {
+        [...children].reverse().forEach(c => childrenWrap.appendChild(makeChildRow(c)));
+      }
+      group.appendChild(childrenWrap);
+      container.appendChild(group);
+    });
+
+    const freeObjs = this.app.projectManager.getFreeObjects(page);
+    if (freeObjs.length) {
+      const freeTitle = document.createElement('div');
+      freeTitle.className = 'group-title';
+      freeTitle.textContent = 'Ngoài khung';
+      container.appendChild(freeTitle);
+      [...freeObjs].reverse().forEach(o => container.appendChild(makeChildRow(o)));
+    }
+  }
+
+  renderStoryboard() {
+    const strip = document.getElementById('storyboard-strip');
+    const pages = this.app.projectManager.project.pages;
+    strip.innerHTML = '';
+
+    pages.forEach((p, idx) => {
+      const card = document.createElement('div');
+      card.className = `page-thumb-card ${idx === this.app.projectManager.currentPageIndex ? 'active' : ''}`;
+      card.draggable = true;
+      const thumbSvg = this.app.renderEngine.buildPageSvgString(p, { showSelection: false, transparentBg: false });
+      card.innerHTML = `<div class="page-thumb-preview">${thumbSvg}</div><div class="page-thumb-label">${idx + 1}. ${p.name}</div>`;
+
+      card.onclick = () => {
+        this.app.projectManager.currentPageIndex = idx;
+        this.app.syncActivePanelForCurrentPage();
+        this.app.selectObjects([]);
+        this.app.renderEngine.render();
+        this.renderAll();
+      };
+      card.ondblclick = () => {
+        const nn = prompt('Đổi tên trang:', p.name);
+        if (nn) { p.name = nn; this.app.commitChange('Đổi tên trang'); }
+      };
+      card.ondragstart = (e) => e.dataTransfer.setData('text/plain', String(idx));
+      card.ondragover = (e) => { e.preventDefault(); card.classList.add('drag-over'); };
+      card.ondragleave = () => card.classList.remove('drag-over');
+      card.ondrop = (e) => {
+        e.preventDefault();
+        card.classList.remove('drag-over');
+        const from = parseInt(e.dataTransfer.getData('text/plain'), 10);
+        if (!Number.isNaN(from) && from !== idx) {
+          this.app.projectManager.reorderPage(from, idx);
+          this.app.syncActivePanelForCurrentPage();
+          this.app.commitChange('Sắp xếp trang');
+        }
+      };
+      strip.appendChild(card);
+    });
+  }
+}

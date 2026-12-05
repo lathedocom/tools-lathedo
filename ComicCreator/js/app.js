@@ -1,0 +1,857 @@
+/**
+ * ComicCreatorApp – Bộ điều phối trung tâm (Dark Mode, 100% Tiếng Việt, Kéo & Thu phóng mượt cho Web & Mobile).
+ */
+class ComicCreatorApp {
+  constructor() {
+    this.storage = new StorageManager();
+    this.history = new HistoryManager(60);
+    this.templateManager = new TemplateManager(this.storage);
+    this.bubbleManager = new BubbleManager();
+    this.textEffectManager = new TextEffectManager();
+    this.graphicEffectManager = new GraphicEffectManager();
+    this.projectManager = new ProjectManager(this.templateManager);
+    this.assetManager = new AssetManager(this.storage);
+    this.renderEngine = new RenderEngine(this);
+    this.exportManager = new ExportManager(this);
+    this.uiManager = new UIManager(this);
+
+    this.activePanelId = null;
+    this.selectedIds = [];
+    this.spacePressed = false;
+    this.hasUnsavedChanges = false;
+    this.importCategory = 'characters';
+    this.replaceTargetObjId = null;
+    this.autosaveTimer = null;
+  }
+
+  async init() {
+    await this.storage.init();
+    await this.assetManager.loadAll();
+    await this.templateManager.loadCustomTemplates();
+
+    const saved = await this.storage.loadActiveProject();
+    if (saved && saved.pages && saved.pages.length) {
+      this.projectManager.project = saved;
+      this.projectManager.currentPageIndex = 0;
+    } else {
+      this.projectManager.createNewProject('TruyenTranh', 'A4');
+    }
+
+    this.syncActivePanelForCurrentPage();
+    this.history.clear();
+    this.history.push(this.projectManager.project, 'Khởi tạo');
+
+    this._bindToolbar();
+    this._bindShortcuts();
+    this.renderEngine.render();
+    this.renderEngine.fitCanvas();
+    this.uiManager.renderAll();
+
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 1100) this.uiManager.closeAllDrawers();
+    });
+
+    window.addEventListener('beforeunload', (e) => {
+      if (this.hasUnsavedChanges) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+  }
+
+  togglePanMode(forceVal = null) {
+    const next = forceVal !== null ? forceVal : !this.renderEngine.panMode;
+    this.renderEngine.setPanMode(next);
+    this.uiManager._syncMobileNavActive();
+    this.uiManager.toast(next ? 'Đã bật chế độ Kéo trang' : 'Đã tắt chế độ Kéo trang');
+  }
+
+  syncActivePanelForCurrentPage() {
+    const panels = this.projectManager.getPanels();
+    if (!panels.length) {
+      this.activePanelId = null;
+    } else if (!panels.some(p => p.id === this.activePanelId)) {
+      this.activePanelId = panels[0].id;
+    }
+  }
+
+  setActivePanel(panelId, rerender = true) {
+    this.activePanelId = panelId || null;
+    if (rerender) {
+      this.renderEngine.render();
+      this.uiManager.renderHeaderState();
+      this.uiManager.renderRightSidebar();
+    }
+  }
+
+  cycleActivePanel() {
+    const panels = this.projectManager.getPanels();
+    if (!panels.length) return;
+    const idx = panels.findIndex(p => p.id === this.activePanelId);
+    const next = panels[(idx + 1) % panels.length];
+    this.setActivePanel(next.id, false);
+    this.selectObjects([next.id]);
+    this.uiManager.toast(`Đang thiết kế: ${next.name}`);
+  }
+
+  getActivePanel() {
+    if (!this.activePanelId) return null;
+    const obj = this.projectManager.getObjectById(this.activePanelId);
+    return obj && obj.type === 'panel' ? obj : null;
+  }
+
+  commitChange(label = 'Thay đổi') {
+    this.syncActivePanelForCurrentPage();
+    this.projectManager.project.updatedAt = Date.now();
+    this.history.push(this.projectManager.project, label);
+    this.hasUnsavedChanges = true;
+    const status = document.getElementById('save-status');
+    status.textContent = 'Đang lưu...';
+    status.classList.add('unsaved');
+
+    this.renderEngine.render();
+    this.uiManager.renderAll();
+
+    clearTimeout(this.autosaveTimer);
+    this.autosaveTimer = setTimeout(async () => {
+      await this.storage.saveActiveProject(this.projectManager.project);
+      this.hasUnsavedChanges = false;
+      status.textContent = 'Đã lưu';
+      status.classList.remove('unsaved');
+    }, 600);
+  }
+
+  selectObjects(ids) {
+    this.selectedIds = ids;
+    this.renderEngine.render();
+    this.uiManager.renderHeaderState();
+    this.uiManager.renderRightSidebar();
+  }
+
+  handleCanvasDrop(item, x, y) {
+    if (item.kind === 'panel') {
+      this.addPanelShape(item.shapeId, Math.round(x - 120), Math.round(y - 90));
+      return;
+    }
+    const droppedPanel = this.projectManager.findPanelAtPoint(x, y);
+    if (droppedPanel) this.setActivePanel(droppedPanel.id, false);
+
+    if (item.kind === 'asset') {
+      this.addAssetToCanvas(item.assetId, x, y, droppedPanel);
+    } else if (item.kind === 'bubble') {
+      this.addBubble(item.styleId, Math.round(x - 100), Math.round(y - 50), droppedPanel);
+    } else if (item.kind === 'text') {
+      this.addText(item.presetId, Math.round(x - 110), Math.round(y - 32), droppedPanel);
+    } else if (item.kind === 'sfx') {
+      this.addSfx(item.presetId, Math.round(x - 100), Math.round(y - 40), droppedPanel);
+    } else if (item.kind === 'gfx') {
+      this.addGfx(item.effectId, Math.round(x - 100), Math.round(y - 70), droppedPanel);
+    }
+  }
+
+  promptApplyPageTemplate(tpl) {
+    const page = this.projectManager.getCurrentPage();
+    if (!page.objects.length) {
+      this.projectManager.applyPageTemplate(tpl, { replace: true });
+      this.syncActivePanelForCurrentPage();
+      this.commitChange(`Áp dụng ${tpl.name}`);
+      return;
+    }
+    this.uiManager.openModal(
+      `Áp dụng mẫu trang: ${tpl.name}`,
+      `<p style="color:var(--text-1);line-height:1.6;">Trang hiện tại đang có nội dung. Bạn muốn áp dụng bố cục này như thế nào để không mất dữ liệu?</p>`,
+      [
+        { label: 'Hủy', onClick: () => this.uiManager.closeModal() },
+        {
+          label: 'Thay thế khung hiện tại',
+          onClick: () => {
+            this.projectManager.applyPageTemplate(tpl, { replace: true });
+            this.syncActivePanelForCurrentPage();
+            this.uiManager.closeModal();
+            this.commitChange(`Áp dụng ${tpl.name}`);
+          }
+        },
+        {
+          label: 'Tạo trang mới với mẫu này',
+          primary: true,
+          onClick: () => {
+            this.projectManager.applyPageTemplate(tpl, { newPage: true, replace: true });
+            this.syncActivePanelForCurrentPage();
+            this.uiManager.closeModal();
+            this.commitChange(`Trang mới: ${tpl.name}`);
+          }
+        }
+      ]
+    );
+  }
+
+  addPanelShape(shapeId, x = 90, y = 90) {
+    const shapeDef = this.templateManager.panelShapes.find(s => s.id === shapeId) || this.templateManager.panelShapes[0];
+    const obj = this.projectManager.createPanelFromShape(shapeDef, x, y);
+    this.projectManager.addObject(obj);
+    this.setActivePanel(obj.id, false);
+    this.selectObjects([obj.id]);
+    this.commitChange(`Thêm ${shapeDef.name}`);
+  }
+
+  fitImageToPanel(obj, mode = 'cover') {
+    const panel = obj.panelId ? this.projectManager.getObjectById(obj.panelId) : this.getActivePanel();
+    const asset = this.assetManager.getById(obj.assetId);
+    if (!panel || !asset) return;
+    const imgRatio = asset.width / Math.max(1, asset.height);
+    const panelRatio = panel.w / Math.max(1, panel.h);
+    let w, h;
+    if (mode === 'cover') {
+      if (imgRatio > panelRatio) { h = panel.h; w = Math.round(h * imgRatio); }
+      else { w = panel.w; h = Math.round(w / imgRatio); }
+    } else {
+      if (imgRatio > panelRatio) { w = panel.w; h = Math.round(w / imgRatio); }
+      else { h = panel.h; w = Math.round(h * imgRatio); }
+    }
+    obj.w = w;
+    obj.h = h;
+    obj.x = Math.round(panel.x + (panel.w - w) / 2);
+    obj.y = Math.round(panel.y + (panel.h - h) / 2);
+    this.commitChange('Căn ảnh theo khung');
+  }
+
+  addAssetToCanvas(assetId, x = null, y = null, explicitPanel = null) {
+    const asset = this.assetManager.getById(assetId);
+    if (!asset) return;
+    const page = this.projectManager.getCurrentPage();
+    const targetPanel = explicitPanel || (x !== null ? this.projectManager.findPanelAtPoint(x, y) : this.getActivePanel());
+
+    const role = asset.category === 'backgrounds' ? 'background'
+      : asset.category === 'objects' ? 'object'
+      : 'character';
+
+    const obj = this.assetManager.createImageObject(
+      asset,
+      targetPanel ? targetPanel.x : (x !== null ? x - 120 : page.width / 2 - 120),
+      targetPanel ? targetPanel.y : (y !== null ? y - 120 : page.height / 2 - 120),
+      targetPanel ? targetPanel.id : null
+    );
+    obj.layerRole = role;
+    obj.overflowMode = 'clipped';
+
+    if (targetPanel) {
+      const imgRatio = asset.width / Math.max(1, asset.height);
+      const panelRatio = targetPanel.w / Math.max(1, targetPanel.h);
+      if (role === 'background') {
+        if (imgRatio > panelRatio) { obj.h = targetPanel.h; obj.w = Math.round(obj.h * imgRatio); }
+        else { obj.w = targetPanel.w; obj.h = Math.round(obj.w / imgRatio); }
+        obj.x = Math.round(targetPanel.x + (targetPanel.w - obj.w) / 2);
+        obj.y = Math.round(targetPanel.y + (targetPanel.h - obj.h) / 2);
+      } else {
+        const scale = Math.min((targetPanel.w * 0.85) / obj.w, (targetPanel.h * 0.88) / obj.h, 1.4);
+        obj.w = Math.round(obj.w * scale);
+        obj.h = Math.round(obj.h * scale);
+        obj.x = Math.round(targetPanel.x + (targetPanel.w - obj.w) / 2);
+        obj.y = Math.round(targetPanel.y + targetPanel.h - obj.h);
+      }
+    }
+
+    this.projectManager.addObject(obj);
+    this.selectObjects([obj.id]);
+    this.commitChange(`Thêm ảnh ${asset.name}`);
+  }
+
+  addBubble(styleId, x = null, y = null, explicitPanel = null) {
+    const targetPanel = explicitPanel || (x !== null ? this.projectManager.findPanelAtPoint(x, y) : this.getActivePanel());
+    const px = x !== null ? x : (targetPanel ? targetPanel.x + 16 : 140);
+    const py = y !== null ? y : (targetPanel ? targetPanel.y + 14 : 140);
+    const obj = this.bubbleManager.createBubbleObject(styleId, px, py);
+    obj.panelId = targetPanel ? targetPanel.id : null;
+    obj.layerRole = 'bubble';
+    obj.overflowMode = 'clipped';
+    if (targetPanel && obj.w > targetPanel.w - 20) {
+      obj.w = Math.max(120, targetPanel.w - 24);
+    }
+    this.projectManager.addObject(obj);
+    this.selectObjects([obj.id]);
+    this.commitChange(`Thêm ${obj.name}`);
+  }
+
+  addText(presetId = 'plain', x = null, y = null, explicitPanel = null) {
+    const targetPanel = explicitPanel || (x !== null ? this.projectManager.findPanelAtPoint(x, y) : this.getActivePanel());
+    const px = x !== null ? x : (targetPanel ? targetPanel.x + 16 : 140);
+    const py = y !== null ? y : (targetPanel ? targetPanel.y + 16 : 140);
+    const obj = this.projectManager.createTextObject(presetId, px, py, targetPanel ? targetPanel.id : null);
+    if (targetPanel && obj.w > targetPanel.w - 20) {
+      obj.w = Math.max(120, targetPanel.w - 24);
+    }
+    this.projectManager.addObject(obj);
+    this.selectObjects([obj.id]);
+    this.commitChange(`Thêm ${obj.name}`);
+  }
+
+  addSfx(presetId, x = null, y = null, explicitPanel = null) {
+    const targetPanel = explicitPanel || (x !== null ? this.projectManager.findPanelAtPoint(x, y) : this.getActivePanel());
+    const px = x !== null ? x : (targetPanel ? targetPanel.x + Math.max(8, (targetPanel.w - 220) / 2) : 160);
+    const py = y !== null ? y : (targetPanel ? targetPanel.y + Math.max(8, (targetPanel.h - 90) / 2) : 160);
+    const obj = this.textEffectManager.createSfxObject(presetId, Math.round(px), Math.round(py));
+    obj.panelId = targetPanel ? targetPanel.id : null;
+    obj.layerRole = 'effect';
+    obj.overflowMode = 'clipped';
+    this.projectManager.addObject(obj);
+    this.selectObjects([obj.id]);
+    this.commitChange(`Thêm chữ ${obj.text}`);
+  }
+
+  addGfx(effectId, x = null, y = null, explicitPanel = null) {
+    const targetPanel = explicitPanel || (x !== null ? this.projectManager.findPanelAtPoint(x, y) : this.getActivePanel());
+    const px = x !== null ? x : (targetPanel ? targetPanel.x + Math.max(8, (targetPanel.w - 200) / 2) : 150);
+    const py = y !== null ? y : (targetPanel ? targetPanel.y + Math.max(8, (targetPanel.h - 140) / 2) : 150);
+    const obj = this.graphicEffectManager.createGfxObject(effectId, Math.round(px), Math.round(py));
+    obj.panelId = targetPanel ? targetPanel.id : null;
+    obj.layerRole = 'effect';
+    obj.overflowMode = 'clipped';
+    this.projectManager.addObject(obj);
+    this.selectObjects([obj.id]);
+    this.commitChange(`Thêm ${obj.name}`);
+  }
+
+  async saveCurrentPageAsTemplate() {
+    const page = this.projectManager.getCurrentPage();
+    const panels = page.objects.filter(o => o.type === 'panel');
+    if (!panels.length) {
+      this.uiManager.toast('Cần ít nhất 1 khung trên trang để lưu làm mẫu.');
+      return;
+    }
+    const name = prompt('Đặt tên cho mẫu bố cục trang:', page.name + ' (Mẫu)');
+    if (!name) return;
+    const tpl = {
+      id: 'ctpl_' + Date.now().toString(36),
+      kind: 'page',
+      group: 'MẪU CỦA TÔI',
+      name,
+      desc: 'Mẫu trang tự tạo',
+      panels: panels.map(p => ({
+        x: p.x / page.width, y: p.y / page.height,
+        w: p.w / page.width, h: p.h / page.height,
+        shape: p.shape, fill: p.fill, borderWidth: p.borderWidth,
+        borderStyle: p.borderStyle, radius: p.cornerRadius, points: p.points || null
+      }))
+    };
+    await this.templateManager.saveCustomTemplate(tpl);
+    this.uiManager.toast(`Đã lưu "${name}" vào Mẫu của tôi.`);
+    this.uiManager.renderLeftSidebar();
+  }
+
+  async saveObjectAsTemplate(obj) {
+    const name = prompt('Đặt tên cho mẫu đối tượng:', obj.name || 'Mẫu mới');
+    if (!name) return;
+    const tpl = {
+      id: 'ctpl_' + Date.now().toString(36),
+      kind: obj.type,
+      name,
+      data: JSON.parse(JSON.stringify(obj))
+    };
+    await this.templateManager.saveCustomTemplate(tpl);
+    this.uiManager.toast(`Đã lưu "${name}" vào Mẫu của tôi.`);
+    this.uiManager.renderLeftSidebar();
+  }
+
+  instantiateCustomObjectTemplate(tpl) {
+    const copy = JSON.parse(JSON.stringify(tpl.data));
+    copy.id = this.projectManager.uid(copy.type);
+    const activePanel = this.getActivePanel();
+    if (copy.type !== 'panel' && activePanel) {
+      copy.panelId = activePanel.id;
+      copy.x = activePanel.x + 20;
+      copy.y = activePanel.y + 20;
+    } else {
+      copy.x = 120;
+      copy.y = 120;
+    }
+    this.projectManager.addObject(copy);
+    this.selectObjects([copy.id]);
+    this.commitChange(`Thêm ${tpl.name}`);
+  }
+
+  exportCustomTemplatesJson() {
+    const blob = new Blob([JSON.stringify(this.templateManager.customTemplates, null, 2)], { type: 'application/json' });
+    this.exportManager.downloadBlob(blob, 'mau_truyen_tranh.json');
+  }
+
+  openGuideModal() {
+    const html = `
+      <div class="guide-grid">
+        <div class="guide-card">
+          <h4><span class="ms">auto_stories</span> Quy trình thiết kế theo Khung</h4>
+          <ol>
+            <li><b>Chọn bố cục trang:</b> Vào tab <b>Mẫu trang</b> để chọn 1 trong 26 bố cục có sẵn, hoặc tự ghép từ tab <b>Khung</b>.</li>
+            <li><b>Chọn khung đang thiết kế:</b> Bấm trực tiếp vào khung hoặc chọn nhanh ở thanh <b>Khung</b> phía trên (nhấn <kbd>Tab</kbd> để chuyển nhanh).</li>
+            <li><b>Xếp lớp tự động:</b> Thêm lần lượt <b>Ảnh nền → Nhân vật → Đạo cụ → Hội thoại / Văn bản → Hiệu ứng</b>. Ảnh nền tự động phủ kín khung, nhân vật đứng gọn bên trong.</li>
+            <li><b>Sửa chữ &amp; màu nền:</b> Nhấn đúp vào Văn bản, Bong bóng hoặc Âm thanh để gõ Tiếng Việt trực tiếp; kéo chấm xanh dương để xoay đuôi bong bóng.</li>
+            <li><b>Lưu &amp; Xuất bản:</b> Bấm <b>Đóng gói</b> để tải tệp <code>.comicproj</code>, hoặc <b>Xuất bản</b> sang PNG, JPEG, PDF nhiều trang (1x: tiêu chuẩn, 2x: HD khuyên dùng, 3x: in ấn, 4x: siêu nét).</li>
+          </ol>
+        </div>
+
+        <div class="guide-card">
+          <h4><span class="ms">layers</span> Giải thích chế độ Hiển thị khung &amp; Thuộc tính</h4>
+          <ul>
+            <li><b>Trong khung:</b> Cắt gọn và ẩn toàn bộ phần ảnh/đối tượng thừa ra ngoài viền khung (Panel).</li>
+            <li><b>Tràn cạnh trên / dưới / trái / phải:</b> Cho phép phần đầu, tay hoặc vũ khí của nhân vật nhô vượt qua cạnh đã chọn (nổi lên trên viền khung), trong khi 3 cạnh còn lại vẫn được cắt gọn.</li>
+            <li><b>Tràn toàn bộ:</b> Đối tượng nổi hoàn toàn lên trên viền khung, không bị cắt ở bất kỳ cạnh nào (hợp với bong bóng bắc cầu hoặc hiệu ứng nổ).</li>
+            <li><b>Ngoài khung:</b> Đối tượng thuộc cấp toàn trang, không gắn cố định vào khung nào.</li>
+            <li><b>Cắt theo khung (Bật/Tắt):</b> Bật để khung tự ẩn các vùng nội dung vượt ra ngoài ranh giới khung.</li>
+            <li><b>Kéo &amp; Thu phóng trang:</b> Bật nút <b>bàn tay</b> ở góc dưới phải (hoặc kéo vùng nền tối quanh trang / giữ <kbd>Space</kbd> / chụm 2 ngón trên Mobile).</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="guide-card" style="margin-top:14px;">
+        <h4><span class="ms">keyboard</span> Danh sách Phím tắt cho bản Web</h4>
+        <div class="guide-grid">
+          <table class="shortcut-table">
+            <tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd></td><td>Hoàn tác / Làm lại</td></tr>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>S</kbd></td><td>Lưu cục bộ (Offline)</td></tr>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></td><td>Đóng gói tệp .comicproj</td></tr>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>O</kbd></td><td>Mở tệp dự án .comicproj</td></tr>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd></td><td>Tạo dự án mới</td></tr>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>E</kbd></td><td>Mở hộp thoại Xuất bản</td></tr>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>D</kbd></td><td>Nhân bản đối tượng</td></tr>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>G</kbd> / <kbd>Shift+G</kbd></td><td>Nhóm / Hủy nhóm</td></tr>
+            <tr><td><kbd>Delete</kbd> / <kbd>Backspace</kbd></td><td>Xóa đối tượng đang chọn</td></tr>
+          </table>
+          <table class="shortcut-table">
+            <tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></td><td>Dịch chuyển 1px (<kbd>Shift</kbd>: 10px)</td></tr>
+            <tr><td><kbd>]</kbd> / <kbd>[</kbd></td><td>Đưa lên / xuống 1 lớp</td></tr>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>]</kbd> / <kbd>[</kbd></td><td>Lên trên cùng / Xuống dưới cùng</td></tr>
+            <tr><td><kbd>L</kbd> / <kbd>H</kbd></td><td>Khóa / Ẩn đối tượng đang chọn</td></tr>
+            <tr><td><kbd>Tab</kbd></td><td>Chuyển nhanh sang Khung kế tiếp</td></tr>
+            <tr><td><kbd>M</kbd> hoặc giữ <kbd>Space</kbd></td><td>Bật/tắt chế độ Kéo trang</td></tr>
+            <tr><td><kbd>+</kbd> / <kbd>-</kbd></td><td>Phóng to / Thu nhỏ trang</td></tr>
+            <tr><td><kbd>P</kbd> / <kbd>F1</kbd> hoặc <kbd>?</kbd></td><td>Xem trước / Mở Hướng dẫn</td></tr>
+            <tr><td><kbd>Esc</kbd></td><td>Bỏ chọn / Tắt kéo trang / Đóng hộp thoại</td></tr>
+          </table>
+        </div>
+      </div>`;
+
+    this.uiManager.openModal(
+      'Hướng dẫn sử dụng – Lathedo Comic Creator',
+      html,
+      [{ label: 'Đã hiểu', primary: true, onClick: () => this.uiManager.closeModal() }],
+      true
+    );
+  }
+
+  openExportModal() {
+    const curName = this.projectManager.project.name || 'TruyenTranh';
+    this.uiManager.openModal(
+      'Xuất bản truyện tranh',
+      `
+      <div class="prop-row single">
+        <div class="field"><label>Tên tệp xuất</label>
+          <input id="exp-filename" type="text" value="${curName}" placeholder="Nhập tên tệp..." />
+        </div>
+      </div>
+      <div class="prop-row">
+        <div class="field"><label>Định dạng</label>
+          <select id="exp-format">
+            <option value="png">PNG – Trang hiện tại</option>
+            <option value="jpeg">JPEG – Trang hiện tại</option>
+            <option value="pdf-current">PDF – 1 trang</option>
+            <option value="pdf-all" selected>PDF – Toàn bộ truyện</option>
+            <option value="zip-pages">ZIP – Tất cả trang</option>
+            <option value="zip-panels">ZIP – Từng khung</option>
+          </select>
+        </div>
+        <div class="field"><label>Độ phân giải</label>
+          <select id="exp-scale">
+            <option value="1">1x</option>
+            <option value="2" selected>2x (HD)</option>
+            <option value="3">3x</option>
+            <option value="4">4x</option>
+          </select>
+        </div>
+      </div>
+      <label class="toggle-chip" style="margin-top:8px;">
+        <input type="checkbox" id="exp-transparent"/> <span>Nền trong suốt (PNG)</span>
+      </label>`,
+      [
+        { label: 'Đóng', onClick: () => this.uiManager.closeModal() },
+        {
+          label: 'Xuất tệp ngay',
+          primary: true,
+          onClick: async () => {
+            const fname = document.getElementById('exp-filename').value.trim() || 'TruyenTranh';
+            this.projectManager.project.name = fname;
+            const fmt = document.getElementById('exp-format').value;
+            const scale = parseInt(document.getElementById('exp-scale').value, 10) || 2;
+            const transparent = document.getElementById('exp-transparent').checked;
+            const page = this.projectManager.getCurrentPage();
+            this.uiManager.toast('Đang kết xuất bản in...');
+            try {
+              if (fmt === 'png' || fmt === 'jpeg') await this.exportManager.exportSinglePageImage({ ...page, name: fname }, fmt, scale, transparent);
+              else if (fmt === 'pdf-current') await this.exportManager.exportPdf([page], scale);
+              else if (fmt === 'pdf-all') await this.exportManager.exportPdf(this.projectManager.project.pages, scale);
+              else if (fmt === 'zip-pages') await this.exportManager.exportAllPagesZip('png', scale);
+              else if (fmt === 'zip-panels') await this.exportManager.exportPanelsZip({ ...page, name: fname }, scale);
+              this.uiManager.closeModal();
+              this.uiManager.toast('Xuất tệp thành công!');
+            } catch (err) {
+              alert('Lỗi khi xuất tệp: ' + err.message);
+            }
+          }
+        }
+      ]
+    );
+  }
+
+  openPreviewModal() {
+    const page = this.projectManager.getCurrentPage();
+    const svg = this.renderEngine.buildPageSvgString(page, { showSelection: false, transparentBg: false });
+    this.uiManager.openModal(
+      `Xem trước – ${page.name}`,
+      `<div style="display:flex;justify-content:center;background:#0e1015;padding:12px;border-radius:10px;max-height:70dvh;overflow:auto;">${svg}</div>`,
+      [{ label: 'Đóng', primary: true, onClick: () => this.uiManager.closeModal() }],
+      true
+    );
+  }
+
+  _bindToolbar() {
+    document.getElementById('btn-guide').onclick = () => this.openGuideModal();
+
+    document.getElementById('btn-new').onclick = () => {
+      this.uiManager.openModal(
+        'Tạo dự án truyện mới',
+        `<div class="prop-row single">
+           <div class="field"><label>Tên dự án</label><input id="new-proj-name" type="text" value="TruyenMoi"/></div>
+         </div>
+         <div class="prop-row single">
+           <div class="field"><label>Khổ trang</label>
+             <select id="new-proj-preset">
+               ${Object.entries(this.templateManager.pagePresets).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}
+             </select>
+           </div>
+         </div>`,
+        [
+          { label: 'Hủy', onClick: () => this.uiManager.closeModal() },
+          {
+            label: 'Tạo dự án',
+            primary: true,
+            onClick: () => {
+              const name = document.getElementById('new-proj-name').value.trim() || 'TruyenMoi';
+              const preset = document.getElementById('new-proj-preset').value;
+              this.projectManager.createNewProject(name, preset);
+              this.syncActivePanelForCurrentPage();
+              this.selectObjects([]);
+              this.history.clear();
+              this.commitChange('Dự án mới');
+              this.renderEngine.fitCanvas();
+              this.uiManager.closeModal();
+            }
+          }
+        ]
+      );
+    };
+
+    document.getElementById('btn-open').onclick = () => document.getElementById('file-project-input').click();
+    document.getElementById('file-project-input').onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const proj = await this.exportManager.importComicProj(file);
+        this.projectManager.project = proj;
+        this.projectManager.currentPageIndex = 0;
+        this.syncActivePanelForCurrentPage();
+        this.selectObjects([]);
+        this.history.clear();
+        this.commitChange('Mở dự án');
+        this.renderEngine.fitCanvas();
+        this.uiManager.toast(`Đã mở dự án "${proj.name}"`);
+      } catch (err) {
+        alert('Không thể mở tệp dự án: ' + err.message);
+      }
+      e.target.value = '';
+    };
+
+    document.getElementById('btn-save').onclick = async () => {
+      await this.storage.saveActiveProject(this.projectManager.project);
+      this.hasUnsavedChanges = false;
+      document.getElementById('save-status').textContent = 'Đã lưu';
+      document.getElementById('save-status').classList.remove('unsaved');
+      this.uiManager.toast('Đã lưu dự án vào bộ nhớ ngoại tuyến.');
+    };
+
+    document.getElementById('btn-save-as').onclick = async () => {
+      const name = prompt('Đặt tên tệp dự án (.comicproj):', this.projectManager.project.name || 'TruyenTranh');
+      if (!name) return;
+      this.projectManager.project.name = name.trim();
+      await this.exportManager.exportComicProj();
+      this.uiManager.toast('Đã đóng gói dự án thành tệp .comicproj!');
+    };
+
+    document.getElementById('btn-undo').onclick = () => this.undo();
+    document.getElementById('btn-redo').onclick = () => this.redo();
+
+    // Floating Canvas Nav Dock (Pan Mode + Zoom)
+    document.getElementById('btn-pan-mode').onclick = () => this.togglePanMode();
+    document.getElementById('btn-zoom-in').onclick = () => {
+      this.renderEngine.zoom = Math.min(4, this.renderEngine.zoom * 1.15);
+      this.renderEngine.applyViewportTransform();
+    };
+    document.getElementById('btn-zoom-out').onclick = () => {
+      this.renderEngine.zoom = Math.max(0.15, this.renderEngine.zoom / 1.15);
+      this.renderEngine.applyViewportTransform();
+    };
+
+    document.getElementById('btn-preview').onclick = () => this.openPreviewModal();
+    document.getElementById('btn-export').onclick = () => this.openExportModal();
+
+    document.getElementById('btn-group').onclick = () => {
+      if (this.selectedIds.length < 2) return this.uiManager.toast('Giữ Shift và chọn ít nhất 2 đối tượng để nhóm.');
+      this.projectManager.groupObjects(this.selectedIds);
+      this.commitChange('Nhóm đối tượng');
+    };
+    document.getElementById('btn-ungroup').onclick = () => {
+      this.projectManager.ungroupObjects(this.selectedIds);
+      this.commitChange('Hủy nhóm');
+    };
+    document.getElementById('btn-duplicate').onclick = () => {
+      const created = this.projectManager.duplicateObjects(this.selectedIds);
+      if (created.length) { this.selectObjects(created); this.commitChange('Nhân bản'); }
+    };
+    document.getElementById('btn-delete').onclick = () => {
+      if (!this.selectedIds.length) return;
+      this.projectManager.deleteObjects(this.selectedIds);
+      this.selectObjects([]);
+      this.commitChange('Xóa đối tượng');
+    };
+
+    document.getElementById('btn-add-page').onclick = () => {
+      this.projectManager.addPage();
+      this.syncActivePanelForCurrentPage();
+      this.selectObjects([]);
+      this.commitChange('Thêm trang');
+    };
+    document.getElementById('btn-dup-page').onclick = () => {
+      this.projectManager.duplicateCurrentPage();
+      this.syncActivePanelForCurrentPage();
+      this.selectObjects([]);
+      this.commitChange('Nhân bản trang');
+    };
+    document.getElementById('btn-copy-page').onclick = () => {
+      this.projectManager.copyCurrentPage();
+      this.uiManager.toast('Đã sao chép trang hiện tại.');
+    };
+    document.getElementById('btn-paste-page').onclick = () => {
+      if (this.projectManager.pastePage()) {
+        this.syncActivePanelForCurrentPage();
+        this.selectObjects([]);
+        this.commitChange('Dán trang');
+      } else {
+        this.uiManager.toast('Chưa có trang nào được sao chép.');
+      }
+    };
+    document.getElementById('btn-del-page').onclick = () => {
+      if (this.projectManager.deletePage(this.projectManager.currentPageIndex)) {
+        this.syncActivePanelForCurrentPage();
+        this.selectObjects([]);
+        this.commitChange('Xóa trang');
+      } else {
+        this.uiManager.toast('Dự án cần giữ lại ít nhất 1 trang.');
+      }
+    };
+
+    document.getElementById('file-asset-input').onchange = async (e) => {
+      if (!e.target.files.length) return;
+      const imported = await this.assetManager.importFiles(e.target.files, this.importCategory);
+      this.uiManager.toast(`Đã nhập ${imported.length} hình ảnh.`);
+      this.uiManager.renderLeftSidebar();
+      e.target.value = '';
+    };
+
+    document.getElementById('file-replace-image').onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file || !this.replaceTargetObjId) return;
+      const imported = await this.assetManager.importFiles([file], 'characters');
+      const obj = this.projectManager.getObjectById(this.replaceTargetObjId);
+      if (obj && imported[0]) {
+        obj.assetId = imported[0].id;
+        obj.name = imported[0].name;
+        this.commitChange('Thay ảnh');
+      }
+      e.target.value = '';
+    };
+
+    document.getElementById('file-import-templates').onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const list = JSON.parse(await file.text());
+        for (const t of list) await this.templateManager.saveCustomTemplate(t);
+        this.uiManager.toast(`Đã nhập ${list.length} mẫu.`);
+        this.uiManager.renderLeftSidebar();
+      } catch (err) {
+        alert('Tệp JSON mẫu không hợp lệ.');
+      }
+      e.target.value = '';
+    };
+  }
+
+  undo() {
+    const prev = this.history.undo();
+    if (!prev) return;
+    this.projectManager.project = prev;
+    this.syncActivePanelForCurrentPage();
+    this.selectObjects([]);
+    this.renderEngine.render();
+    this.uiManager.renderAll();
+  }
+
+  redo() {
+    const next = this.history.redo();
+    if (!next) return;
+    this.projectManager.project = next;
+    this.syncActivePanelForCurrentPage();
+    this.selectObjects([]);
+    this.renderEngine.render();
+    this.uiManager.renderAll();
+  }
+
+  _nudgeSelected(dx, dy) {
+    if (!this.selectedIds.length) return;
+    let moved = false;
+    this.selectedIds.forEach(id => {
+      const o = this.projectManager.getObjectById(id);
+      if (o && !o.locked) {
+        o.x += dx;
+        o.y += dy;
+        moved = true;
+      }
+    });
+    if (moved) this.commitChange('Dịch chuyển');
+  }
+
+  _bindShortcuts() {
+    window.addEventListener('keydown', (e) => {
+      const tag = document.activeElement.tagName;
+      const editing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement.isContentEditable;
+
+      if (e.key === 'F1') {
+        e.preventDefault();
+        this.openGuideModal();
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        if (!document.getElementById('modal-overlay').classList.contains('hidden')) {
+          this.uiManager.closeModal();
+        } else if (this.renderEngine.editingTextObj) {
+          this.renderEngine.closeInlineEditor();
+        } else if (this.renderEngine.panMode) {
+          this.togglePanMode(false);
+        } else {
+          this.renderEngine.editingPolygonId = null;
+          this.selectObjects([]);
+        }
+        return;
+      }
+
+      if (e.code === 'Space' && !editing) { this.spacePressed = true; return; }
+      if (editing) return;
+
+      const mod = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+
+      if (mod && key === 'z') {
+        e.preventDefault();
+        e.shiftKey ? this.redo() : this.undo();
+      } else if (mod && key === 'y') {
+        e.preventDefault();
+        this.redo();
+      } else if (mod && e.shiftKey && key === 's') {
+        e.preventDefault();
+        document.getElementById('btn-save-as').click();
+      } else if (mod && key === 's') {
+        e.preventDefault();
+        document.getElementById('btn-save').click();
+      } else if (mod && key === 'o') {
+        e.preventDefault();
+        document.getElementById('btn-open').click();
+      } else if (mod && e.altKey && key === 'n') {
+        e.preventDefault();
+        document.getElementById('btn-new').click();
+      } else if (mod && key === 'e') {
+        e.preventDefault();
+        this.openExportModal();
+      } else if (mod && key === 'd') {
+        e.preventDefault();
+        document.getElementById('btn-duplicate').click();
+      } else if (mod && key === 'g') {
+        e.preventDefault();
+        e.shiftKey ? document.getElementById('btn-ungroup').click() : document.getElementById('btn-group').click();
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        document.getElementById('btn-delete').click();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        this._nudgeSelected(0, e.shiftKey ? -10 : -1);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        this._nudgeSelected(0, e.shiftKey ? 10 : 1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        this._nudgeSelected(e.shiftKey ? -10 : -1, 0);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        this._nudgeSelected(e.shiftKey ? 10 : 1, 0);
+      } else if (e.key === ']') {
+        if (this.selectedIds.length === 1) {
+          e.preventDefault();
+          this.projectManager.reorderLayer(this.selectedIds[0], mod ? 'front' : 'forward');
+          this.commitChange('Đưa lớp lên');
+        }
+      } else if (e.key === '[') {
+        if (this.selectedIds.length === 1) {
+          e.preventDefault();
+          this.projectManager.reorderLayer(this.selectedIds[0], mod ? 'back' : 'backward');
+          this.commitChange('Đưa lớp xuống');
+        }
+      } else if (!mod && key === 'l') {
+        if (this.selectedIds.length) {
+          this.selectedIds.forEach(id => {
+            const o = this.projectManager.getObjectById(id);
+            if (o) o.locked = !o.locked;
+          });
+          this.commitChange('Khóa/Mở khóa');
+        }
+      } else if (!mod && key === 'h') {
+        if (this.selectedIds.length) {
+          this.selectedIds.forEach(id => {
+            const o = this.projectManager.getObjectById(id);
+            if (o) o.visible = o.visible === false;
+          });
+          this.commitChange('Ẩn/Hiện đối tượng');
+        }
+      } else if (!mod && key === 'm') {
+        this.togglePanMode();
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        this.cycleActivePanel();
+      } else if (e.key === '=' || e.key === '+') {
+        e.preventDefault();
+        document.getElementById('btn-zoom-in').click();
+      } else if (e.key === '-') {
+        e.preventDefault();
+        document.getElementById('btn-zoom-out').click();
+      } else if (!mod && key === 'p') {
+        this.openPreviewModal();
+      } else if (e.key === '?') {
+        this.openGuideModal();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space') this.spacePressed = false;
+    });
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  window.comicApp = new ComicCreatorApp();
+  window.comicApp.init();
+});

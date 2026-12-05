@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Lathedo ImgEditor - Trình Chỉnh Sửa Ảnh</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== HEADER ==================== -->
+    <header class="top-header">
+      <div class="brand-logo" id="logoBtn" title="Lathedo ImgEditor">
+        <div class="brand-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+        </div>
+        <div class="brand-text">Lathedo <span>ImgEditor</span></div>
+      </div>
+
+      <nav class="desk-tabs" aria-label="Chế độ chỉnh sửa">
+        <button type="button" class="desk-tab-btn active" id="deskTabResize">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline>
+            <line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+          <span>Đổi kích thước</span>
+        </button>
+        <button type="button" class="desk-tab-btn" id="deskTabRemoveBg">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle>
+            <line x1="20" y1="4" x2="8.12" y2="15.88"></line><line x1="14.47" y1="14.48" x2="20" y2="20"></line>
+            <line x1="8.12" y1="8.12" x2="12" y2="12"></line>
+          </svg>
+          <span>Tách nền</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="icon-btn" id="btnOpenNew" title="Mở ảnh mới">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <span class="desk-only">Mở ảnh</span>
+        </button>
+        <button type="button" class="icon-btn" id="btnHelp" title="Hướng dẫn sử dụng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+          <span class="desk-only">Hướng dẫn</span>
+        </button>
+        <button type="button" class="icon-btn" id="btnUndo" disabled title="Hoàn tác (Ctrl+Z)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7v6h6"></path><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>
+          </svg>
+        </button>
+        <button type="button" class="icon-btn desk-only" id="btnHeaderCompare" disabled title="Giữ để so sánh ảnh gốc">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+        <button type="button" class="icon-btn primary" id="btnHeaderDownload" disabled title="Tải xuống">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span class="desk-only">Tải xuống</span>
+        </button>
+      </div>
+    </header>
+
+    <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" class="hidden" />
+
+    <!-- ==================== WORKSPACE ==================== -->
+    <div class="workspace">
+      <main class="canvas-area">
+        <div class="empty-state" id="emptyState">
+          <div class="drop-card" id="dropZone">
+            <div class="drop-icon">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+            </div>
+            <h2 class="drop-title">Chọn ảnh, kéo thả hoặc dán (Ctrl+V)</h2>
+            <p class="drop-sub">Hỗ trợ PNG, JPG, WEBP — Xử lý trực tiếp trên trình duyệt, ảnh không bị tải lên máy chủ</p>
+            <button type="button" class="btn-upload-main" id="btnUploadCenter">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              <span>Chọn ảnh từ máy</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="stage-wrapper hidden" id="stageWrapper">
+          <div class="stage-badge" id="badgeDim">0 × 0 px</div>
+          <div class="stage-hint hidden" id="stageHint"></div>
+
+          <div class="canvas-box checkerboard" id="canvasBox">
+            <canvas id="displayCanvas"></canvas>
+            <canvas id="overlayCanvas"></canvas>
+          </div>
+
+          <div class="canvas-toolbar">
+            <button type="button" class="tb-btn" id="btnZoomOut" title="Thu nhỏ">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            </button>
+            <span class="tb-zoom-lbl" id="zoomLabel">100%</span>
+            <button type="button" class="tb-btn" id="btnZoomIn" title="Phóng to">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            </button>
+            <button type="button" class="tb-btn" id="btnZoomReset" title="Vừa khung hình">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"></path></svg>
+            </button>
+            <button type="button" class="tb-btn" id="btnHand" title="Kéo di chuyển ảnh (giữ Space)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v1"></path><path d="M14 10V4a2 2 0 0 0-4 0v6"></path><path d="M10 10.5V6a2 2 0 0 0-4 0v8"></path><path d="M18 8a2 2 0 0 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-5.9-2.4L3.4 16a2 2 0 0 1 3.2-2.4L8 15"></path></svg>
+            </button>
+            <div class="tb-sep"></div>
+            <button type="button" class="tb-btn" id="btnStageCompare" title="Giữ để so sánh ảnh gốc">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            </button>
+            <div class="tb-sep"></div>
+            <button type="button" class="swatch-btn checkerboard active" id="swChecker" title="Nền trong suốt"></button>
+            <button type="button" class="swatch-btn" id="swWhite" style="background:#ffffff" title="Nền trắng"></button>
+            <button type="button" class="swatch-btn" id="swDark" style="background:#111827" title="Nền tối"></button>
+          </div>
+        </div>
+      </main>
+
+      <!-- ==================== SIDEBAR / DRAWER ==================== -->
+      <aside class="sidebar" id="sidebar">
+        <div class="drawer-handle" id="drawerHandle">
+          <div class="drawer-title"><span class="drawer-dot"></span><span id="drawerTitleText">Đổi kích thước</span></div>
+          <svg id="drawerChevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="transition: transform 0.2s;">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </div>
+
+        <div class="sidebar-body">
+          <!-- ========== PANEL 1: RESIZE ========== -->
+          <div id="panelResize" class="section-box">
+            <!-- Rotate / Flip -->
+            <div class="tool-grid-4">
+              <button type="button" class="tool-tile" id="btnRotL" title="Xoay trái 90°">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                <span>Xoay trái</span>
+              </button>
+              <button type="button" class="tool-tile" id="btnRotR" title="Xoay phải 90°">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                <span>Xoay phải</span>
+              </button>
+              <button type="button" class="tool-tile" id="btnFlipH" title="Lật ngang">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21" stroke-dasharray="3 3"></line><polygon points="8 7 3 17 8 17 8 7"></polygon><polygon points="16 7 21 17 16 17 16 7"></polygon></svg>
+                <span>Lật ngang</span>
+              </button>
+              <button type="button" class="tool-tile" id="btnFlipV" title="Lật dọc">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12" stroke-dasharray="3 3"></line><polygon points="7 8 17 8 17 3 7 8"></polygon><polygon points="7 16 17 16 17 21 7 16"></polygon></svg>
+                <span>Lật dọc</span>
+              </button>
+            </div>
+
+            <div class="seg-control">
+              <button type="button" class="seg-btn active" id="btnModePx">Theo kích thước (px)</button>
+              <button type="button" class="seg-btn" id="btnModePct">Theo phần trăm (%)</button>
+            </div>
+
+            <div id="boxPx" class="section-box">
+              <div class="dim-row">
+                <div class="field-group">
+                  <label class="field-label" for="inWidth">Rộng (px)</label>
+                  <input type="number" inputmode="numeric" id="inWidth" class="num-input" min="1" max="10000" value="0" />
+                </div>
+                <button type="button" class="lock-btn" id="btnLockRatio" title="Khóa tỷ lệ khung hình">
+                  <svg id="iconLock" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                  </svg>
+                </button>
+                <div class="field-group">
+                  <label class="field-label" for="inHeight">Cao (px)</label>
+                  <input type="number" inputmode="numeric" id="inHeight" class="num-input" min="1" max="10000" value="0" />
+                </div>
+              </div>
+
+              <div id="boxFit" class="section-box hidden">
+                <div class="field-label">Khi tỷ lệ khác ảnh gốc</div>
+                <div class="seg-control three">
+                  <button type="button" class="seg-btn active" data-fit="stretch">Kéo giãn</button>
+                  <button type="button" class="seg-btn" data-fit="contain">Vừa khung</button>
+                  <button type="button" class="seg-btn" data-fit="cover">Lấp đầy</button>
+                </div>
+              </div>
+
+              <div class="preset-grid-2">
+                <button type="button" class="chip-btn" data-px="1920,1080">1920 × 1080</button>
+                <button type="button" class="chip-btn" data-px="1080,1080">1080 × 1080</button>
+                <button type="button" class="chip-btn" data-px="1280,720">1280 × 720</button>
+                <button type="button" class="chip-btn" data-px="800,600">800 × 600</button>
+              </div>
+            </div>
+
+            <div id="boxPct" class="section-box hidden">
+              <div class="slider-group">
+                <div class="slider-head"><span>Tỷ lệ thu phóng</span><span class="slider-val" id="valPct">100%</span></div>
+                <input type="range" id="sliderPct" min="10" max="400" value="100" />
+              </div>
+              <div class="preset-grid-5">
+                <button type="button" class="chip-btn" data-pct="25">25%</button>
+                <button type="button" class="chip-btn" data-pct="50">50%</button>
+                <button type="button" class="chip-btn" data-pct="75">75%</button>
+                <button type="button" class="chip-btn" data-pct="100">100%</button>
+                <button type="button" class="chip-btn" data-pct="200">200%</button>
+              </div>
+            </div>
+
+            <div class="dim-summary">
+              <span>Gốc: <span id="lblOrigDim">--</span></span>
+              <span>Mới: <strong id="lblNewDim">--</strong></span>
+            </div>
+
+            <div class="section-box">
+              <div class="field-label">Định dạng xuất</div>
+              <div class="fmt-grid">
+                <button type="button" class="chip-btn active" data-fmt="image/png">PNG</button>
+                <button type="button" class="chip-btn" data-fmt="image/jpeg">JPEG</button>
+                <button type="button" class="chip-btn" data-fmt="image/webp">WEBP</button>
+              </div>
+              <div id="boxQuality" class="slider-group hidden">
+                <div class="slider-head"><span>Chất lượng nén</span><span class="slider-val" id="valQuality">92%</span></div>
+                <input type="range" id="sliderQuality" min="20" max="100" value="92" />
+              </div>
+            </div>
+
+            <button type="button" class="btn-secondary-full" id="btnResetSize">Đặt lại kích thước gốc</button>
+
+            <button type="button" class="btn-primary-full" id="btnDownloadResize">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>Tải ảnh đã chỉnh sửa</span>
+            </button>
+          </div>
+
+          <!-- ========== PANEL 2: REMOVE BG ========== -->
+          <div id="panelRemoveBg" class="section-box hidden">
+            <div id="bgResNote" class="note hidden"></div>
+
+            <div class="seg-control">
+              <button type="button" class="seg-btn active" id="btnSubFull">Toàn ảnh</button>
+              <button type="button" class="seg-btn" id="btnSubObject">Đối tượng</button>
+            </div>
+
+            <div id="objectControls" class="section-box hidden">
+              <div class="preset-grid-2">
+                <button type="button" class="chip-btn active" id="btnSelLasso">Vẽ tự do (Lasso)</button>
+                <button type="button" class="chip-btn" id="btnSelRect">Khung chữ nhật</button>
+              </div>
+
+              <label class="toggle-row">
+                <span>Tách nền trong vùng chọn</span>
+                <input type="checkbox" id="chkObjRemoveBg" checked />
+              </label>
+
+              <button type="button" class="btn-secondary-full" id="btnClearSel">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                <span>Vẽ lại vùng chọn</span>
+              </button>
+
+              <div class="obj-card">
+                <div class="obj-card-head">
+                  <span>Chế độ xuất đối tượng</span>
+                  <span id="lblObjOutDim">Kích thước xuất: --</span>
+                </div>
+                <div class="seg-control">
+                  <button type="button" class="seg-btn active" id="btnObjOutCrop">Tách sang ảnh mới</button>
+                  <button type="button" class="seg-btn" id="btnObjOutKeep">Giữ nguyên ảnh cũ</button>
+                </div>
+                <button type="button" class="btn-dark-full hidden" id="btnApplyObjToEditor">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                  <span>Áp dụng vào trình chỉnh sửa</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="section-box">
+              <div class="field-label">Cách nhận diện nền</div>
+              <div class="seg-control three">
+                <button type="button" class="seg-btn active" id="btnRmEdge" title="Chỉ xóa vùng nền nối liền với viền ảnh">Viền ngoài</button>
+                <button type="button" class="seg-btn" id="btnRmGlobal" title="Xóa mọi vùng cùng màu nền, kể cả lỗ hổng bên trong đối tượng">Cùng màu</button>
+                <button type="button" class="seg-btn" id="btnRmComplex" title="Tách nền phức tạp bằng nét quẹt Vật thể / Nền (thuần JS)">Nền phức tạp</button>
+              </div>
+
+              <div id="boxComplexControls" class="obj-card hidden">
+                <div class="note" style="margin:0;">Quẹt nét <strong>Xanh</strong> lên đối tượng cần giữ và nét <strong>Đỏ</strong> lên vùng nền cần xóa. Quẹt thêm nhiều lần để tinh chỉnh.</div>
+                <div class="preset-grid-2">
+                  <button type="button" class="scribble-btn fg active" id="btnScribbleFg"><span class="dot"></span><span>Giữ vật thể</span></button>
+                  <button type="button" class="scribble-btn bg" id="btnScribbleBg"><span class="dot"></span><span>Xóa nền</span></button>
+                </div>
+                <div class="slider-group">
+                  <div class="slider-head"><span>Cỡ nét quẹt</span><span class="slider-val" id="valScribbleSize">20 px</span></div>
+                  <input type="range" id="sliderScribbleSize" min="6" max="80" value="20" />
+                </div>
+                <div class="slider-group">
+                  <div class="slider-head"><span>Ngưỡng giữ vật thể</span><span class="slider-val" id="valComplexBias">0</span></div>
+                  <input type="range" id="sliderComplexBias" min="-40" max="40" value="0" />
+                </div>
+                <label class="toggle-row">
+                  <span>Tự coi mép ảnh là nền</span>
+                  <input type="checkbox" id="chkAutoBorderBg" checked />
+                </label>
+                <label class="toggle-row">
+                  <span>Bám sắc cạnh (Guided Filter)</span>
+                  <input type="checkbox" id="chkComplexRefine" checked />
+                </label>
+                <label class="toggle-row">
+                  <span>Hiện nét quẹt trên ảnh</span>
+                  <input type="checkbox" id="chkShowScribbles" checked />
+                </label>
+                <button type="button" class="btn-secondary-full" id="btnClearScribbles">Xóa toàn bộ nét quẹt</button>
+              </div>
+
+              <div id="boxTolSlider" class="slider-group">
+                <div class="slider-head"><span>Độ nhạy màu (Tolerance)</span><span class="slider-val" id="valTol">36</span></div>
+                <input type="range" id="sliderTol" min="5" max="120" value="36" />
+              </div>
+              <div class="slider-group">
+                <div class="slider-head"><span>Co viền (Choke)</span><span class="slider-val" id="valChoke">1 px</span></div>
+                <input type="range" id="sliderChoke" min="0" max="5" step="1" value="1" />
+              </div>
+              <div class="slider-group">
+                <div class="slider-head"><span>Làm mịn viền (Smooth)</span><span class="slider-val" id="valSmooth">1 px</span></div>
+                <input type="range" id="sliderSmooth" min="0" max="5" step="1" value="1" />
+              </div>
+              <div class="slider-group">
+                <div class="slider-head"><span>Khử ám màu viền (Defringe)</span><span class="slider-val" id="valDefringe">65%</span></div>
+                <input type="range" id="sliderDefringe" min="0" max="100" step="5" value="65" />
+              </div>
+            </div>
+
+            <div class="section-box">
+              <div class="tool-grid-5">
+                <button type="button" class="tool-tile" id="toolWand" title="Chọn mảng màu liên thông (Flood Select)">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4V2"/><path d="M15 16v-2"/><path d="M8 9h2"/><path d="M20 9h2"/><path d="M17.8 11.8 19 13"/><path d="M15 9h.01"/><path d="M17.8 6.2 19 5"/><path d="m3 21 9-9"/><path d="M12.2 6.2 11 5"/></svg>
+                  <span>Chọn mảng</span>
+                </button>
+                <button type="button" class="tool-tile" id="toolEyedropper" title="Chấm thêm vùng nền cần xóa">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 22l1-1h3l9-9"></path><path d="M3 21v-3l9-9"></path><path d="M15 6l3-3 3 3-3 3"></path></svg>
+                  <span>Chấm nền</span>
+                </button>
+                <button type="button" class="tool-tile" id="toolEraser" title="Cọ xóa thủ công">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7L3 16c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5 5c1 1 1 2.5 0 3.4L13 20"></path></svg>
+                  <span>Cọ xóa</span>
+                </button>
+                <button type="button" class="tool-tile" id="toolRestore" title="Cọ khôi phục vùng ảnh">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path></svg>
+                  <span>Khôi phục</span>
+                </button>
+                <button type="button" class="tool-tile" id="toolResetMask" title="Đặt lại mặt nạ">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                  <span>Đặt lại</span>
+                </button>
+              </div>
+
+              <div id="boxBrushSize" class="slider-group hidden">
+                <div class="slider-head"><span>Kích thước cọ</span><span class="slider-val" id="valBrush">24 px</span></div>
+                <input type="range" id="sliderBrush" min="6" max="120" value="24" />
+              </div>
+
+              <div id="boxWandControls" class="section-box hidden">
+                <div class="slider-group">
+                  <div class="slider-head"><span>Độ nhạy chọn mảng</span><span class="slider-val" id="valWandTol">28</span></div>
+                  <input type="range" id="sliderWandTol" min="1" max="100" value="28" />
+                </div>
+                <div class="slider-group">
+                  <div class="slider-head"><span>Mở rộng viền chọn (Grow)</span><span class="slider-val" id="valWandGrow">0 px</span></div>
+                  <input type="range" id="sliderWandGrow" min="0" max="6" step="1" value="0" />
+                </div>
+                <label class="toggle-row">
+                  <span>Cộng thêm vùng chọn (hoặc giữ Shift)</span>
+                  <input type="checkbox" id="chkWandAdd" />
+                </label>
+                <div id="wandActionRow" class="section-box hidden" style="gap:6px;">
+                  <div class="preset-grid-2">
+                    <button type="button" class="btn-primary-full" id="btnWandDelete" style="padding:8px 10px;font-size:12px;">Xóa mảng (Del)</button>
+                    <button type="button" class="btn-success-full" id="btnWandRestore" style="padding:8px 10px;font-size:12px;">Khôi phục mảng</button>
+                  </div>
+                  <button type="button" class="btn-secondary-full" id="btnWandClear" style="padding:7px 10px;">Bỏ chọn (Esc)</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="section-box">
+              <div class="field-label">Nền khi tải xuống</div>
+              <div class="color-row">
+                <button type="button" class="chip-btn active" data-xbg="transparent">Trong suốt</button>
+                <button type="button" class="chip-btn" data-xbg="#ffffff">Trắng</button>
+                <button type="button" class="chip-btn" data-xbg="#000000">Đen</button>
+                <input type="color" class="color-pick" id="xbgColor" value="#e5322d" title="Chọn màu nền tùy ý" />
+              </div>
+            </div>
+
+            <button type="button" class="btn-primary-full" id="btnDownloadBg">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span id="lblBtnDownloadBg">Tải xuống PNG</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <nav class="mobile-bottom-nav" aria-label="Điều hướng di động">
+      <button type="button" class="mob-nav-btn active" id="mobTabResize">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline>
+          <line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+        <span>Đổi kích thước</span>
+      </button>
+      <button type="button" class="mob-nav-btn" id="mobTabRemoveBg">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle>
+          <line x1="20" y1="4" x2="8.12" y2="15.88"></line><line x1="14.47" y1="14.48" x2="20" y2="20"></line>
+          <line x1="8.12" y1="8.12" x2="12" y2="12"></line>
+        </svg>
+        <span>Tách nền</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="modal-backdrop hidden" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title" id="helpModalTitle">
+          <span class="modal-title-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+          </span>
+          <span>Hướng dẫn sử dụng Lathedo ImgEditor</span>
+        </h2>
+        <button type="button" class="modal-close" id="btnCloseHelp" title="Đóng (Esc)" aria-label="Đóng hướng dẫn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <section class="help-card">
+          <h3><span class="help-badge">1</span> Mở ảnh &amp; Điều khiển khung nhìn</h3>
+          <ul class="help-list">
+            <li><strong>Mở ảnh nhanh:</strong> Bấm <strong>Mở ảnh</strong>, kéo thả tệp trực tiếp vào trang hoặc dán ảnh từ bộ nhớ tạm bằng <strong>Ctrl + V</strong>. Toàn bộ ảnh được xử lý cục bộ trên trình duyệt.</li>
+            <li><strong>Thu phóng &amp; Di chuyển:</strong> Lăn con lăn chuột (hoặc chụm 2 ngón trên điện thoại) để phóng to/thu nhỏ; giữ phím <strong>Space</strong> hoặc bật biểu tượng <strong>Bàn tay</strong> để kéo ảnh.</li>
+            <li><strong>So sánh &amp; Kiểm tra viền:</strong> Nhấn giữ biểu tượng <strong>Con mắt</strong> để xem ảnh gốc; chuyển màu nền <strong>Caro / Trắng / Tối</strong> ở thanh công cụ dưới cùng để soi kỹ viền sau khi tách.</li>
+          </ul>
+        </section>
+
+        <section class="help-card">
+          <h3><span class="help-badge">2</span> Tab Đổi kích thước</h3>
+          <ul class="help-list">
+            <li><strong>Xoay &amp; Lật:</strong> Hỗ trợ xoay trái/phải 90° và lật ngang/dọc ngay trên ảnh gốc độ phân giải đầy đủ.</li>
+            <li><strong>Đổi cỡ linh hoạt:</strong> Nhập trực tiếp theo <strong>px</strong>, chọn các cỡ phổ biến hoặc kéo thanh <strong>%</strong>. Tắt nút <strong>Khóa tỷ lệ</strong> để chọn chế độ <em>Kéo giãn</em>, <em>Vừa khung</em> hoặc <em>Lấp đầy</em>.</li>
+            <li><strong>Xuất ảnh:</strong> Chọn định dạng <strong>PNG</strong>, <strong>JPEG</strong> hoặc <strong>WEBP</strong> (có thanh chỉnh chất lượng nén cho JPEG/WEBP).</li>
+          </ul>
+        </section>
+
+        <section class="help-card">
+          <h3><span class="help-badge">3</span> Tab Tách nền cơ bản &amp; Tách đối tượng</h3>
+          <ul class="help-list">
+            <li><strong>Toàn ảnh / Đối tượng:</strong> Dùng <em>Toàn ảnh</em> để tách toàn bộ nền; chuyển sang <em>Đối tượng</em> để khoanh vùng bằng <strong>Lasso</strong> hoặc <strong>Khung chữ nhật</strong> rồi xuất thành ảnh cắt gọn mới hoặc bấm <strong>Áp dụng vào trình chỉnh sửa</strong>.</li>
+            <li><strong>Viền ngoài / Cùng màu:</strong> <em>Viền ngoài</em> chỉ xóa nền nối liền với mép ảnh (an toàn khi vật thể có chi tiết cùng màu nền); <em>Cùng màu</em> xóa mọi lỗ hổng cùng màu bên trong.</li>
+            <li><strong>Tinh chỉnh viền:</strong> Kéo <strong>Độ nhạy màu</strong> để nới/siết vùng xóa, <strong>Co viền (Choke)</strong> để ăn gọn viền thừa, <strong>Làm mịn (Smooth)</strong> và <strong>Khử ám màu (Defringe)</strong> để viền mượt tự nhiên.</li>
+          </ul>
+        </section>
+
+        <section class="help-card">
+          <h3><span class="help-badge">4</span> Tách nền phức tạp (Quẹt nét)</h3>
+          <ul class="help-list">
+            <li>Chuyển mục <em>Cách nhận diện nền</em> sang <strong>Nền phức tạp</strong>.</li>
+            <li>Chọn <strong>Giữ vật thể (Xanh)</strong> và quẹt 1–2 nét lên phần thân chính của đối tượng rồi thả tay để hệ thống tự tách.</li>
+            <li>Chọn <strong>Xóa nền (Đỏ)</strong> và quẹt nhẹ lên các mảng nền còn sót (khe hở hoặc vùng gần màu vật thể). Quẹt thêm nhiều lần để tinh chỉnh chi tiết.</li>
+            <li>Kéo <strong>Ngưỡng giữ vật thể</strong> để cân chỉnh tức thì; tắt <strong>Hiện nét quẹt trên ảnh</strong> để kiểm tra kết quả rõ ràng hơn.</li>
+          </ul>
+        </section>
+
+        <section class="help-card">
+          <h3><span class="help-badge">5</span> Công cụ chỉnh tay &amp; Chọn mảng (Flood Select)</h3>
+          <ul class="help-list">
+            <li><strong>Chọn mảng:</strong> Bấm vào mảng màu khép kín (như khe trắng giữa sừng) để khoanh riêng vùng đó mà không ảnh hưởng chỗ khác. Chỉnh <strong>Độ nhạy</strong> và <strong>Mở rộng viền (Grow)</strong> rồi bấm <strong>Delete</strong> để xóa, hoặc bấm <strong>Khôi phục mảng</strong> để lấy lại phần bị xóa nhầm. Giữ <strong>Shift + Click</strong> để chọn cộng dồn nhiều mảng.</li>
+            <li><strong>Chấm nền:</strong> Chấm thêm màu nền phụ muốn loại bỏ ở chế độ tách nền cơ bản.</li>
+            <li><strong>Cọ xóa / Khôi phục:</strong> Tô xóa hoặc khôi phục thủ công từng vùng nhỏ; bấm <strong>Đặt lại</strong> để xóa toàn bộ chỉnh sửa mặt nạ.</li>
+          </ul>
+        </section>
+
+        <section class="help-card">
+          <h3><span class="help-badge">6</span> Phím tắt nhanh</h3>
+          <div class="kbd-grid">
+            <div class="kbd-item"><span>Dán ảnh từ clipboard</span><span class="kbd-key">Ctrl + V</span></div>
+            <div class="kbd-item"><span>Hoàn tác thao tác</span><span class="kbd-key">Ctrl + Z</span></div>
+            <div class="kbd-item"><span>Kéo di chuyển ảnh</span><span class="kbd-key">Giữ Space</span></div>
+            <div class="kbd-item"><span>Tăng / giảm cỡ cọ</span><span class="kbd-key">[ / ]</span></div>
+            <div class="kbd-item"><span>Xóa mảng đang chọn</span><span class="kbd-key">Delete</span></div>
+            <div class="kbd-item"><span>Bỏ chọn / Đóng hướng dẫn</span><span class="kbd-key">Esc</span></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="modal-foot">
+        <span class="modal-foot-note">Mọi thao tác xử lý diễn ra trực tiếp trên thiết bị của bạn.</span>
+        <button type="button" class="icon-btn primary" id="btnCloseHelpFoot">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+    <span id="toastMsg">Thông báo</span>
+  </div>
+
+  <script src="js/state.js"></script>
+  <script src="js/viewport.js"></script>
+  <script src="js/io.js"></script>
+  <script src="js/resize.js"></script>
+  <script src="js/bg-complex.js"></script>
+  <script src="js/bg-remove.js"></script>
+  <script src="js/canvas-input.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
