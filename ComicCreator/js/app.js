@@ -161,7 +161,6 @@ class ComicCreatorApp {
       `Áp dụng mẫu trang: ${tpl.name}`,
       `<p style="color:var(--text-1);line-height:1.6;">Trang hiện tại đang có nội dung. Bạn muốn áp dụng bố cục này như thế nào để không mất dữ liệu?</p>`,
       [
-        { label: 'Hủy', onClick: () => this.uiManager.closeModal() },
         {
           label: 'Thay thế khung hiện tại',
           onClick: () => {
