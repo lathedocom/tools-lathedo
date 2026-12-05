@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Sprite Sheet Studio — Icon-Driven Aligner</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-mob-tab="align">
+  <div id="dropOverlay">Thả ảnh Sprite Sheet vào đây để mở</div>
+  <div id="toast" class="toast"></div>
+
+  <!-- Top App Bar (Icon-Driven) -->
+  <header>
+    <div class="brand" title="Sprite Sheet Studio">
+      <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span class="brand-text">SpriteAligner</span>
+    </div>
+
+    <input type="file" id="fileInput" accept="image/*" style="display: none;">
+    <button class="btn btn-tonal" id="btnOpenFile" title="Chọn ảnh Sprite Sheet">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <span id="loadedFileName" class="file-label">Mở Sheet</span>
+    </button>
+
+    <div class="grid-pill" title="Số Cột × Số Hàng">
+      <input type="number" id="colsInput" value="4" min="1" aria-label="Số cột">
+      <span>×</span>
+      <input type="number" id="rowsInput" value="8" min="1" aria-label="Số hàng">
+      <button class="btn btn-sm" id="btnInit" title="Tách lưới Sprite Sheet">
+        <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18"/></svg>
+        <span class="hide-mob">Tách</span>
+      </button>
+    </div>
+
+    <div class="divider"></div>
+
+    <button class="btn-icon" id="btnUndo" disabled title="Hoàn tác (Ctrl+Z)">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+    </button>
+    <button class="btn-icon" id="btnRedo" disabled title="Làm lại (Ctrl+Y)">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+    </button>
+
+    <div class="spacer"></div>
+
+    <button class="btn-icon" id="btnOpenResize" title="Đổi kích thước cả Sheet">
+      <svg class="ico" viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+    </button>
+
+    <button class="btn-icon" id="btnThemeToggle" title="Đổi giao diện Sáng / Tối">
+      <svg class="ico" id="themeIco" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+    </button>
+
+    <button class="btn-icon" id="btnOpenGuide" title="Hướng dẫn sử dụng">
+      <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    </button>
+
+    <button class="btn btn-green" id="btnOpenExport" title="Xuất file Sprite Sheet">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span class="hide-mob">Xuất</span>
+    </button>
+  </header>
+
+  <!-- Thanh điều hướng hàng -->
+  <div class="sub-bar">
+    <button class="btn-icon btn-icon-sm" id="btnPrevRow" title="Hàng trước">
+      <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <select id="rowSelect" class="compact-select"></select>
+    <button class="btn-icon btn-icon-sm" id="btnNextRow" title="Hàng sau">
+      <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <span class="badge" id="curFrameLabel">H1 · F1</span>
+    <span class="badge badge-muted" id="sheetDimBadge">Chưa có ảnh</span>
+  </div>
+
+  <!-- Không gian làm việc -->
+  <div class="workspace">
+    <!-- Cột trái: Bàn căn chỉnh & Công cụ -->
+    <div class="align-panel">
+      <div class="canvas-stage">
+        <div class="stage-toolbar">
+          <div class="btn-row">
+            <button class="btn-icon btn-icon-md active" id="btnTogCross" title="Hiện/Ẩn tâm ngắm">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
+            </button>
+            <button class="btn-icon btn-icon-md active" id="btnTogGround" title="Hiện/Ẩn đường mặt đất">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><line x1="3" y1="19" x2="21" y2="19"/><path d="M12 5v10"/><polyline points="8 11 12 15 16 11"/></svg>
+            </button>
+            <button class="btn-icon btn-icon-md" id="btnTogBBox" title="Hiện/Ẩn khung bao nội dung (BBox)">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/></svg>
+            </button>
+            <button class="btn-icon btn-icon-md active" id="btnTogOnion" title="Bật/Tắt Onion Skin (Phím O)">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+            </button>
+          </div>
+          <select id="canvasZoom" title="Thu phóng bàn căn chỉnh" class="compact-select">
+            <option value="auto" selected>Auto</option>
+            <option value="0.25">0.25x</option>
+            <option value="0.5">0.5x</option>
+            <option value="1">1x</option>
+            <option value="2">2x</option>
+            <option value="3">3x</option>
+            <option value="4">4x</option>
+          </select>
+        </div>
+
+        <div class="canvas-container" id="alignBox">
+          <canvas id="alignCanvas"></canvas>
+        </div>
+
+        <!-- Thanh D-Pad cảm ứng + chuyển Frame nhanh -->
+        <div class="quick-nudge-bar">
+          <div class="dpad-group">
+            <button class="btn-icon btn-icon-md" id="btnPrevFrame" title="Khung trước ([)">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>
+            </button>
+            <button class="btn-icon btn-icon-md" id="btnNextFrame" title="Khung sau (])">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>
+            </button>
+          </div>
+
+          <div class="dpad-group">
+            <button class="btn btn-tonal btn-sm" id="btnNudgeStep" title="Đổi bước dịch chuyển">1px</button>
+            <button class="btn-icon btn-icon-md" id="btnNudgeL" title="Dịch trái"><svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
+            <button class="btn-icon btn-icon-md" id="btnNudgeU" title="Dịch lên"><svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg></button>
+            <button class="btn-icon btn-icon-md" id="btnNudgeD" title="Dịch xuống"><svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+            <button class="btn-icon btn-icon-md" id="btnNudgeR" title="Dịch phải"><svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 1: Auto-Align thông minh -->
+      <div class="card card-highlight align-only-card">
+        <div class="card-head">
+          <span class="card-title text-cyan">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>
+            Auto-Align
+          </span>
+          <select id="autoAlignScope" class="mini-select">
+            <option value="frame">Khung này</option>
+            <option value="row" selected>Cả hàng này</option>
+            <option value="all">Toàn bộ Sheet</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Mặt đất (px từ đáy):</label>
+          <input type="range" id="groundMarginRange" min="0" max="100" value="6" class="flex-1">
+          <input type="number" id="groundMarginInput" value="6" min="0" max="1000" class="w-52">
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-cyan btn-sm" id="btnAutoBottomCenter" title="Đặt đáy chân chạm đường mặt đất và căn giữa ngang">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><line x1="4" y1="20" x2="20" y2="20"/><line x1="12" y1="4" x2="12" y2="16"/><polyline points="8 12 12 16 16 12"/></svg>
+            Chân chạm đất
+          </button>
+          <button class="btn btn-cyan btn-sm" id="btnAutoCenter" title="Căn giữa hoàn toàn cả ngang và dọc">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+            Giữa tâm
+          </button>
+          <button class="btn btn-sm" id="btnMatchF1Pos" title="Khớp vị trí đáy & trục giữa theo Khung 1">Khớp F1</button>
+          <button class="btn btn-purple btn-sm" id="btnMatchF1Height" title="Tự scale chiều cao bằng Khung 1 rồi đặt chân chạm đất">Đồng bộ cao F1</button>
+        </div>
+      </div>
+
+      <!-- Card 2: Offset, Scale & Onion Skin -->
+      <div class="card align-only-card">
+        <div class="card-head">
+          <span class="card-title">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
+            Tinh chỉnh & Bóng mờ
+          </span>
+          <div class="btn-row">
+            <button class="btn-icon btn-icon-sm" id="btnFlipFrame" title="Lật ngang khung này">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h3"/><path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3"/><line x1="12" y1="20" x2="12" y2="4"/></svg>
+            </button>
+            <button class="btn btn-tonal btn-sm" id="btnFlipRow" title="Lật ngang cả hàng">Lật hàng</button>
+            <button class="btn-icon btn-icon-sm" id="btnResetTransform" title="Đặt lại vị trí & tỷ lệ khung này">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="transform-row">
+          <div class="field"><label>ΔX</label><input type="number" id="offsetXInput" value="0"></div>
+          <div class="field"><label>ΔY</label><input type="number" id="offsetYInput" value="0"></div>
+          <div class="field scale-field">
+            <label>Scale</label>
+            <input type="range" id="scaleRange" min="10" max="250" value="100" class="flex-1">
+            <input type="number" id="scaleInput" value="100" min="5" max="500" class="w-52">%
+          </div>
+        </div>
+
+        <div class="btn-row onion-row">
+          <div class="field">
+            <label>Onion:</label>
+            <select id="onionMode" class="mini-select">
+              <option value="prev" selected>Khung trước (F-1)</option>
+              <option value="first">Khung gốc (F1)</option>
+              <option value="both">F-1 & F+1</option>
+            </select>
+          </div>
+          <label class="chk-label">
+            <input type="checkbox" id="chkOnionTint"> Tô màu mẫu
+          </label>
+          <button class="btn btn-tonal btn-sm" id="btnApplyOffsetRow" title="Áp dụng ΔX, ΔY hiện tại cho cả hàng">Gán Δ cho hàng</button>
+        </div>
+
+        <div class="field">
+          <label>Độ rõ khung chỉnh:</label>
+          <input type="range" id="onionAlpha" min="0.15" max="0.95" step="0.05" value="0.60" class="flex-1">
+          <span id="onionAlphaVal" class="alpha-val">60%</span>
+        </div>
+        <div id="onionInfo" class="status-note text-accent">Khung 1 là khung gốc</div>
+      </div>
+
+      <!-- Card 3: Copy & Đổi vị trí Frame -->
+      <div class="card tool-only-card">
+        <div class="card-head">
+          <span class="card-title">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            Copy & Đổi chỗ Frame
+          </span>
+          <span id="clipboardStatus" class="status-note">Trống</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-tonal btn-sm" id="btnCopyFrame">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            Copy
+          </button>
+          <button class="btn btn-tonal btn-sm" id="btnPasteFrame" disabled>
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+            Dán
+          </button>
+          <button class="btn btn-tonal btn-sm" id="btnSwapLeft">◀ Trái</button>
+          <button class="btn btn-tonal btn-sm" id="btnSwapRight">Phải ▶</button>
+          <button class="btn btn-amber btn-sm" id="btnMarkSwap">Đánh dấu đổi</button>
+          <button class="btn btn-tonal btn-sm" id="btnCancelSwap" style="display: none;">Hủy</button>
+        </div>
+        <span id="swapStatus" class="status-note"></span>
+      </div>
+
+      <!-- Card 4: Thay ảnh & Tách nền -->
+      <div class="card tool-only-card">
+        <div class="card-head">
+          <span class="card-title">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8L19 13M17.8 6.2L19 5M3 21l9-9M12.2 6.2L11 5"/></svg>
+            Thay ảnh & Tách nền
+          </span>
+          <button class="btn btn-tonal btn-sm" id="btnRestoreRaw" disabled>Khôi phục gốc</button>
+        </div>
+        <div class="btn-row">
+          <input type="file" id="replaceFileInput" accept="image/*" style="display: none;">
+          <button class="btn btn-purple btn-sm" id="btnReplaceImg">Thay ảnh khung</button>
+          <button class="btn btn-sm" id="btnRemoveBgFrame">Tách nền khung</button>
+          <button class="btn btn-tonal btn-sm" id="btnRemoveBgAll">Tách cả Sheet</button>
+        </div>
+        <div class="bg-controls">
+          <div class="field flex-1" style="min-width: 150px;">
+            <label>Ngưỡng:</label>
+            <input type="range" id="bgTolerance" min="1" max="120" value="30" class="flex-1">
+            <span id="bgToleranceVal" style="width: 26px;">30</span>
+          </div>
+          <label class="chk-label">
+            <input type="checkbox" id="chkFloodFill" checked> Từ viền
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cột phải: Preview & Danh sách Frame -->
+    <div class="overview-panel">
+      <div class="anim-bar">
+        <div class="anim-box">
+          <canvas id="animCanvas"></canvas>
+        </div>
+
+        <div class="anim-controls">
+          <div class="anim-title-row">
+            <span id="animRowName" class="text-accent">Hàng 1</span>
+            <span class="badge badge-muted">F<b id="animFrameIdx">1</b></span>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-tonal btn-sm" id="btnPlayAnim">
+              <svg class="ico ico-sm" id="playIco" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+              <span id="playLbl">Tạm dừng</span>
+            </button>
+            <select id="previewZoom" class="mini-select">
+              <option value="auto" selected>Auto</option>
+              <option value="0.5">0.5x</option>
+              <option value="1">1x</option>
+              <option value="2">2x</option>
+              <option value="3">3x</option>
+            </select>
+            <label class="chk-label">
+              <input type="checkbox" id="chkPreviewCrosshair" checked> Lưới
+            </label>
+          </div>
+
+          <div class="field">
+            <label>FPS:</label>
+            <input type="range" id="fpsRange" min="1" max="30" value="8" class="fps-slider">
+            <span id="fpsVal" class="fps-val">8</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="strip-container" id="stripContainer"></div>
+    </div>
+  </div>
+
+  <!-- Thanh Tab Mobile -->
+  <nav class="mobile-tabs">
+    <button class="mob-tab active" data-tab="align">
+      <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+      Căn chỉnh
+    </button>
+    <button class="mob-tab" data-tab="preview">
+      <svg class="ico" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      Preview & Frames
+    </button>
+    <button class="mob-tab" data-tab="tools">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      Công cụ
+    </button>
+  </nav>
+
+  <!-- MODAL: HƯỚNG DẪN SỬ DỤNG -->
+  <div class="modal-backdrop" id="modalGuide">
+    <div class="modal">
+      <div class="modal-head">
+        <span class="modal-title-ico">
+          <svg class="ico text-accent" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          Hướng dẫn sử dụng SpriteAligner
+        </span>
+        <button class="btn-icon btn-icon-sm" data-close="modalGuide">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="guide-section">
+          <h4>1. Quy trình căn chỉnh nhanh (4 bước)</h4>
+          <ul>
+            <li><b>Bước 1 — Mở ảnh:</b> Bấm <b>Mở Sheet</b> (hoặc kéo thả file ảnh vào cửa sổ).</li>
+            <li><b>Bước 2 — Tách lưới:</b> Nhập số <b>Cột × Hàng</b> rồi bấm nút <b>Tách</b>.</li>
+            <li><b>Bước 3 — Khớp chuyển động:</b> Chọn phạm vi (<i>Cả hàng</i> hoặc <i>Toàn bộ Sheet</i>), bấm <b>Chân chạm đất</b> hoặc <b>Đồng bộ cao F1</b> để tự căn đều. Sau đó bật <b>Onion Skin</b> và kéo trực tiếp trên canvas để tinh chỉnh từng pixel.</li>
+            <li><b>Bước 4 — Xuất file:</b> Bấm nút <b>Xuất</b> (màu xanh) trên thanh công cụ để tải về định dạng <b>WebP</b> hoặc <b>PNG</b>.</li>
+          </ul>
+        </div>
+
+        <div class="guide-section">
+          <h4>2. Ý nghĩa các công cụ Align</h4>
+          <ul>
+            <li><b>Chân chạm đất:</b> Quét phần hình thật (bỏ viền trong suốt), căn giữa trục ngang và đặt đáy nhân vật chạm đúng vạch xanh <i>Mặt đất</i>.</li>
+            <li><b>Giữa tâm:</b> Căn giữa cả ngang và dọc (phù hợp cho hiệu ứng, đạn, vật bay).</li>
+            <li><b>Khớp F1 / Đồng bộ cao F1:</b> Lấy Khung 1 làm chuẩn để khớp vị trí chân hoặc tự phóng/thu chiều cao các khung còn lại cho đều (rất hữu ích với sprite tạo từ AI).</li>
+            <li><b>Onion Skin:</b> Hiện bóng mờ của khung trước (<i>F-1</i>), khung gốc (<i>F1</i>) hoặc cả hai. Bật <b>Tô màu mẫu</b> để nhìn rõ từng pixel lệch.</li>
+          </ul>
+        </div>
+
+        <div class="guide-section">
+          <h4>3. Thao tác trên Mobile & Phím tắt Desktop</h4>
+          <ul>
+            <li><b>Mobile / Tablet:</b> Chạm và kéo trực tiếp trên khung ảnh để di chuyển. Dùng cụm nút <b>◀ ▲ ▼ ▶</b> bên dưới canvas (bấm <b>1px / 5px</b> để đổi bước dịch). Chuyển giữa 3 tab dưới đáy để xem <b>Preview</b> hoặc mở <b>Công cụ</b>.</li>
+            <li><b>Desktop:</b> <kbd>↑ ↓ ← →</kbd> dịch 1px (<kbd>Shift</kbd> + mũi tên: 5px) • <kbd>[</kbd> / <kbd>]</kbd> chuyển khung • <kbd>Space</kbd> Play/Pause preview • <kbd>O</kbd> bật/tắt Onion Skin • <kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd> Undo/Redo • Kéo thả trực tiếp thẻ frame để đổi chỗ.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" data-close="modalGuide">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ĐỔI KÍCH THƯỚC SHEET -->
+  <div class="modal-backdrop" id="modalResize">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <span>Đổi kích thước cả Sheet</span>
+        <button class="btn-icon btn-icon-sm" data-close="modalResize">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field space-between">
+          <label>Kích thước 1 khung (px):</label>
+          <div class="btn-row">
+            <input type="number" id="resizeFrameW" min="8" max="4096" class="w-74">
+            <span>×</span>
+            <input type="number" id="resizeFrameH" min="8" max="4096" class="w-74">
+          </div>
+        </div>
+        <div class="btn-row space-between">
+          <label class="chk-label"><input type="checkbox" id="chkKeepAspect" checked> Giữ tỷ lệ</label>
+          <div class="btn-row">
+            <button class="btn btn-tonal btn-sm" id="btnPreset50">50%</button>
+            <button class="btn btn-tonal btn-sm" id="btnPreset75">75%</button>
+          </div>
+        </div>
+        <div class="field space-between">
+          <label>Thuật toán nội suy:</label>
+          <select id="resizeMode">
+            <option value="smooth" selected>Mịn (Smooth)</option>
+            <option value="pixel">Sắc nét (Pixel Art)</option>
+          </select>
+        </div>
+        <div id="resizePreviewTotal" class="badge badge-muted text-center"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-tonal" data-close="modalResize">Hủy</button>
+        <button class="btn btn-amber" id="btnApplySheetResize">Áp dụng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: XUẤT SPRITE SHEET -->
+  <div class="modal-backdrop" id="modalExport">
+    <div class="modal modal-xs">
+      <div class="modal-head">
+        <span>Xuất Sprite Sheet</span>
+        <button class="btn-icon btn-icon-sm" data-close="modalExport">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field space-between">
+          <label>Định dạng ảnh:</label>
+          <select id="exportFormat">
+            <option value="webp" selected>WebP (.webp — nhẹ)</option>
+            <option value="png">PNG (.png — không mất dữ liệu)</option>
+          </select>
+        </div>
+        <div class="field" id="qualityGroup">
+          <label>Chất lượng WebP:</label>
+          <input type="range" id="webpQuality" min="10" max="100" value="95" class="flex-1">
+          <span id="webpQualityVal" class="quality-val">95%</span>
+        </div>
+        <label class="chk-label">
+          <input type="checkbox" id="chkExportSmooth" checked> Làm mịn khi xuất (tắt nếu là Pixel Art)
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-tonal" data-close="modalExport">Đóng</button>
+        <button class="btn btn-green" id="btnExport">Tải xuống ngay</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts tách module theo chức năng (tương thích cả file:// và HTTP/GitHub Pages) -->
+  <script defer src="js/state.js"></script>
+  <script defer src="js/canvas-engine.js"></script>
+  <script defer src="js/align-tools.js"></script>
+  <script defer src="js/frame-tools.js"></script>
+  <script defer src="js/sheet-io.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
