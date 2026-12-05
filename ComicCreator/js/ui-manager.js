@@ -284,7 +284,7 @@ class UIManager {
             <button class="card-mini-act" data-act="dup" title="Nhân bản"><span class="ms">content_copy</span></button>
             <button class="card-mini-act" data-act="del" title="Xóa"><span class="ms">close</span></button>
           </div>
-          <div class="lib-thumb"><img src="${asset.dataUrl}" alt="${asset.name}"/></div>
+          <div class="lib-thumb"><img src="${this.app.assetManager.getDisplayUrl(asset, 'thumb')}" alt="${asset.name}" loading="lazy"/></div>
           <div class="lib-card-title">${asset.name}</div>
           <div class="lib-card-meta">${asset.width}×${asset.height}</div>`;
         card.ondragstart = (e) => e.dataTransfer.setData('application/comic-item', JSON.stringify({ kind: 'asset', assetId: asset.id }));
@@ -996,7 +996,7 @@ class UIManager {
       const card = document.createElement('div');
       card.className = `page-thumb-card ${idx === this.app.projectManager.currentPageIndex ? 'active' : ''}`;
       card.draggable = true;
-      const thumbSvg = this.app.renderEngine.buildPageSvgString(p, { showSelection: false, transparentBg: false });
+      const thumbSvg = this.app.renderEngine.buildPageSvgString(p, { showSelection: false, transparentBg: false, quality: 'thumb' });
       card.innerHTML = `<div class="page-thumb-preview">${thumbSvg}</div><div class="page-thumb-label">${idx + 1}. ${p.name}</div>`;
 
       card.onclick = () => {
