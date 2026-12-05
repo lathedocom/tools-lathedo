@@ -14,11 +14,10 @@
 <body>
 
 <div class="toolbar">
-    <a href="#" class="toolbar-logo">
+    <a href="https://lathedo.com" class="toolbar-logo" title="Về trang chủ Lathedo">
         <img src="ltd.png" alt="Lathedo Logo"> Lathedo Tools
     </a>
     <div class="toolbar-actions">
-        <a href="https://lathedo.com" class="toolbar-link" data-i18n="nav_home">Trang chủ</a>
         <button class="lang-btn" id="langToggle" onclick="toggleLanguage()">VI / EN</button>
     </div>
 </div>
@@ -31,22 +30,22 @@
 <div class="section-wrapper">
     <h2 class="section-title" data-i18n="section_title">Công cụ trực tuyến</h2>
 
-    <!-- Công cụ 1: Lathedo Slide -->
-    <div class="featured-project" style="--tool-color: #0E4B75;">
+    <!-- Công cụ 1: Lathedo Slide (Thay thông số oklch của bạn tại --tool-color) -->
+    <div class="featured-project" style="--tool-color: oklch(0.62 0.21 265);">
         <div class="featured-project-header"></div>
         <div class="featured-project-body">
             <div class="featured-project-icon-wrapper">
-                <div class="tool-icon-box" style="background-color: #0E4B75; color: #FFFFFF;">
+                <div class="tool-icon-box" style="background-color: var(--tool-color); color: #FFFFFF;">
                     <i class="material-icons">slideshow</i>
                 </div>
             </div>
             <div class="featured-project-content">
                 <h3 class="featured-project-title">Lathedo Slide</h3>
                 <p class="featured-project-desc" data-i18n="slide_desc">
-                    Tạo bài thuyết trình và video dạng slide trực quan ngay trên trình duyệt. Hỗ trợ bố cục linh hoạt, hiệu ứng chuyển cảnh mượt mà và biên tập nội dung nhanh chóng.
+                    Tạo bài thuyết trình và video kiểu Vox trực quan ngay trên trình duyệt. Hỗ trợ bố cục linh hoạt, hiệu ứng chuyển cảnh mượt mà và biên tập nội dung nhanh chóng.
                 </p>
                 <div class="btn-group">
-                    <a href="./LathedoSlide/" class="btn btn-primary">
+                    <a href="./LathedoSlide/" class="btn btn-primary" style="background-color: var(--tool-color); box-shadow: 0 4px 12px color-mix(in oklch, var(--tool-color) 35%, transparent);">
                         <i class="material-icons">open_in_new</i>
                         <span data-i18n="btn_open_tool">Mở công cụ</span>
                     </a>
@@ -91,7 +90,7 @@
             <div class="featured-project-content">
                 <h3 class="featured-project-title">ImgEditor</h3>
                 <p class="featured-project-desc" data-i18n="imgeditor_desc">
-                    Trình chỉnh sửa ảnh gọn nhẹ ngay trên trình duyệt. Cắt ghép, thay đổi kích thước, điều chỉnh màu sắc và xuất ảnh nhanh mà không cần tải tệp lên máy chủ.
+                    Trình chỉnh sửa ảnh gọn nhẹ ngay trên trình duyệt. Tách nền, thay đổi kích thước xuất ảnh nhanh mà không cần tải tệp lên máy chủ.
                 </p>
                 <div class="btn-group">
                     <a href="./ImgEditor/" class="btn btn-primary" style="background-color: #E5322D; box-shadow: 0 4px 12px rgba(229, 50, 45, 0.3);">
