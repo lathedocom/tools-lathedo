@@ -1,9 +1,9 @@
 /**
  * RenderEngine – Panel-Centric Two-Pass SVG Renderer + Pop-Out (Break Frame) Clipping Engine.
- * Optimized for 60fps Mobile & Desktop dragging:
- *   - Direct DOM transform updates during move/rotate/image-resize (no SVG innerHTML rebuild or image re-decoding)
- *   - requestAnimationFrame coalescing for mousemove & touchmove
- *   - GPU translate3d viewport panning & pinch-zooming
+ * Optimized for 60fps Mobile & Desktop interaction:
+ *   - Zero full-SVG rebuild during move, resize (image/bubble/text/sfx/gfx/panel), and rotate
+ *   - Zoom-compensated handles with 48px touch hit targets on mobile + proximity hit fallback
+ *   - requestAnimationFrame coalescing & GPU translate3d viewport panning/pinch-zooming
  */
 class RenderEngine {
   constructor(app) {
@@ -36,6 +36,16 @@ class RenderEngine {
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  }
+
+  _isTouchDevice() {
+    return (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+           ('ontouchstart' in window) ||
+           window.innerWidth <= 768;
+  }
+
+  _getInvZoom() {
+    return Math.min(4, Math.max(0.5, 1 / Math.max(0.15, this.zoom)));
   }
 
   _getObjTransform(obj) {
@@ -102,6 +112,23 @@ class RenderEngine {
     return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${panel.cornerRadius || 0}" ry="${panel.cornerRadius || 0}"${extraAttrs} />`;
   }
 
+  _buildBubbleInnerMarkup(obj) {
+    const { bodyMarkup, tailMarkup } = this.app.bubbleManager.buildBubbleSvgParts(obj);
+    const pad = obj.padding || 14;
+    const lines = this.wrapTextLines(obj.text, Math.max(40, obj.w - pad * 2), obj.fontSize || 15);
+    const lh = (obj.fontSize || 15) * (obj.lineHeight || 1.35);
+    const totalH = lines.length * lh;
+    const startY = (obj.h - totalH) / 2 + (obj.fontSize || 15) * 0.82;
+    const anchor = obj.textAlign === 'left' ? 'start' : (obj.textAlign === 'right' ? 'end' : 'middle');
+    const textX = obj.textAlign === 'left' ? pad : (obj.textAlign === 'right' ? obj.w - pad : obj.w / 2);
+
+    const tspans = lines.map((line, i) =>
+      `<tspan x="${textX}" y="${(startY + i * lh).toFixed(1)}">${this.escapeXml(line)}</tspan>`
+    ).join('');
+
+    return `${tailMarkup}${bodyMarkup}<text font-family="${this.escapeXml(obj.fontFamily)}" font-size="${obj.fontSize}" font-weight="${obj.fontWeight}" fill="${obj.textColor}" text-anchor="${anchor}">${tspans}</text>`;
+  }
+
   _renderChildObjectSvg(obj) {
     if (obj.visible === false) return '';
     const transform = this._getObjTransform(obj);
@@ -118,25 +145,7 @@ class RenderEngine {
     }
 
     if (obj.type === 'bubble') {
-      const { bodyMarkup, tailMarkup } = this.app.bubbleManager.buildBubbleSvgParts(obj);
-      const pad = obj.padding || 14;
-      const lines = this.wrapTextLines(obj.text, Math.max(40, obj.w - pad * 2), obj.fontSize || 15);
-      const lh = (obj.fontSize || 15) * (obj.lineHeight || 1.35);
-      const totalH = lines.length * lh;
-      const startY = (obj.h - totalH) / 2 + (obj.fontSize || 15) * 0.82;
-      const anchor = obj.textAlign === 'left' ? 'start' : (obj.textAlign === 'right' ? 'end' : 'middle');
-      const textX = obj.textAlign === 'left' ? pad : (obj.textAlign === 'right' ? obj.w - pad : obj.w / 2);
-
-      const tspans = lines.map((line, i) =>
-        `<tspan x="${textX}" y="${(startY + i * lh).toFixed(1)}">${this.escapeXml(line)}</tspan>`
-      ).join('');
-
-      return (
-        `<g data-id="${obj.id}" data-obj-group="${obj.id}" opacity="${op}" transform="${transform}">` +
-        `${tailMarkup}${bodyMarkup}` +
-        `<text font-family="${this.escapeXml(obj.fontFamily)}" font-size="${obj.fontSize}" font-weight="${obj.fontWeight}" fill="${obj.textColor}" text-anchor="${anchor}">${tspans}</text>` +
-        `</g>`
-      );
+      return `<g data-id="${obj.id}" data-obj-group="${obj.id}" opacity="${op}" transform="${transform}">${this._buildBubbleInnerMarkup(obj)}</g>`;
     }
 
     if (obj.type === 'text') {
@@ -200,36 +209,59 @@ class RenderEngine {
 
   _buildSelectionGroupInner(obj) {
     const lockStroke = obj.locked ? '#ef5350' : '#4f9cff';
+    const inv = this._getInvZoom();
+    const isTouch = this._isTouchDevice();
+    const strokeW = (1.8 * inv).toFixed(2);
+    const hitStrokeW = ((isTouch ? 24 : 14) * inv).toFixed(1);
+
     let inner = '';
     if (!obj.locked && obj.type !== 'panel') {
-      inner += `<rect data-id="${obj.id}" x="0" y="0" width="${obj.w}" height="${obj.h}" fill="none" stroke="transparent" stroke-width="18" style="cursor:move"/>`;
+      inner += `<rect data-sel-hit="1" data-id="${obj.id}" x="0" y="0" width="${obj.w}" height="${obj.h}" fill="none" stroke="transparent" stroke-width="${hitStrokeW}" style="cursor:move"/>`;
     }
-    inner += `<rect x="0" y="0" width="${obj.w}" height="${obj.h}" fill="none" stroke="${lockStroke}" stroke-width="1.8" stroke-dasharray="${obj.locked ? '4 4' : 'none'}" pointer-events="none"/>`;
+    inner += `<rect data-sel-box="1" x="0" y="0" width="${obj.w}" height="${obj.h}" fill="none" stroke="${lockStroke}" stroke-width="${strokeW}" stroke-dasharray="${obj.locked ? '4 4' : 'none'}" pointer-events="none"/>`;
 
     if (!obj.locked && this.app.selectedIds.length === 1) {
-      const isCoarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-      const hs = isCoarse ? 14 : 10;
-      const half = hs / 2;
+      const visSize = isTouch ? 15 : 10;
+      const half = visSize / 2;
+      const hitR = isTouch ? 24 : 13; // 48px touch target diameter on mobile!
+      const rotStemDist = (isTouch ? 34 : 26) * inv;
+
       const handles = [
         ['nw', 0, 0], ['n', obj.w / 2, 0], ['ne', obj.w, 0],
         ['e', obj.w, obj.h / 2], ['se', obj.w, obj.h], ['s', obj.w / 2, obj.h],
         ['sw', 0, obj.h], ['w', 0, obj.h / 2]
       ];
       handles.forEach(([dir, hx, hy]) => {
-        inner += `<rect data-handle="${dir}" data-target="${obj.id}" x="${hx - half}" y="${hy - half}" width="${hs}" height="${hs}" rx="2.5" fill="#ffffff" stroke="#4f9cff" stroke-width="2" style="cursor:${dir}-resize"/>`;
+        inner += `<g data-zoom-fixed="1" data-hdir="${dir}" data-hx="${hx}" data-hy="${hy}" data-handle="${dir}" data-target="${obj.id}" transform="translate(${hx} ${hy}) scale(${inv.toFixed(3)})" style="cursor:${dir}-resize">` +
+          `<circle cx="0" cy="0" r="${hitR}" fill="transparent"/>` +
+          `<rect x="${-half}" y="${-half}" width="${visSize}" height="${visSize}" rx="3" fill="#ffffff" stroke="#4f9cff" stroke-width="2" pointer-events="none"/>` +
+          `</g>`;
       });
-      inner += `<line x1="${obj.w / 2}" y1="0" x2="${obj.w / 2}" y2="-28" stroke="#4f9cff" stroke-width="1.6"/>`;
-      inner += `<circle data-handle="rotate" data-target="${obj.id}" cx="${obj.w / 2}" cy="-30" r="${isCoarse ? 9 : 6.5}" fill="#f5c518" stroke="#111" stroke-width="1.5" style="cursor:grab"/>`;
+
+      // Rotation handle + stem
+      inner += `<line data-rot-stem="1" x1="${obj.w / 2}" y1="0" x2="${obj.w / 2}" y2="${(-rotStemDist).toFixed(1)}" stroke="#4f9cff" stroke-width="${(1.6 * inv).toFixed(2)}" pointer-events="none"/>`;
+      inner += `<g data-zoom-fixed="1" data-hdir="rotate" data-hx="${obj.w / 2}" data-hy="${(-rotStemDist).toFixed(1)}" data-handle="rotate" data-target="${obj.id}" transform="translate(${obj.w / 2} ${(-rotStemDist).toFixed(1)}) scale(${inv.toFixed(3)})" style="cursor:grab">` +
+        `<circle cx="0" cy="0" r="${hitR}" fill="transparent"/>` +
+        `<circle cx="0" cy="0" r="${isTouch ? 8.5 : 6.5}" fill="#f5c518" stroke="#111" stroke-width="1.8" pointer-events="none"/>` +
+        `</g>`;
 
       if (obj.type === 'bubble' && obj.hasTail) {
         const tx = obj.tailX ?? obj.w * 0.25;
         const ty = obj.tailY ?? obj.h + 42;
-        inner += `<circle data-handle="tail" data-target="${obj.id}" cx="${tx}" cy="${ty}" r="${isCoarse ? 10 : 7}" fill="#38bdf8" stroke="#111" stroke-width="2" style="cursor:move"/>`;
+        inner += `<g data-zoom-fixed="1" data-hdir="tail" data-hx="${tx}" data-hy="${ty}" data-handle="tail" data-target="${obj.id}" transform="translate(${tx} ${ty}) scale(${inv.toFixed(3)})" style="cursor:move">` +
+          `<circle cx="0" cy="0" r="${hitR}" fill="transparent"/>` +
+          `<circle cx="0" cy="0" r="${isTouch ? 9 : 7}" fill="#38bdf8" stroke="#111" stroke-width="2" pointer-events="none"/>` +
+          `</g>`;
       }
 
       if (obj.type === 'panel' && this.editingPolygonId === obj.id && obj.points) {
         obj.points.forEach(([px, py], idx) => {
-          inner += `<circle data-handle="vertex" data-vertex="${idx}" data-target="${obj.id}" cx="${px * obj.w}" cy="${py * obj.h}" r="${isCoarse ? 10 : 7}" fill="#f5c518" stroke="#111" stroke-width="2" style="cursor:move"/>`;
+          const vx = (px * obj.w).toFixed(1);
+          const vy = (py * obj.h).toFixed(1);
+          inner += `<g data-zoom-fixed="1" data-hx="${vx}" data-hy="${vy}" data-handle="vertex" data-vertex="${idx}" data-target="${obj.id}" transform="translate(${vx} ${vy}) scale(${inv.toFixed(3)})" style="cursor:move">` +
+            `<circle cx="0" cy="0" r="${hitR}" fill="transparent"/>` +
+            `<circle cx="0" cy="0" r="${isTouch ? 9 : 7}" fill="#f5c518" stroke="#111" stroke-width="2" pointer-events="none"/>` +
+            `</g>`;
         });
       }
     }
@@ -357,6 +389,89 @@ class RenderEngine {
   }
 
   /**
+   * Updates handle & selection box positions in-place with ZERO innerHTML allocation.
+   */
+  _updateSelectionOverlayInPlace(obj) {
+    const sel = this.svg.querySelector(`[data-sel-id="${obj.id}"]`);
+    if (!sel) return;
+    const inv = this._getInvZoom();
+    const isTouch = this._isTouchDevice();
+    const rotStemDist = (isTouch ? 34 : 26) * inv;
+
+    sel.setAttribute('transform', this._getObjTransform(obj));
+
+    const box = sel.querySelector('[data-sel-box]');
+    if (box) {
+      box.setAttribute('width', obj.w);
+      box.setAttribute('height', obj.h);
+      box.setAttribute('stroke-width', (1.8 * inv).toFixed(2));
+    }
+    const hit = sel.querySelector('[data-sel-hit]');
+    if (hit) {
+      hit.setAttribute('width', obj.w);
+      hit.setAttribute('height', obj.h);
+      hit.setAttribute('stroke-width', ((isTouch ? 24 : 14) * inv).toFixed(1));
+    }
+
+    const posMap = {
+      nw: [0, 0], n: [obj.w / 2, 0], ne: [obj.w, 0],
+      e: [obj.w, obj.h / 2], se: [obj.w, obj.h], s: [obj.w / 2, obj.h],
+      sw: [0, obj.h], w: [0, obj.h / 2],
+      rotate: [obj.w / 2, -rotStemDist]
+    };
+    if (obj.type === 'bubble' && obj.hasTail) {
+      posMap.tail = [obj.tailX ?? obj.w * 0.25, obj.tailY ?? obj.h + 42];
+    }
+
+    sel.querySelectorAll('[data-hdir]').forEach(g => {
+      const dir = g.getAttribute('data-hdir');
+      const pos = posMap[dir];
+      if (!pos) return;
+      g.setAttribute('data-hx', pos[0]);
+      g.setAttribute('data-hy', pos[1]);
+      g.setAttribute('transform', `translate(${pos[0]} ${pos[1]}) scale(${inv.toFixed(3)})`);
+    });
+
+    const stem = sel.querySelector('[data-rot-stem]');
+    if (stem) {
+      stem.setAttribute('x1', obj.w / 2);
+      stem.setAttribute('x2', obj.w / 2);
+      stem.setAttribute('y2', (-rotStemDist).toFixed(1));
+      stem.setAttribute('stroke-width', (1.6 * inv).toFixed(2));
+    }
+  }
+
+  /**
+   * Keeps handles constant physical size on screen whenever zoom changes (zero full rebuild).
+   */
+  _syncHandleZoomScales() {
+    const inv = this._getInvZoom();
+    const isTouch = this._isTouchDevice();
+    const rotStemDist = (isTouch ? 34 : 26) * inv;
+
+    this.svg.querySelectorAll('[data-zoom-fixed]').forEach(g => {
+      let hx = parseFloat(g.getAttribute('data-hx')) || 0;
+      let hy = parseFloat(g.getAttribute('data-hy')) || 0;
+      if (g.getAttribute('data-hdir') === 'rotate') {
+        hy = -rotStemDist;
+        g.setAttribute('data-hy', hy.toFixed(1));
+      }
+      g.setAttribute('transform', `translate(${hx} ${hy}) scale(${inv.toFixed(3)})`);
+    });
+
+    this.svg.querySelectorAll('[data-sel-box]').forEach(b => {
+      b.setAttribute('stroke-width', (1.8 * inv).toFixed(2));
+    });
+    this.svg.querySelectorAll('[data-sel-hit]').forEach(h => {
+      h.setAttribute('stroke-width', ((isTouch ? 24 : 14) * inv).toFixed(1));
+    });
+    this.svg.querySelectorAll('[data-rot-stem]').forEach(stem => {
+      stem.setAttribute('y2', (-rotStemDist).toFixed(1));
+      stem.setAttribute('stroke-width', (1.6 * inv).toFixed(2));
+    });
+  }
+
+  /**
    * Zero-rebuild live DOM update for smooth 60fps Move on mobile & desktop
    */
   _applyLiveMove(items, appliedDx, appliedDy) {
@@ -373,7 +488,6 @@ class RenderEngine {
         if (border) border.setAttribute('transform', tf);
         const halo = this.svg.querySelector(`[data-active-halo="${obj.id}"]`);
         if (halo) halo.setAttribute('transform', tf);
-        // Shift clipPaths smoothly without rebuilding DOM
         ['', '_pop-top', '_pop-bottom', '_pop-left', '_pop-right'].forEach(suffix => {
           const cp = this.svg.getElementById(`clip_${obj.id}${suffix}`);
           if (cp) cp.setAttribute('transform', `translate(${appliedDx} ${appliedDy})`);
@@ -405,37 +519,59 @@ class RenderEngine {
   }
 
   /**
-   * Zero-rebuild live DOM update for Image Resize (prevents base64 image re-decoding!)
+   * Zero-rebuild live DOM update for ALL object types during Resize (image, bubble, text, sfx, gfx, panel).
+   * Full crisp vector re-layout happens once on pointer release.
    */
-  _applyLiveImageResize(obj) {
-    const tf = this._getObjTransform(obj);
+  _applyLiveResize(obj, orig) {
     const grp = this.svg.querySelector(`[data-obj-group="${obj.id}"]`);
-    if (grp) {
-      grp.setAttribute('transform', tf);
-      const img = grp.querySelector(`[data-img-el="${obj.id}"]`);
-      if (img) {
-        img.setAttribute('width', obj.w);
-        img.setAttribute('height', obj.h);
-        const flipScale = `translate(${obj.flipH ? obj.w : 0} ${obj.flipV ? obj.h : 0}) scale(${obj.flipH ? -1 : 1} ${obj.flipV ? -1 : 1})`;
-        img.setAttribute('transform', flipScale);
+    if (obj.type === 'image') {
+      const tf = this._getObjTransform(obj);
+      if (grp) {
+        grp.setAttribute('transform', tf);
+        const img = grp.querySelector(`[data-img-el="${obj.id}"]`);
+        if (img) {
+          img.setAttribute('width', obj.w);
+          img.setAttribute('height', obj.h);
+          const flipScale = `translate(${obj.flipH ? obj.w : 0} ${obj.flipV ? obj.h : 0}) scale(${obj.flipH ? -1 : 1} ${obj.flipV ? -1 : 1})`;
+          img.setAttribute('transform', flipScale);
+        }
+      }
+      const crop = this.svg.getElementById(`imgcrop_${obj.id}`);
+      if (crop && crop.firstElementChild) {
+        const ct = (obj.cropTop || 0) / 100 * obj.h;
+        const cb = (obj.cropBottom || 0) / 100 * obj.h;
+        const cl = (obj.cropLeft || 0) / 100 * obj.w;
+        const cr = (obj.cropRight || 0) / 100 * obj.w;
+        crop.firstElementChild.setAttribute('x', cl);
+        crop.firstElementChild.setAttribute('y', ct);
+        crop.firstElementChild.setAttribute('width', Math.max(1, obj.w - cl - cr));
+        crop.firstElementChild.setAttribute('height', Math.max(1, obj.h - ct - cb));
+      }
+    } else {
+      const sx = obj.w / Math.max(1, orig.w);
+      const sy = obj.h / Math.max(1, orig.h);
+      const cx = obj.x + obj.w / 2;
+      const cy = obj.y + obj.h / 2;
+      const rot = obj.rotation ? `rotate(${obj.rotation} ${cx} ${cy})` : '';
+      const scaledTf = `${rot} translate(${obj.x} ${obj.y}) scale(${sx.toFixed(4)} ${sy.toFixed(4)})`.trim();
+      if (grp) grp.setAttribute('transform', scaledTf);
+      if (obj.type === 'panel') {
+        const border = this.svg.querySelector(`[data-panel-border="${obj.id}"]`);
+        if (border) border.setAttribute('transform', scaledTf);
+        const halo = this.svg.querySelector(`[data-active-halo="${obj.id}"]`);
+        if (halo) halo.setAttribute('transform', scaledTf);
       }
     }
-    const crop = this.svg.getElementById(`imgcrop_${obj.id}`);
-    if (crop && crop.firstElementChild) {
-      const ct = (obj.cropTop || 0) / 100 * obj.h;
-      const cb = (obj.cropBottom || 0) / 100 * obj.h;
-      const cl = (obj.cropLeft || 0) / 100 * obj.w;
-      const cr = (obj.cropRight || 0) / 100 * obj.w;
-      crop.firstElementChild.setAttribute('x', cl);
-      crop.firstElementChild.setAttribute('y', ct);
-      crop.firstElementChild.setAttribute('width', Math.max(1, obj.w - cl - cr));
-      crop.firstElementChild.setAttribute('height', Math.max(1, obj.h - ct - cb));
-    }
-    const sel = this.svg.querySelector(`[data-sel-id="${obj.id}"]`);
-    if (sel) {
-      sel.setAttribute('transform', tf);
-      sel.innerHTML = this._buildSelectionGroupInner(obj);
-    }
+    this._updateSelectionOverlayInPlace(obj);
+  }
+
+  /**
+   * Local-only update for dragging a bubble tail (doesn't touch any images or other SVG elements).
+   */
+  _applyLiveBubbleTail(obj) {
+    const grp = this.svg.querySelector(`[data-obj-group="${obj.id}"]`);
+    if (grp) grp.innerHTML = this._buildBubbleInnerMarkup(obj);
+    this._updateSelectionOverlayInPlace(obj);
   }
 
   render() {
@@ -454,6 +590,7 @@ class RenderEngine {
   applyViewportTransform() {
     this.stage.style.transform = `translate3d(${this.panX}px, ${this.panY}px, 0) scale(${this.zoom})`;
     document.getElementById('zoom-label').textContent = Math.round(this.zoom * 100) + '%';
+    this._syncHandleZoomScales();
   }
 
   fitCanvas() {
@@ -480,6 +617,72 @@ class RenderEngine {
   setPanMode(enabled) {
     this.panMode = !!enabled;
     this.viewport.classList.toggle('pan-mode', this.panMode);
+  }
+
+  /**
+   * Proximity hit-test in screen pixels for the currently selected object's handles.
+   * Ensures effortless grabbing of corner/edge/rotate/tail handles on mobile even at low zoom.
+   */
+  _hitTestSelectedHandle(clientX, clientY) {
+    if (this.app.selectedIds.length !== 1) return null;
+    const obj = this.app.projectManager.getObjectById(this.app.selectedIds[0]);
+    if (!obj || obj.locked) return null;
+
+    const pt = this.screenToPage(clientX, clientY);
+    const cx = obj.x + obj.w / 2;
+    const cy = obj.y + obj.h / 2;
+
+    // Transform pointer into object's unrotated local coordinates
+    let lx = pt.x - cx;
+    let ly = pt.y - cy;
+    if (obj.rotation) {
+      const rad = (-obj.rotation * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const rx = lx * cos - ly * sin;
+      const ry = lx * sin + ly * cos;
+      lx = rx;
+      ly = ry;
+    }
+    lx += obj.w / 2;
+    ly += obj.h / 2;
+
+    const isTouch = this._isTouchDevice();
+    const inv = this._getInvZoom();
+    const hitRadiusPage = (isTouch ? 26 : 13) * inv;
+    const rotStemDist = (isTouch ? 34 : 26) * inv;
+
+    const candidates = [
+      { mode: 'resize', handle: 'nw', x: 0, y: 0 },
+      { mode: 'resize', handle: 'ne', x: obj.w, y: 0 },
+      { mode: 'resize', handle: 'se', x: obj.w, y: obj.h },
+      { mode: 'resize', handle: 'sw', x: 0, y: obj.h },
+      { mode: 'resize', handle: 'n', x: obj.w / 2, y: 0 },
+      { mode: 'resize', handle: 'e', x: obj.w, y: obj.h / 2 },
+      { mode: 'resize', handle: 's', x: obj.w / 2, y: obj.h },
+      { mode: 'resize', handle: 'w', x: 0, y: obj.h / 2 },
+      { mode: 'rotate', handle: 'rotate', x: obj.w / 2, y: -rotStemDist }
+    ];
+
+    if (obj.type === 'bubble' && obj.hasTail) {
+      candidates.push({ mode: 'tail', handle: 'tail', x: obj.tailX ?? obj.w * 0.25, y: obj.tailY ?? obj.h + 42 });
+    }
+    if (obj.type === 'panel' && this.editingPolygonId === obj.id && obj.points) {
+      obj.points.forEach(([px, py], idx) => {
+        candidates.push({ mode: 'vertex', handle: 'vertex', vertexIdx: idx, x: px * obj.w, y: py * obj.h });
+      });
+    }
+
+    let best = null;
+    let bestDist = hitRadiusPage;
+    for (const c of candidates) {
+      const d = Math.hypot(lx - c.x, ly - c.y);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = c;
+      }
+    }
+    return best ? { ...best, obj } : null;
   }
 
   _processDragMove(clientX, clientY, shiftKey) {
@@ -535,11 +738,7 @@ class RenderEngine {
       }
       o.x = Math.round(x); o.y = Math.round(y);
       o.w = Math.round(w); o.h = Math.round(h);
-      if (o.type === 'image') {
-        this._applyLiveImageResize(o);
-      } else {
-        this.render();
-      }
+      this._applyLiveResize(o, orig);
     } else if (st.mode === 'rotate') {
       const o = st.obj;
       const cx = o.x + o.w / 2;
@@ -551,7 +750,7 @@ class RenderEngine {
       const o = st.obj;
       o.tailX = Math.round(pt.x - o.x);
       o.tailY = Math.round(pt.y - o.y);
-      this.render();
+      this._applyLiveBubbleTail(o);
     } else if (st.mode === 'vertex') {
       const o = st.obj;
       const rx = Math.max(0, Math.min(1, (pt.x - o.x) / o.w));
@@ -585,6 +784,7 @@ class RenderEngine {
     }
     if (button !== 0) return;
 
+    // 1. Direct SVG handle hit OR generous proximity hit on currently selected object's handles
     const handleEl = target.closest('[data-handle]');
     if (handleEl) {
       const handle = handleEl.getAttribute('data-handle');
@@ -604,6 +804,22 @@ class RenderEngine {
       return;
     }
 
+    const proxHit = this._hitTestSelectedHandle(clientX, clientY);
+    if (proxHit) {
+      const pt = this.screenToPage(clientX, clientY);
+      this.dragState = {
+        mode: proxHit.mode,
+        handle: proxHit.handle,
+        vertexIdx: proxHit.vertexIdx,
+        obj: proxHit.obj,
+        startPt: pt,
+        orig: JSON.parse(JSON.stringify(proxHit.obj)),
+        moved: false
+      };
+      return;
+    }
+
+    // 2. Object selection / drag
     const objEl = target.closest('[data-id]');
     if (objEl) {
       const id = objEl.getAttribute('data-id');
@@ -756,10 +972,11 @@ class RenderEngine {
       } else if (e.touches.length === 1) {
         touchPinch = null;
         const t = e.touches[0];
-        // Double-tap on mobile to edit text / bubble
+        // Double-tap on mobile to edit text / bubble (skip if tapping a handle)
         const objEl = e.target.closest('[data-id]');
+        const isHandle = e.target.closest('[data-handle]') || this._hitTestSelectedHandle(t.clientX, t.clientY);
         const now = Date.now();
-        if (objEl && !this.panMode) {
+        if (objEl && !isHandle && !this.panMode) {
           const tid = objEl.getAttribute('data-id');
           if (tid === lastTapId && now - lastTapTime < 320) {
             const obj = this.app.projectManager.getObjectById(tid);
