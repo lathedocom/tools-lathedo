@@ -24,6 +24,7 @@ class RenderEngine {
 
     this.dragState = null;
     this.guides = [];
+    this._hadGuides = false;
     this._rafId = null;
     this._pendingMove = null;
 
@@ -129,14 +130,14 @@ class RenderEngine {
     return `${tailMarkup}${bodyMarkup}<text font-family="${this.escapeXml(obj.fontFamily)}" font-size="${obj.fontSize}" font-weight="${obj.fontWeight}" fill="${obj.textColor}" text-anchor="${anchor}">${tspans}</text>`;
   }
 
-  _renderChildObjectSvg(obj) {
+  _renderChildObjectSvg(obj, quality = 'preview') {
     if (obj.visible === false) return '';
     const transform = this._getObjTransform(obj);
     const op = obj.opacity !== undefined ? obj.opacity : 1;
 
     if (obj.type === 'image') {
       const asset = this.app.assetManager.getById(obj.assetId);
-      const href = asset ? asset.dataUrl : '';
+      const href = asset ? this.app.assetManager.getDisplayUrl(asset, quality) : '';
       const flipScale = `translate(${obj.flipH ? obj.w : 0} ${obj.flipV ? obj.h : 0}) scale(${obj.flipH ? -1 : 1} ${obj.flipV ? -1 : 1})`;
       const imgContent = href
         ? `<image data-img-el="${obj.id}" href="${href}" x="0" y="0" width="${obj.w}" height="${obj.h}" preserveAspectRatio="none" transform="${flipScale}" clip-path="url(#imgcrop_${obj.id})"/>`
@@ -226,15 +227,23 @@ class RenderEngine {
       const hitR = isTouch ? 24 : 13; // 48px touch target diameter on mobile!
       const rotStemDist = (isTouch ? 34 : 26) * inv;
 
+      const screenW = obj.w * this.zoom;
+      const screenH = obj.h * this.zoom;
+      const showEdgeX = screenW >= (isTouch ? 86 : 56);
+      const showEdgeY = screenH >= (isTouch ? 86 : 56);
       const handles = [
-        ['nw', 0, 0], ['n', obj.w / 2, 0], ['ne', obj.w, 0],
-        ['e', obj.w, obj.h / 2], ['se', obj.w, obj.h], ['s', obj.w / 2, obj.h],
-        ['sw', 0, obj.h], ['w', 0, obj.h / 2]
+        ['nw', 0, 0, true], ['ne', obj.w, 0, true],
+        ['se', obj.w, obj.h, true], ['sw', 0, obj.h, true],
+        ['n', obj.w / 2, 0, showEdgeX], ['s', obj.w / 2, obj.h, showEdgeX],
+        ['e', obj.w, obj.h / 2, showEdgeY], ['w', 0, obj.h / 2, showEdgeY]
       ];
-      handles.forEach(([dir, hx, hy]) => {
-        inner += `<g data-zoom-fixed="1" data-hdir="${dir}" data-hx="${hx}" data-hy="${hy}" data-handle="${dir}" data-target="${obj.id}" transform="translate(${hx} ${hy}) scale(${inv.toFixed(3)})" style="cursor:${dir}-resize">` +
-          `<circle cx="0" cy="0" r="${hitR}" fill="transparent"/>` +
-          `<rect x="${-half}" y="${-half}" width="${visSize}" height="${visSize}" rx="3" fill="#ffffff" stroke="#4f9cff" stroke-width="2" pointer-events="none"/>` +
+      handles.forEach(([dir, hx, hy, visible]) => {
+        const isCorner = dir.length === 2;
+        const rHit = isCorner ? (isTouch ? 28 : 14) : (isTouch ? 20 : 12);
+        const disp = visible ? '' : ' style="display:none"';
+        inner += `<g data-zoom-fixed="1" data-hdir="${dir}" data-hx="${hx}" data-hy="${hy}" data-handle="${dir}" data-target="${obj.id}" transform="translate(${hx} ${hy}) scale(${inv.toFixed(3)})"${disp} cursor="${dir}-resize">` +
+          `<circle cx="0" cy="0" r="${rHit}" fill="transparent"/>` +
+          `<rect x="${-half}" y="${-half}" width="${visSize}" height="${visSize}" rx="3" fill="#ffffff" stroke="${isCorner ? '#f5c518' : '#4f9cff'}" stroke-width="2" pointer-events="none"/>` +
           `</g>`;
       });
 
@@ -268,7 +277,8 @@ class RenderEngine {
     return inner;
   }
 
-  buildPageSvgString(page, options = { showSelection: true, transparentBg: false }) {
+  buildPageSvgString(page, options = { showSelection: true, transparentBg: false, quality: 'preview' }) {
+    const imgQuality = options.quality || 'preview';
     const defs = [];
     const layers = [];
 
@@ -332,7 +342,7 @@ class RenderEngine {
 
       if (clippedChildren.length) {
         const clipAttr = panel.clipping !== false ? ` clip-path="url(#clip_${panel.id})"` : '';
-        layers.push(`<g${clipAttr}>${clippedChildren.map(c => this._renderChildObjectSvg(c)).join('')}</g>`);
+        layers.push(`<g${clipAttr}>${clippedChildren.map(c => this._renderChildObjectSvg(c, imgQuality)).join('')}</g>`);
       }
 
       if ((panel.borderWidth ?? 3) > 0) {
@@ -341,16 +351,16 @@ class RenderEngine {
 
       popOutChildren.forEach(c => {
         if (c.overflowMode === 'break-all' || panel.clipping === false) {
-          layers.push(this._renderChildObjectSvg(c));
+          layers.push(this._renderChildObjectSvg(c, imgQuality));
         } else {
-          layers.push(`<g clip-path="url(#clip_${panel.id}_${c.overflowMode})">${this._renderChildObjectSvg(c)}</g>`);
+          layers.push(`<g clip-path="url(#clip_${panel.id}_${c.overflowMode})">${this._renderChildObjectSvg(c, imgQuality)}</g>`);
         }
       });
     });
 
     const freeObjs = page.objects.filter(o => o.type !== 'panel' && (!o.panelId || !panelIds.has(o.panelId)));
     freeObjs.forEach(o => {
-      layers.push(this._renderChildObjectSvg(o));
+      layers.push(this._renderChildObjectSvg(o, imgQuality));
     });
 
     let overlay = '';
@@ -423,6 +433,8 @@ class RenderEngine {
       posMap.tail = [obj.tailX ?? obj.w * 0.25, obj.tailY ?? obj.h + 42];
     }
 
+    const showEdgeX = (obj.w * this.zoom) >= (isTouch ? 86 : 56);
+    const showEdgeY = (obj.h * this.zoom) >= (isTouch ? 86 : 56);
     sel.querySelectorAll('[data-hdir]').forEach(g => {
       const dir = g.getAttribute('data-hdir');
       const pos = posMap[dir];
@@ -430,6 +442,8 @@ class RenderEngine {
       g.setAttribute('data-hx', pos[0]);
       g.setAttribute('data-hy', pos[1]);
       g.setAttribute('transform', `translate(${pos[0]} ${pos[1]}) scale(${inv.toFixed(3)})`);
+      if (dir === 'n' || dir === 's') g.style.display = showEdgeX ? '' : 'none';
+      if (dir === 'e' || dir === 'w') g.style.display = showEdgeY ? '' : 'none';
     });
 
     const stem = sel.querySelector('[data-rot-stem]');
@@ -497,7 +511,13 @@ class RenderEngine {
 
     const guideLayer = this.svg.getElementById('snap-guides-layer');
     if (guideLayer && page) {
-      guideLayer.innerHTML = this._buildGuidesMarkup(page);
+      if (this.guides.length > 0) {
+        guideLayer.innerHTML = this._buildGuidesMarkup(page);
+        this._hadGuides = true;
+      } else if (this._hadGuides) {
+        guideLayer.innerHTML = '';
+        this._hadGuides = false;
+      }
     }
   }
 
@@ -649,33 +669,53 @@ class RenderEngine {
 
     const isTouch = this._isTouchDevice();
     const inv = this._getInvZoom();
-    const hitRadiusPage = (isTouch ? 26 : 13) * inv;
+    const cornerRadiusPage = (isTouch ? 32 : 15) * inv;
+    const edgeRadiusPage = (isTouch ? 20 : 12) * inv;
     const rotStemDist = (isTouch ? 34 : 26) * inv;
 
-    const candidates = [
+    // Tier 1 (Highest priority): 4 corners, rotate, bubble tail, polygon vertices
+    const priorityCandidates = [
       { mode: 'resize', handle: 'nw', x: 0, y: 0 },
       { mode: 'resize', handle: 'ne', x: obj.w, y: 0 },
       { mode: 'resize', handle: 'se', x: obj.w, y: obj.h },
       { mode: 'resize', handle: 'sw', x: 0, y: obj.h },
-      { mode: 'resize', handle: 'n', x: obj.w / 2, y: 0 },
-      { mode: 'resize', handle: 'e', x: obj.w, y: obj.h / 2 },
-      { mode: 'resize', handle: 's', x: obj.w / 2, y: obj.h },
-      { mode: 'resize', handle: 'w', x: 0, y: obj.h / 2 },
       { mode: 'rotate', handle: 'rotate', x: obj.w / 2, y: -rotStemDist }
     ];
-
     if (obj.type === 'bubble' && obj.hasTail) {
-      candidates.push({ mode: 'tail', handle: 'tail', x: obj.tailX ?? obj.w * 0.25, y: obj.tailY ?? obj.h + 42 });
+      priorityCandidates.push({ mode: 'tail', handle: 'tail', x: obj.tailX ?? obj.w * 0.25, y: obj.tailY ?? obj.h + 42 });
     }
     if (obj.type === 'panel' && this.editingPolygonId === obj.id && obj.points) {
       obj.points.forEach(([px, py], idx) => {
-        candidates.push({ mode: 'vertex', handle: 'vertex', vertexIdx: idx, x: px * obj.w, y: py * obj.h });
+        priorityCandidates.push({ mode: 'vertex', handle: 'vertex', vertexIdx: idx, x: px * obj.w, y: py * obj.h });
       });
     }
 
     let best = null;
-    let bestDist = hitRadiusPage;
-    for (const c of candidates) {
+    let bestDist = cornerRadiusPage;
+    for (const c of priorityCandidates) {
+      const d = Math.hypot(lx - c.x, ly - c.y);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = c;
+      }
+    }
+    if (best) return { ...best, obj };
+
+    // Tier 2: Side edge handles (only when object is large enough on screen)
+    const showEdgeX = (obj.w * this.zoom) >= (isTouch ? 86 : 56);
+    const showEdgeY = (obj.h * this.zoom) >= (isTouch ? 86 : 56);
+    const edgeCandidates = [];
+    if (showEdgeX) {
+      edgeCandidates.push({ mode: 'resize', handle: 'n', x: obj.w / 2, y: 0 });
+      edgeCandidates.push({ mode: 'resize', handle: 's', x: obj.w / 2, y: obj.h });
+    }
+    if (showEdgeY) {
+      edgeCandidates.push({ mode: 'resize', handle: 'e', x: obj.w, y: obj.h / 2 });
+      edgeCandidates.push({ mode: 'resize', handle: 'w', x: 0, y: obj.h / 2 });
+    }
+
+    bestDist = edgeRadiusPage;
+    for (const c of edgeCandidates) {
       const d = Math.hypot(lx - c.x, ly - c.y);
       if (d <= bestDist) {
         bestDist = d;
@@ -699,9 +739,16 @@ class RenderEngine {
     const pt = this.screenToPage(clientX, clientY);
     const dx = pt.x - st.startPt.x;
     const dy = pt.y - st.startPt.y;
-    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) st.moved = true;
 
     if (st.mode === 'move') {
+      // Deadzone in screen pixels prevents accidental moves when tapping or grabbing corners
+      if (!st.dragUnlocked) {
+        const screenDist = Math.hypot(clientX - st.startClientX, clientY - st.startClientY);
+        const deadzone = this._isTouchDevice() ? 9 : 4;
+        if (screenDist < deadzone) return;
+        st.dragUnlocked = true;
+      }
+      st.moved = true;
       this.guides = [];
       const first = st.items[0];
       let nx = first.origX + dx;
@@ -725,21 +772,41 @@ class RenderEngine {
       });
       this._applyLiveMove(st.items, appliedDx, appliedDy);
     } else if (st.mode === 'resize') {
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) st.moved = true;
       const o = st.obj, orig = st.orig;
+      const isCorner = st.handle.length === 2;
       let x = orig.x, y = orig.y, w = orig.w, h = orig.h;
-      if (st.handle.includes('e')) w = Math.max(24, orig.w + dx);
-      if (st.handle.includes('s')) h = Math.max(24, orig.h + dy);
-      if (st.handle.includes('w')) { w = Math.max(24, orig.w - dx); x = orig.x + (orig.w - w); }
-      if (st.handle.includes('n')) { h = Math.max(24, orig.h - dy); y = orig.y + (orig.h - h); }
-      if (o.type === 'image' && o.lockAspect && orig.w && orig.h) {
-        const ratio = orig.w / orig.h;
-        if (st.handle.includes('e') || st.handle.includes('w')) h = Math.round(w / ratio);
-        else w = Math.round(h * ratio);
+
+      if (isCorner && orig.w > 0 && orig.h > 0) {
+        // Preserve aspect ratio on all 4 corner handles with accurate opposite-corner anchor
+        const rawW = st.handle.includes('e') ? (orig.w + dx) : (orig.w - dx);
+        const rawH = st.handle.includes('s') ? (orig.h + dy) : (orig.h - dy);
+        const sx = rawW / orig.w;
+        const sy = rawH / orig.h;
+        const scale = Math.abs(sx - 1) >= Math.abs(sy - 1) ? sx : sy;
+        const minScale = Math.max(24 / orig.w, 24 / orig.h);
+        const clampedScale = Math.max(minScale, scale);
+        w = orig.w * clampedScale;
+        h = orig.h * clampedScale;
+        x = st.handle.includes('w') ? (orig.x + orig.w - w) : orig.x;
+        y = st.handle.includes('n') ? (orig.y + orig.h - h) : orig.y;
+      } else {
+        // Side handles stretch freely along one axis (or lock aspect for images if lockAspect is on)
+        if (st.handle.includes('e')) w = Math.max(24, orig.w + dx);
+        if (st.handle.includes('s')) h = Math.max(24, orig.h + dy);
+        if (st.handle.includes('w')) { w = Math.max(24, orig.w - dx); x = orig.x + (orig.w - w); }
+        if (st.handle.includes('n')) { h = Math.max(24, orig.h - dy); y = orig.y + (orig.h - h); }
+        if (o.type === 'image' && o.lockAspect && orig.w && orig.h) {
+          const ratio = orig.w / orig.h;
+          if (st.handle === 'e' || st.handle === 'w') h = Math.max(24, w / ratio);
+          else w = Math.max(24, h * ratio);
+        }
       }
       o.x = Math.round(x); o.y = Math.round(y);
       o.w = Math.round(w); o.h = Math.round(h);
       this._applyLiveResize(o, orig);
     } else if (st.mode === 'rotate') {
+      st.moved = true;
       const o = st.obj;
       const cx = o.x + o.w / 2;
       const cy = o.y + o.h / 2;
@@ -747,11 +814,13 @@ class RenderEngine {
       o.rotation = Math.round(shiftKey ? Math.round(angle / 15) * 15 : angle);
       this._applyLiveRotate(o);
     } else if (st.mode === 'tail') {
+      st.moved = true;
       const o = st.obj;
       o.tailX = Math.round(pt.x - o.x);
       o.tailY = Math.round(pt.y - o.y);
       this._applyLiveBubbleTail(o);
     } else if (st.mode === 'vertex') {
+      st.moved = true;
       const o = st.obj;
       const rx = Math.max(0, Math.min(1, (pt.x - o.x) / o.w));
       const ry = Math.max(0, Math.min(1, (pt.y - o.y) / o.h));
@@ -784,7 +853,22 @@ class RenderEngine {
     }
     if (button !== 0) return;
 
-    // 1. Direct SVG handle hit OR generous proximity hit on currently selected object's handles
+    // 1. Proximity hit with strict corner-first priority BEFORE body/edge hits
+    const proxHit = this._hitTestSelectedHandle(clientX, clientY);
+    if (proxHit) {
+      const pt = this.screenToPage(clientX, clientY);
+      this.dragState = {
+        mode: proxHit.mode,
+        handle: proxHit.handle,
+        vertexIdx: proxHit.vertexIdx,
+        obj: proxHit.obj,
+        startPt: pt,
+        orig: JSON.parse(JSON.stringify(proxHit.obj)),
+        moved: false
+      };
+      return;
+    }
+
     const handleEl = target.closest('[data-handle]');
     if (handleEl) {
       const handle = handleEl.getAttribute('data-handle');
@@ -799,21 +883,6 @@ class RenderEngine {
         obj,
         startPt: pt,
         orig: JSON.parse(JSON.stringify(obj)),
-        moved: false
-      };
-      return;
-    }
-
-    const proxHit = this._hitTestSelectedHandle(clientX, clientY);
-    if (proxHit) {
-      const pt = this.screenToPage(clientX, clientY);
-      this.dragState = {
-        mode: proxHit.mode,
-        handle: proxHit.handle,
-        vertexIdx: proxHit.vertexIdx,
-        obj: proxHit.obj,
-        startPt: pt,
-        orig: JSON.parse(JSON.stringify(proxHit.obj)),
         moved: false
       };
       return;
@@ -867,6 +936,9 @@ class RenderEngine {
         this.dragState = {
           mode: 'move',
           startPt: pt,
+          startClientX: clientX,
+          startClientY: clientY,
+          dragUnlocked: false,
           items: Array.from(moveMap.values()).map(o => ({ obj: o, origX: o.x, origY: o.y })),
           moved: false
         };
