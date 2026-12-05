@@ -542,6 +542,7 @@ html, body {
   left: 0;
   transform-origin: 0 0;
   box-shadow: var(--shadow);
+  will-change: transform;
 }
 
 #comic-svg {
