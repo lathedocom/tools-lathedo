@@ -149,8 +149,10 @@ class RenderEngine {
       const asset = this.app.assetManager.getById(obj.assetId);
       const href = asset ? this.app.assetManager.getDisplayUrl(asset, quality) : '';
       const flipScale = `translate(${obj.flipH ? obj.w : 0} ${obj.flipV ? obj.h : 0}) scale(${obj.flipH ? -1 : 1} ${obj.flipV ? -1 : 1})`;
+      const hasOutline = (obj.outlineWidth || 0) > 0 && href;
+      const filterAttr = hasOutline ? ` filter="url(#imgoutline_${obj.id})"` : '';
       const imgContent = href
-        ? `<image data-img-el="${obj.id}" href="${href}" x="0" y="0" width="${obj.w}" height="${obj.h}" preserveAspectRatio="none" transform="${flipScale}" clip-path="url(#imgcrop_${obj.id})"/>`
+        ? `<g${filterAttr}><image data-img-el="${obj.id}" href="${href}" x="0" y="0" width="${obj.w}" height="${obj.h}" preserveAspectRatio="none" transform="${flipScale}" clip-path="url(#imgcrop_${obj.id})"/></g>`
         : `<rect x="0" y="0" width="${obj.w}" height="${obj.h}" fill="#334155" stroke="#ef4444" stroke-dasharray="6 4"/><text x="${obj.w / 2}" y="${obj.h / 2}" text-anchor="middle" fill="#fff" font-size="13">Thiếu ảnh</text>`;
       return `<g data-id="${obj.id}" data-obj-group="${obj.id}" opacity="${op}" transform="${transform}">${imgContent}</g>`;
     }
@@ -314,6 +316,18 @@ class RenderEngine {
         const cw = Math.max(1, obj.w - cl - cr);
         const ch = Math.max(1, obj.h - ct - cb);
         defs.push(`<clipPath id="imgcrop_${obj.id}"><rect x="${cl}" y="${ct}" width="${cw}" height="${ch}"/></clipPath>`);
+        const ow = parseFloat(obj.outlineWidth) || 0;
+        if (ow > 0) {
+          const oc = obj.outlineColor || '#ffffff';
+          defs.push(
+            `<filter id="imgoutline_${obj.id}" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">` +
+            `<feMorphology in="SourceAlpha" result="DILATED" operator="dilate" radius="${ow}"/>` +
+            `<feFlood flood-color="${oc}" flood-opacity="1" result="FLOOD"/>` +
+            `<feComposite in="FLOOD" in2="DILATED" operator="in" result="OUTLINE"/>` +
+            `<feMerge><feMergeNode in="OUTLINE"/><feMergeNode in="SourceGraphic"/></feMerge>` +
+            `</filter>`
+          );
+        }
       }
       if (obj.type === 'sfx' && obj.useGradient) {
         defs.push(
@@ -382,12 +396,39 @@ class RenderEngine {
       popOutChildren.forEach(c => globalPopOuts.push({ panel, child: c }));
     });
 
-    // Stage 2: Global Pop-Out Pass (renders ABOVE all panels so objects can overflow from one panel onto another)
+    // Register exclusion masks for panels that have pop-out children with overlayOtherPanels = false
+    const builtMasks = new Set();
     globalPopOuts.forEach(({ panel, child }) => {
+      if (child.overlayOtherPanels) return;
+      if (builtMasks.has(panel.id)) return;
+      builtMasks.add(panel.id);
+      const otherCutouts = panels
+        .filter(other => other.id !== panel.id && other.visible !== false)
+        .map(other => {
+          const ocx = other.x + other.w / 2;
+          const ocy = other.y + other.h / 2;
+          const otf = other.rotation ? ` transform="rotate(${other.rotation} ${ocx} ${ocy})"` : '';
+          const bw = other.borderWidth ?? 3;
+          const attrs = `${otf} fill="#000000" stroke="#000000" stroke-width="${bw}"`;
+          return this.panelShapePath(other, true, attrs);
+        })
+        .join('');
+      defs.push(
+        `<mask id="mask_no_other_${panel.id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${page.width}" height="${page.height}">` +
+        `<rect x="0" y="0" width="${page.width}" height="${page.height}" fill="#ffffff"/>` +
+        `${otherCutouts}</mask>`
+      );
+    });
+
+    // Stage 2: Global Pop-Out Pass
+    //  - overlayOtherPanels = true  -> overlaps any other panel freely
+    //  - overlayOtherPanels = false -> pops over its own panel border & white gutters, masked away from other panels
+    globalPopOuts.forEach(({ panel, child }) => {
+      const maskAttr = child.overlayOtherPanels ? '' : ` mask="url(#mask_no_other_${panel.id})"`;
       if (child.overflowMode === 'break-all' || panel.clipping === false) {
-        layers.push(this._renderChildObjectSvg(child, imgQuality));
+        layers.push(maskAttr ? `<g${maskAttr}>${this._renderChildObjectSvg(child, imgQuality)}</g>` : this._renderChildObjectSvg(child, imgQuality));
       } else {
-        layers.push(`<g clip-path="url(#clip_${panel.id}_${child.overflowMode})">${this._renderChildObjectSvg(child, imgQuality)}</g>`);
+        layers.push(`<g clip-path="url(#clip_${panel.id}_${child.overflowMode})"${maskAttr}>${this._renderChildObjectSvg(child, imgQuality)}</g>`);
       }
     });
 
