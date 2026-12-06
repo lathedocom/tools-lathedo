@@ -392,7 +392,10 @@ class ComicCreatorApp {
           <ul>
             <li><b>Trong khung:</b> Cắt gọn và ẩn toàn bộ phần ảnh/đối tượng thừa ra ngoài viền khung (Panel).</li>
             <li><b>Tràn cạnh trên / dưới / trái / phải:</b> Cho phép phần đầu, tay hoặc vũ khí của nhân vật nhô vượt qua cạnh đã chọn (nổi lên trên viền khung), trong khi 3 cạnh còn lại vẫn được cắt gọn.</li>
-            <li><b>Tràn toàn bộ:</b> Đối tượng nổi hoàn toàn lên trên viền khung, không bị cắt ở bất kỳ cạnh nào (hợp với bong bóng bắc cầu hoặc hiệu ứng nổ).</li>
+            <li><b>Tràn 2 cạnh (Trên &amp; trái/phải, Dưới &amp; trái/phải):</b> Cho phép đối tượng tràn đồng thời 2 cạnh góc liền kề, 2 cạnh còn lại vẫn cắt gọn.</li>
+            <li><b>Tràn toàn bộ:</b> Đối tượng nổi hoàn toàn lên trên viền khung, không bị cắt ở bất kỳ cạnh nào.</li>
+            <li><b>Đè khung khác (Bật/Tắt):</b> Khi <b>Tắt</b>, đối tượng chỉ tràn ra phần lề/rãnh trắng mà không che khuất khung kế bên; khi <b>Bật</b>, đối tượng nổi đè sang cả khung khác.</li>
+            <li><b>Viền ảnh (PNG nền trong suốt):</b> Chọn ảnh nhân vật → bảng <b>Thuộc tính</b> → đặt <b>Viền ảnh (px)</b> (ví dụ <code>2</code> màu trắng) để tô viền làm nổi bật nhân vật.</li>
             <li><b>Ngoài khung:</b> Đối tượng thuộc cấp toàn trang, không gắn cố định vào khung nào.</li>
             <li><b>Cắt theo khung (Bật/Tắt):</b> Bật để khung tự ẩn các vùng nội dung vượt ra ngoài ranh giới khung.</li>
             <li><b>Kéo &amp; Thu phóng trang:</b> Bật nút <b>bàn tay</b> ở góc dưới phải (hoặc kéo vùng nền tối quanh trang / giữ <kbd>Space</kbd> / chụm 2 ngón trên Mobile).</li>
