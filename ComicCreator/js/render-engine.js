@@ -6,6 +6,11 @@
  *   - requestAnimationFrame coalescing & GPU translate3d viewport panning/pinch-zooming
  */
 class RenderEngine {
+  static POP_MODES = [
+    'pop-top', 'pop-bottom', 'pop-left', 'pop-right',
+    'pop-top-left', 'pop-top-right', 'pop-bottom-left', 'pop-bottom-right'
+  ];
+
   constructor(app) {
     this.app = app;
     this.svg = document.getElementById('comic-svg');
@@ -93,23 +98,28 @@ class RenderEngine {
 
   panelExtendedClipPath(panel, mode, extraAttrs = '') {
     const pad = 2200;
+    const openTop = mode.includes('top');
+    const openBottom = mode.includes('bottom');
+    const openLeft = mode.includes('left');
+    const openRight = mode.includes('right');
+
     if (panel.points && panel.points.length >= 3) {
       const pts = panel.points.map(([px, py]) => {
         let gx = panel.x + px * panel.w;
         let gy = panel.y + py * panel.h;
-        if (mode === 'pop-top' && py <= 0.35) gy -= pad;
-        if (mode === 'pop-bottom' && py >= 0.65) gy += pad;
-        if (mode === 'pop-left' && px <= 0.35) gx -= pad;
-        if (mode === 'pop-right' && px >= 0.65) gx += pad;
+        if (openTop && py <= 0.35) gy -= pad;
+        if (openBottom && py >= 0.65) gy += pad;
+        if (openLeft && px <= 0.35) gx -= pad;
+        if (openRight && px >= 0.65) gx += pad;
         return `${gx.toFixed(1)},${gy.toFixed(1)}`;
       }).join(' ');
       return `<polygon points="${pts}"${extraAttrs} />`;
     }
     let x = panel.x, y = panel.y, w = panel.w, h = panel.h;
-    if (mode === 'pop-top') { y -= pad; h += pad; }
-    else if (mode === 'pop-bottom') { h += pad; }
-    else if (mode === 'pop-left') { x -= pad; w += pad; }
-    else if (mode === 'pop-right') { w += pad; }
+    if (openTop) { y -= pad; h += pad; }
+    if (openBottom) { h += pad; }
+    if (openLeft) { x -= pad; w += pad; }
+    if (openRight) { w += pad; }
     return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${panel.cornerRadius || 0}" ry="${panel.cornerRadius || 0}"${extraAttrs} />`;
   }
 
@@ -290,7 +300,7 @@ class RenderEngine {
       const cy = panel.y + panel.h / 2;
       const tf = panel.rotation ? ` transform="rotate(${panel.rotation} ${cx} ${cy})"` : '';
       defs.push(`<clipPath id="clip_${panel.id}">${this.panelShapePath(panel, true, tf)}</clipPath>`);
-      ['pop-top', 'pop-bottom', 'pop-left', 'pop-right'].forEach(mode => {
+      RenderEngine.POP_MODES.forEach(mode => {
         defs.push(`<clipPath id="clip_${panel.id}_${mode}">${this.panelExtendedClipPath(panel, mode, tf)}</clipPath>`);
       });
     });
@@ -316,25 +326,24 @@ class RenderEngine {
     });
 
     const proj = this.app.projectManager.project || {};
-    const showWatermark = proj.showWatermark !== false;
 
     if (!options.transparentBg) {
       layers.push(`<rect x="0" y="0" width="${page.width}" height="${page.height}" fill="${page.background || '#ffffff'}"/>`);
-      if (showWatermark) {
-        defs.push(
-          `<linearGradient id="lathedo_wm_grad" x1="0%" y1="0%" x2="100%" y2="100%">` +
-          `<stop offset="0%" stop-color="#fff4c2"/>` +
-          `<stop offset="50%" stop-color="#f5c518"/>` +
-          `<stop offset="100%" stop-color="#f8df81"/>` +
-          `</linearGradient>` +
-          `<pattern id="lathedo_wm_pattern" width="190" height="108" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">` +
-          `<text x="12" y="40" font-family='"Be Vietnam Pro", Arial, sans-serif' font-size="21" font-weight="800" letter-spacing="3" fill="url(#lathedo_wm_grad)" opacity="0.34">lathedo</text>` +
-          `<text x="106" y="94" font-family='"Be Vietnam Pro", Arial, sans-serif' font-size="21" font-weight="800" letter-spacing="3" fill="url(#lathedo_wm_grad)" opacity="0.34">lathedo</text>` +
-          `</pattern>`
-        );
-        layers.push(`<rect x="0" y="0" width="${page.width}" height="${page.height}" fill="url(#lathedo_wm_pattern)" pointer-events="none"/>`);
-      }
     }
+
+    // Watermark cố định "lathedo" màu gradient kem vàng nghiêng 45 độ in chìm dưới các panel
+    defs.push(
+      `<linearGradient id="lathedo_wm_grad" x1="0%" y1="0%" x2="100%" y2="100%">` +
+      `<stop offset="0%" stop-color="#fff4c2"/>` +
+      `<stop offset="50%" stop-color="#f5c518"/>` +
+      `<stop offset="100%" stop-color="#f8df81"/>` +
+      `</linearGradient>` +
+      `<pattern id="lathedo_wm_pattern" width="190" height="108" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">` +
+      `<text x="12" y="40" font-family='"Be Vietnam Pro", Arial, sans-serif' font-size="21" font-weight="800" letter-spacing="3" fill="url(#lathedo_wm_grad)" opacity="0.34">lathedo</text>` +
+      `<text x="106" y="94" font-family='"Be Vietnam Pro", Arial, sans-serif' font-size="21" font-weight="800" letter-spacing="3" fill="url(#lathedo_wm_grad)" opacity="0.34">lathedo</text>` +
+      `</pattern>`
+    );
+    layers.push(`<rect x="0" y="0" width="${page.width}" height="${page.height}" fill="url(#lathedo_wm_pattern)" pointer-events="none"/>`);
 
     // Stage 1: Render every Panel (Fill -> Clipped Children -> Panel Border)
     // Collect pop-out children to render in Stage 2 ABOVE all panels (enables cross-panel overflow!)
@@ -549,7 +558,7 @@ class RenderEngine {
         if (border) border.setAttribute('transform', tf);
         const halo = this.svg.querySelector(`[data-active-halo="${obj.id}"]`);
         if (halo) halo.setAttribute('transform', tf);
-        ['', '_pop-top', '_pop-bottom', '_pop-left', '_pop-right'].forEach(suffix => {
+        ['', ...RenderEngine.POP_MODES.map(m => '_' + m)].forEach(suffix => {
           const cp = this.svg.getElementById(`clip_${obj.id}${suffix}`);
           if (cp) cp.setAttribute('transform', `translate(${appliedDx} ${appliedDy})`);
         });
