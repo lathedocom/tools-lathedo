@@ -315,9 +315,30 @@ class RenderEngine {
       }
     });
 
+    const proj = this.app.projectManager.project || {};
+    const showWatermark = proj.showWatermark !== false;
+
     if (!options.transparentBg) {
       layers.push(`<rect x="0" y="0" width="${page.width}" height="${page.height}" fill="${page.background || '#ffffff'}"/>`);
+      if (showWatermark) {
+        defs.push(
+          `<linearGradient id="lathedo_wm_grad" x1="0%" y1="0%" x2="100%" y2="100%">` +
+          `<stop offset="0%" stop-color="#fff4c2"/>` +
+          `<stop offset="50%" stop-color="#f5c518"/>` +
+          `<stop offset="100%" stop-color="#f8df81"/>` +
+          `</linearGradient>` +
+          `<pattern id="lathedo_wm_pattern" width="190" height="108" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">` +
+          `<text x="12" y="40" font-family='"Be Vietnam Pro", Arial, sans-serif' font-size="21" font-weight="800" letter-spacing="3" fill="url(#lathedo_wm_grad)" opacity="0.34">lathedo</text>` +
+          `<text x="106" y="94" font-family='"Be Vietnam Pro", Arial, sans-serif' font-size="21" font-weight="800" letter-spacing="3" fill="url(#lathedo_wm_grad)" opacity="0.34">lathedo</text>` +
+          `</pattern>`
+        );
+        layers.push(`<rect x="0" y="0" width="${page.width}" height="${page.height}" fill="url(#lathedo_wm_pattern)" pointer-events="none"/>`);
+      }
     }
+
+    // Stage 1: Render every Panel (Fill -> Clipped Children -> Panel Border)
+    // Collect pop-out children to render in Stage 2 ABOVE all panels (enables cross-panel overflow!)
+    const globalPopOuts = [];
 
     panels.forEach(panel => {
       if (panel.visible === false) return;
@@ -349,19 +370,45 @@ class RenderEngine {
         layers.push(`<g data-panel-border="${panel.id}" opacity="${op}" transform="${transform}" pointer-events="none">${makeShape('none', panel.borderColor || '#111111', panel.borderWidth ?? 3)}</g>`);
       }
 
-      popOutChildren.forEach(c => {
-        if (c.overflowMode === 'break-all' || panel.clipping === false) {
-          layers.push(this._renderChildObjectSvg(c, imgQuality));
-        } else {
-          layers.push(`<g clip-path="url(#clip_${panel.id}_${c.overflowMode})">${this._renderChildObjectSvg(c, imgQuality)}</g>`);
-        }
-      });
+      popOutChildren.forEach(c => globalPopOuts.push({ panel, child: c }));
     });
 
+    // Stage 2: Global Pop-Out Pass (renders ABOVE all panels so objects can overflow from one panel onto another)
+    globalPopOuts.forEach(({ panel, child }) => {
+      if (child.overflowMode === 'break-all' || panel.clipping === false) {
+        layers.push(this._renderChildObjectSvg(child, imgQuality));
+      } else {
+        layers.push(`<g clip-path="url(#clip_${panel.id}_${child.overflowMode})">${this._renderChildObjectSvg(child, imgQuality)}</g>`);
+      }
+    });
+
+    // Stage 3: Free Page-Level Objects (Ngoài khung)
     const freeObjs = page.objects.filter(o => o.type !== 'panel' && (!o.panelId || !panelIds.has(o.panelId)));
     freeObjs.forEach(o => {
       layers.push(this._renderChildObjectSvg(o, imgQuality));
     });
+
+    // Stage 4: Automatic Page Numbering (skip on tiny storyboard thumbnails if desired, or keep crisp)
+    const showPageNum = proj.showPageNumber !== false && proj.pageNumberPos !== 'hidden';
+    if (showPageNum && imgQuality !== 'thumb') {
+      const pagesArr = proj.pages || [];
+      let pIdx = pagesArr.findIndex(p => p.id === page.id);
+      if (pIdx === -1) pIdx = this.app.projectManager.currentPageIndex || 0;
+      const startNum = parseInt(proj.pageNumberStart, 10);
+      const displayNum = (Number.isNaN(startNum) ? 1 : startNum) + pIdx;
+      const pos = proj.pageNumberPos || 'bottom-center';
+      let nx = page.width / 2;
+      let ny = page.height - 14;
+      let anchor = 'middle';
+      if (pos === 'bottom-right') { nx = page.width - 28; ny = page.height - 14; anchor = 'end'; }
+      else if (pos === 'bottom-left') { nx = 28; ny = page.height - 14; anchor = 'start'; }
+      else if (pos === 'top-right') { nx = page.width - 28; ny = 22; anchor = 'end'; }
+      layers.push(
+        `<g pointer-events="none">` +
+        `<text x="${nx}" y="${ny}" text-anchor="${anchor}" font-family='"Be Vietnam Pro", Arial, sans-serif' font-size="13" font-weight="700" fill="#475569">${displayNum}</text>` +
+        `</g>`
+      );
+    }
 
     let overlay = '';
     if (options.showSelection) {
@@ -791,16 +838,11 @@ class RenderEngine {
         x = st.handle.includes('w') ? (orig.x + orig.w - w) : orig.x;
         y = st.handle.includes('n') ? (orig.y + orig.h - h) : orig.y;
       } else {
-        // Side handles stretch freely along one axis (or lock aspect for images if lockAspect is on)
-        if (st.handle.includes('e')) w = Math.max(24, orig.w + dx);
-        if (st.handle.includes('s')) h = Math.max(24, orig.h + dy);
-        if (st.handle.includes('w')) { w = Math.max(24, orig.w - dx); x = orig.x + (orig.w - w); }
-        if (st.handle.includes('n')) { h = Math.max(24, orig.h - dy); y = orig.y + (orig.h - h); }
-        if (o.type === 'image' && o.lockAspect && orig.w && orig.h) {
-          const ratio = orig.w / orig.h;
-          if (st.handle === 'e' || st.handle === 'w') h = Math.max(24, w / ratio);
-          else w = Math.max(24, h * ratio);
-        }
+        // 4 side handles (n, s, e, w) ALWAYS stretch width or height independently for all object types
+        if (st.handle === 'e') w = Math.max(24, orig.w + dx);
+        if (st.handle === 's') h = Math.max(24, orig.h + dy);
+        if (st.handle === 'w') { w = Math.max(24, orig.w - dx); x = orig.x + (orig.w - w); }
+        if (st.handle === 'n') { h = Math.max(24, orig.h - dy); y = orig.y + (orig.h - h); }
       }
       o.x = Math.round(x); o.y = Math.round(y);
       o.w = Math.round(w); o.h = Math.round(h);
