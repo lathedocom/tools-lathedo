@@ -627,7 +627,7 @@ class UIManager {
               </select>
             </div>
           </div>
-          <div class="prop-row single">
+          <div class="prop-row">
             <div class="field"><label>Hiển thị khung</label>
               <select data-prop="overflowMode">
                 <option value="clipped" ${(!obj.overflowMode || obj.overflowMode === 'clipped') ? 'selected' : ''}>Trong khung</option>
@@ -640,6 +640,12 @@ class UIManager {
                 <option value="pop-bottom-left" ${obj.overflowMode === 'pop-bottom-left' ? 'selected' : ''}>Tràn dưới &amp; trái</option>
                 <option value="pop-bottom-right" ${obj.overflowMode === 'pop-bottom-right' ? 'selected' : ''}>Tràn dưới &amp; phải</option>
                 <option value="break-all" ${obj.overflowMode === 'break-all' ? 'selected' : ''}>Tràn toàn bộ</option>
+              </select>
+            </div>
+            <div class="field"><label>Đè khung khác</label>
+              <select data-prop="overlayOtherPanels">
+                <option value="false" ${!obj.overlayOtherPanels ? 'selected' : ''}>Tắt</option>
+                <option value="true" ${obj.overlayOtherPanels ? 'selected' : ''}>Bật</option>
               </select>
             </div>
           </div>
@@ -768,6 +774,10 @@ class UIManager {
             <div class="field"><label>Cắt trái (%)</label><input data-prop="cropLeft" type="number" min="0" max="45" value="${obj.cropLeft || 0}"/></div>
             <div class="field"><label>Cắt phải (%)</label><input data-prop="cropRight" type="number" min="0" max="45" value="${obj.cropRight || 0}"/></div>
           </div>
+          <div class="prop-row">
+            <div class="field"><label>Viền ảnh (px)</label><input data-prop="outlineWidth" type="number" min="0" max="20" step="0.5" value="${obj.outlineWidth || 0}"/></div>
+            <div class="field"><label>Màu viền ảnh</label><input data-prop="outlineColor" type="color" value="${obj.outlineColor || '#ffffff'}"/></div>
+          </div>
           <div class="btn-row">
             <button class="mini-btn" id="btn-fit-cover" title="Phủ kín toàn bộ khung"><span class="ms">crop_free</span><span>Phủ kín</span></button>
             <button class="mini-btn" id="btn-fit-contain" title="Thu gọn vừa trong khung"><span class="ms">fit_screen</span><span>Vừa khung</span></button>
@@ -862,7 +872,7 @@ class UIManager {
       const updateVal = (commit) => {
         let val = el.value;
         if (el.type === 'number' || el.type === 'range') val = parseFloat(val) || 0;
-        if (prop === 'clipping' || prop === 'hasBg') val = val === 'true';
+        if (prop === 'clipping' || prop === 'hasBg' || prop === 'overlayOtherPanels') val = val === 'true';
         if (prop === 'panelId') val = val || null;
         obj[prop] = val;
         if (prop === 'layerRole' && obj.panelId) {
