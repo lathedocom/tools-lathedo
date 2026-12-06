@@ -513,7 +513,7 @@ class UIManager {
           </div>
         </div>
         <div class="prop-section">
-          <div class="prop-title">Đánh số trang &amp; Watermark</div>
+          <div class="prop-title">Đánh số trang</div>
           <div class="prop-row">
             <div class="field"><label>Số trang</label>
               <select id="p-num-show">
@@ -525,19 +525,13 @@ class UIManager {
               <input id="p-num-start" type="number" min="1" value="${this.app.projectManager.project.pageNumberStart ?? 1}"/>
             </div>
           </div>
-          <div class="prop-row">
+          <div class="prop-row single">
             <div class="field"><label>Vị trí số trang</label>
               <select id="p-num-pos">
                 <option value="bottom-center" ${(this.app.projectManager.project.pageNumberPos || 'bottom-center') === 'bottom-center' ? 'selected' : ''}>Giữa dưới</option>
                 <option value="bottom-right" ${this.app.projectManager.project.pageNumberPos === 'bottom-right' ? 'selected' : ''}>Phải dưới</option>
                 <option value="bottom-left" ${this.app.projectManager.project.pageNumberPos === 'bottom-left' ? 'selected' : ''}>Trái dưới</option>
                 <option value="top-right" ${this.app.projectManager.project.pageNumberPos === 'top-right' ? 'selected' : ''}>Phải trên</option>
-              </select>
-            </div>
-            <div class="field"><label>Watermark nền</label>
-              <select id="p-wm-show">
-                <option value="true" ${this.app.projectManager.project.showWatermark !== false ? 'selected' : ''}>Bật</option>
-                <option value="false" ${this.app.projectManager.project.showWatermark === false ? 'selected' : ''}>Tắt</option>
               </select>
             </div>
           </div>
@@ -574,10 +568,6 @@ class UIManager {
       panel.querySelector('#p-num-pos').onchange = (e) => {
         this.app.projectManager.project.pageNumberPos = e.target.value;
         this.app.commitChange('Vị trí số trang');
-      };
-      panel.querySelector('#p-wm-show').onchange = (e) => {
-        this.app.projectManager.project.showWatermark = e.target.value === 'true';
-        this.app.commitChange('Watermark nền');
       };
       return;
     }
@@ -645,6 +635,10 @@ class UIManager {
                 <option value="pop-bottom" ${obj.overflowMode === 'pop-bottom' ? 'selected' : ''}>Tràn cạnh dưới</option>
                 <option value="pop-left" ${obj.overflowMode === 'pop-left' ? 'selected' : ''}>Tràn cạnh trái</option>
                 <option value="pop-right" ${obj.overflowMode === 'pop-right' ? 'selected' : ''}>Tràn cạnh phải</option>
+                <option value="pop-top-left" ${obj.overflowMode === 'pop-top-left' ? 'selected' : ''}>Tràn trên &amp; trái</option>
+                <option value="pop-top-right" ${obj.overflowMode === 'pop-top-right' ? 'selected' : ''}>Tràn trên &amp; phải</option>
+                <option value="pop-bottom-left" ${obj.overflowMode === 'pop-bottom-left' ? 'selected' : ''}>Tràn dưới &amp; trái</option>
+                <option value="pop-bottom-right" ${obj.overflowMode === 'pop-bottom-right' ? 'selected' : ''}>Tràn dưới &amp; phải</option>
                 <option value="break-all" ${obj.overflowMode === 'break-all' ? 'selected' : ''}>Tràn toàn bộ</option>
               </select>
             </div>
