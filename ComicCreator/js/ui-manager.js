@@ -513,6 +513,36 @@ class UIManager {
           </div>
         </div>
         <div class="prop-section">
+          <div class="prop-title">Đánh số trang &amp; Watermark</div>
+          <div class="prop-row">
+            <div class="field"><label>Số trang</label>
+              <select id="p-num-show">
+                <option value="true" ${this.app.projectManager.project.showPageNumber !== false ? 'selected' : ''}>Hiển thị</option>
+                <option value="false" ${this.app.projectManager.project.showPageNumber === false ? 'selected' : ''}>Ẩn</option>
+              </select>
+            </div>
+            <div class="field"><label>Số bắt đầu</label>
+              <input id="p-num-start" type="number" min="1" value="${this.app.projectManager.project.pageNumberStart ?? 1}"/>
+            </div>
+          </div>
+          <div class="prop-row">
+            <div class="field"><label>Vị trí số trang</label>
+              <select id="p-num-pos">
+                <option value="bottom-center" ${(this.app.projectManager.project.pageNumberPos || 'bottom-center') === 'bottom-center' ? 'selected' : ''}>Giữa dưới</option>
+                <option value="bottom-right" ${this.app.projectManager.project.pageNumberPos === 'bottom-right' ? 'selected' : ''}>Phải dưới</option>
+                <option value="bottom-left" ${this.app.projectManager.project.pageNumberPos === 'bottom-left' ? 'selected' : ''}>Trái dưới</option>
+                <option value="top-right" ${this.app.projectManager.project.pageNumberPos === 'top-right' ? 'selected' : ''}>Phải trên</option>
+              </select>
+            </div>
+            <div class="field"><label>Watermark nền</label>
+              <select id="p-wm-show">
+                <option value="true" ${this.app.projectManager.project.showWatermark !== false ? 'selected' : ''}>Bật</option>
+                <option value="false" ${this.app.projectManager.project.showWatermark === false ? 'selected' : ''}>Tắt</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="prop-section">
           <div class="prop-title">Trợ giúp</div>
           <p style="font-size:11.5px;color:var(--text-2);line-height:1.55;">
             Xem chi tiết cách dùng, chế độ tràn khung và phím tắt tại nút <b>Hướng dẫn</b> (phím <b>F1</b>).
@@ -532,6 +562,22 @@ class UIManager {
           this.app.commitChange('Đổi khổ trang');
           this.app.renderEngine.fitCanvas();
         }
+      };
+      panel.querySelector('#p-num-show').onchange = (e) => {
+        this.app.projectManager.project.showPageNumber = e.target.value === 'true';
+        this.app.commitChange('Đánh số trang');
+      };
+      panel.querySelector('#p-num-start').onchange = (e) => {
+        this.app.projectManager.project.pageNumberStart = Math.max(1, parseInt(e.target.value, 10) || 1);
+        this.app.commitChange('Số trang bắt đầu');
+      };
+      panel.querySelector('#p-num-pos').onchange = (e) => {
+        this.app.projectManager.project.pageNumberPos = e.target.value;
+        this.app.commitChange('Vị trí số trang');
+      };
+      panel.querySelector('#p-wm-show').onchange = (e) => {
+        this.app.projectManager.project.showWatermark = e.target.value === 'true';
+        this.app.commitChange('Watermark nền');
       };
       return;
     }
@@ -733,7 +779,6 @@ class UIManager {
             <button class="mini-btn" id="btn-fit-contain" title="Thu gọn vừa trong khung"><span class="ms">fit_screen</span><span>Vừa khung</span></button>
             <button class="icon-btn sm" id="btn-flip-h" title="Lật ngang"><span class="ms">flip</span></button>
             <button class="icon-btn sm" id="btn-flip-v" title="Lật dọc"><span class="ms" style="transform:rotate(90deg)">flip</span></button>
-            <button class="mini-btn" id="btn-lock-aspect" title="Khóa tỷ lệ gốc"><span class="ms">${obj.lockAspect ? 'lock' : 'lock_open'}</span><span>Tỷ lệ</span></button>
             <button class="mini-btn primary" id="btn-replace-img"><span class="ms">swap_horiz</span><span>Thay ảnh</span></button>
           </div>
         </div>`;
@@ -878,8 +923,6 @@ class UIManager {
     if (flipH) flipH.onclick = () => { obj.flipH = !obj.flipH; this.app.commitChange('Lật ngang'); };
     const flipV = panel.querySelector('#btn-flip-v');
     if (flipV) flipV.onclick = () => { obj.flipV = !obj.flipV; this.app.commitChange('Lật dọc'); };
-    const lockAsp = panel.querySelector('#btn-lock-aspect');
-    if (lockAsp) lockAsp.onclick = () => { obj.lockAspect = !obj.lockAspect; this.renderPropertiesPanel(); };
     const repImg = panel.querySelector('#btn-replace-img');
     if (repImg) repImg.onclick = () => {
       this.app.replaceTargetObjId = obj.id;
