@@ -59,6 +59,10 @@ class ProjectManager {
       pagePreset: presetKey,
       width: preset.width,
       height: preset.height,
+      showPageNumber: true,
+      pageNumberPos: 'bottom-center',
+      pageNumberStart: 1,
+      showWatermark: true,
       createdAt: Date.now(),
       updatedAt: Date.now(),
       pages: [this.createPage('Trang 1', preset.width, preset.height)]
