@@ -140,7 +140,9 @@ class AssetManager {
       cropTop: 0,
       cropRight: 0,
       cropBottom: 0,
-      cropLeft: 0
+      cropLeft: 0,
+      outlineWidth: 0,
+      outlineColor: '#ffffff'
     };
   }
 
