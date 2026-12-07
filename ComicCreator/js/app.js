@@ -1,7 +1,8 @@
 /**
  * ComicCreatorApp – Bộ điều phối trung tâm (Dark Mode, 100% Tiếng Việt, định dạng .lcp - Lathedo Comic Project).
- * Tích hợp đầy đủ: Dao cắt khung, Rãnh khung đồng loạt, Bộ lọc màu ảnh, Khóa nền & Hút màu,
- * Bong bóng đôi & Đuôi Bézier 2 điểm, Screentone & Khung cảm xúc, Đọc thử Webtoon/Lật trang, Bảng Kịch bản & Dọn tài nguyên.
+ * Tích hợp đầy đủ: Dao cắt khung (cả hình tròn/elip/oval), Rãnh khung đồng loạt, Bộ lọc màu ảnh,
+ * Khóa nền & Hút màu, Bong bóng đôi & Đuôi Bézier 2 điểm, Screentone phân lớp dưới nhân vật,
+ * Đổi vị trí lớp (nút lên/xuống + kéo-thả), Đọc thử Webtoon/Lật trang, Bảng Kịch bản & Dọn tài nguyên.
  */
 class ComicCreatorApp {
   constructor() {
@@ -25,6 +26,7 @@ class ComicCreatorApp {
     this.replaceTargetObjId = null;
     this.autosaveTimer = null;
     this._readerState = null;
+    this._lastLcpUrl = null;
   }
 
   async init() {
@@ -123,7 +125,6 @@ class ComicCreatorApp {
       this.uiManager.toast(`Đã áp dụng màu ${hex.toUpperCase()}`);
       return;
     }
-    // Apply directly to selected object's primary color if one is selected
     if (this.selectedIds.length === 1) {
       const obj = this.projectManager.getObjectById(this.selectedIds[0]);
       if (obj && !obj.locked) {
@@ -364,11 +365,15 @@ class ComicCreatorApp {
         obj.x = Math.round(targetPanel.x + (targetPanel.w - obj.w) / 2);
         obj.y = Math.round(targetPanel.y + (targetPanel.h - obj.h) / 2);
       } else {
-        const scale = Math.min((targetPanel.w * 0.85) / obj.w, (targetPanel.h * 0.88) / obj.h, 1.4);
+        const scale = Math.min((targetPanel.w * 0.84) / obj.w, (targetPanel.h * 0.86) / obj.h, 1.4);
         obj.w = Math.round(obj.w * scale);
         obj.h = Math.round(obj.h * scale);
         obj.x = Math.round(targetPanel.x + (targetPanel.w - obj.w) / 2);
-        obj.y = Math.round(targetPanel.y + targetPanel.h - obj.h);
+        if (this.projectManager.isEllipsePanel(targetPanel)) {
+          obj.y = Math.round(targetPanel.y + (targetPanel.h - obj.h) / 2);
+        } else {
+          obj.y = Math.round(targetPanel.y + targetPanel.h - obj.h);
+        }
       }
     }
 
@@ -443,9 +448,11 @@ class ComicCreatorApp {
 
   addSfx(presetId, x = null, y = null, explicitPanel = null) {
     const targetPanel = explicitPanel || (x !== null ? this.projectManager.findPanelAtPoint(x, y) : this.getActivePanel());
-    const px = x !== null ? x : (targetPanel ? targetPanel.x + Math.max(8, (targetPanel.w - 220) / 2) : 160);
-    const py = y !== null ? y : (targetPanel ? targetPanel.y + Math.max(8, (targetPanel.h - 90) / 2) : 160);
-    const obj = this.textEffectManager.createSfxObject(presetId, Math.round(px), Math.round(py));
+    const obj = this.textEffectManager.createSfxObject(presetId, 0, 0);
+    const px = x !== null ? x : (targetPanel ? targetPanel.x + Math.max(8, (targetPanel.w - obj.w) / 2) : 160);
+    const py = y !== null ? y : (targetPanel ? targetPanel.y + Math.max(8, (targetPanel.h - obj.h) / 2) : 160);
+    obj.x = Math.round(px);
+    obj.y = Math.round(py);
     obj.panelId = targetPanel ? targetPanel.id : null;
     obj.layerRole = 'effect';
     obj.overflowMode = 'clipped';
@@ -457,20 +464,24 @@ class ComicCreatorApp {
   addGfx(effectId, x = null, y = null, explicitPanel = null) {
     const ef = this.graphicEffectManager.effects.find(e => e.id === effectId);
     const targetPanel = explicitPanel || (x !== null ? this.projectManager.findPanelAtPoint(x, y) : this.getActivePanel());
-    let px = x !== null ? x : (targetPanel ? targetPanel.x + Math.max(8, (targetPanel.w - 200) / 2) : 150);
-    let py = y !== null ? y : (targetPanel ? targetPanel.y + Math.max(8, (targetPanel.h - 140) / 2) : 150);
-    const obj = this.graphicEffectManager.createGfxObject(effectId, Math.round(px), Math.round(py));
+    const obj = this.graphicEffectManager.createGfxObject(effectId, 0, 0);
 
-    // Screentone & Mood Frames automatically cover the active panel cleanly!
+    // Screentone, Khung cảm xúc & Tia tập trung tự phủ vừa khung đang chọn
     if (ef && ef.fitPanel && targetPanel) {
       obj.x = targetPanel.x;
       obj.y = targetPanel.y;
       obj.w = targetPanel.w;
       obj.h = targetPanel.h;
+    } else {
+      const px = x !== null ? x : (targetPanel ? targetPanel.x + Math.max(8, (targetPanel.w - obj.w) / 2) : 150);
+      const py = y !== null ? y : (targetPanel ? targetPanel.y + Math.max(8, (targetPanel.h - obj.h) / 2) : 150);
+      obj.x = Math.round(px);
+      obj.y = Math.round(py);
     }
 
     obj.panelId = targetPanel ? targetPanel.id : null;
-    obj.layerRole = 'effect';
+    // Screentone & Cảm xúc mặc định nằm dưới nhân vật (bg-effect); hiệu ứng khác nằm trên nhân vật (effect)
+    obj.layerRole = (ef && ef.defaultRole) ? ef.defaultRole : 'effect';
     obj.overflowMode = 'clipped';
     this.projectManager.addObject(obj);
     this.selectObjects([obj.id]);
@@ -541,30 +552,127 @@ class ComicCreatorApp {
   }
 
   // ============================================================================
-  // HƯỚNG DẪN SỬ DỤNG ĐẦY ĐỦ (ĐÃ CẬP NHẬT TOÀN BỘ TÍNH NĂNG MỚI & ĐỊNH DẠNG .LCP)
+  // HỘP THOẠI ĐÓNG GÓI TỆP DỰ ÁN .LCP (ỔN ĐỊNH TRÊN CẢ WEB & MOBILE)
+  // ============================================================================
+  _scheduleRevokeLcpUrl(url) {
+    if (!url) return;
+    setTimeout(() => {
+      try { URL.revokeObjectURL(url); } catch (_) {}
+    }, 60000);
+  }
+
+  openExportLcpModal() {
+    const proj = this.projectManager.project;
+    const pageCount = (proj.pages || []).length;
+    const assetCount = this.assetManager.assets.length;
+
+    const bodyHtml = `
+      <div class="prop-row single">
+        <div class="field">
+          <label>Tên tệp dự án (.lcp – Lathedo Comic Project)</label>
+          <input id="lcp-filename" type="text" value="${this.uiManager.esc(proj.name || 'TruyenTranh')}" placeholder="Nhập tên dự án..." />
+        </div>
+      </div>
+      <p style="font-size:12px;color:var(--text-2);line-height:1.55;">
+        Bao gồm <b>${pageCount} trang</b>, <b>${assetCount} hình ảnh</b>, kịch bản và các mẫu cá nhân. Định dạng chuẩn duy nhất <code>.lcp</code>.
+      </p>
+      <div id="lcp-download-slot"></div>`;
+
+    this.uiManager.openModal(
+      'Đóng gói tệp dự án .lcp',
+      bodyHtml,
+      [
+        {
+          label: 'Đóng',
+          onClick: () => {
+            this._scheduleRevokeLcpUrl(this._lastLcpUrl);
+            this._lastLcpUrl = null;
+            this.uiManager.closeModal();
+          }
+        },
+        {
+          label: 'Đóng gói & Tải .lcp',
+          primary: true,
+          onClick: () => {
+            const inputEl = document.getElementById('lcp-filename');
+            const fname = (inputEl ? inputEl.value.trim() : '') || proj.name || 'TruyenTranh';
+            proj.name = fname;
+            try {
+              if (this._lastLcpUrl) this._scheduleRevokeLcpUrl(this._lastLcpUrl);
+              // Đóng gói & kích hoạt tải đồng bộ trong thao tác bấm để trình duyệt mobile không chặn
+              const pkg = this.exportManager.exportLcp(fname, { keepUrl: true });
+              this._lastLcpUrl = pkg.url;
+
+              const sizeLabel = pkg.size >= 1024 * 1024
+                ? `${(pkg.size / (1024 * 1024)).toFixed(2)} MB`
+                : `${Math.max(1, Math.round(pkg.size / 1024))} KB`;
+              const canShare = this.exportManager.canShareFile(pkg.blob, pkg.filename);
+
+              const slot = document.getElementById('lcp-download-slot');
+              if (slot) {
+                slot.innerHTML = `
+                  <div class="lcp-download-ready">
+                    <p>Đã tạo tệp <b>${this.uiManager.esc(pkg.filename)}</b> (${sizeLabel}). Nếu điện thoại không tự lưu về máy, chạm nút bên dưới:</p>
+                    <div class="btn-row" style="margin-top:2px;">
+                      <a class="pill-btn primary" href="${pkg.url}" download="${this.uiManager.esc(pkg.filename)}">
+                        <span class="ms">download</span><span>Tải ${this.uiManager.esc(pkg.filename)}</span>
+                      </a>
+                      ${canShare ? `<button type="button" class="pill-btn" id="btn-share-lcp"><span class="ms">ios_share</span><span>Chia sẻ / Lưu vào Tệp</span></button>` : ''}
+                    </div>
+                  </div>`;
+
+                const shareBtn = slot.querySelector('#btn-share-lcp');
+                if (shareBtn) {
+                  shareBtn.onclick = async () => {
+                    try {
+                      await this.exportManager.shareBlobFile(pkg.blob, pkg.filename);
+                    } catch (err) {
+                      if (err && err.name !== 'AbortError') {
+                        this.uiManager.toast('Không thể mở hộp thoại chia sẻ, hãy bấm nút Tải trực tiếp.');
+                      }
+                    }
+                  };
+                }
+              }
+              this.uiManager.toast(`Đã đóng gói ${pkg.filename} (${sizeLabel})!`);
+            } catch (err) {
+              alert('Lỗi khi đóng gói tệp .lcp: ' + (err && err.message ? err.message : err));
+            }
+          }
+        }
+      ]
+    );
+  }
+
+  // ============================================================================
+  // HƯỚNG DẪN SỬ DỤNG ĐẦY ĐỦ
   // ============================================================================
   openGuideModal() {
+    const tplCount = this.templateManager.pageTemplates.length;
+    const shapeCount = this.templateManager.panelShapes.length;
+    const sfxCount = this.textEffectManager.presets.length;
+
     const html = `
       <div class="guide-grid">
         <div class="guide-card">
           <h4><span class="ms">auto_stories</span> Quy trình thiết kế &amp; Tệp dự án .lcp</h4>
           <ol>
-            <li><b>Bố cục &amp; Dao cắt khung:</b> Chọn 1 trong 26 mẫu ở tab <b>Mẫu trang</b>, kéo thanh trượt <b>Độ rộng rãnh khung</b> để chỉnh đều khoảng cách giữa các khung, hoặc bật <b>Cắt khung (<kbd>K</kbd>)</b> rồi kéo đường ngang/dọc/chéo để chia đôi khung kèm rãnh trắng tự động.</li>
-            <li><b>Xếp lớp &amp; Khóa nền:</b> Thêm <b>Ảnh nền → Nhân vật → Đạo cụ → Hội thoại → Hiệu ứng</b>. Bấm <b>Khóa nền (<kbd>B</kbd>)</b> để cố định lớp nền, tránh kéo nhầm khi di chuyển nhân vật.</li>
+            <li><b>Bố cục &amp; Khung đa dạng:</b> Chọn 1 trong <b>${tplCount} mẫu trang</b> (gồm Manga 4-Koma, Webtoon, Khung tròn/Oval) hoặc <b>${shapeCount} hình dạng khung</b> (Hình tròn, Elip ngang, Oval dọc, Cắt chéo...). Bật <b>Cắt khung (<kbd>K</kbd>)</b> để chia đôi bất kỳ khung nào kèm rãnh trắng tự động.</li>
+            <li><b>Phân lớp tự động &amp; Đổi thứ tự lớp:</b> <b>Screentone &amp; Cảm xúc</b> tự nằm trên Ảnh nền và dưới Nhân vật; <b>Hiệu ứng hành động</b> &amp; <b>${sfxCount} Chữ tượng thanh</b> nằm trên Nhân vật. Vào tab <b>Lớp</b> để bấm nút <b>▲ / ▼</b> hoặc <b>kéo-thả</b> đổi vị trí lớp hay chuyển sang khung khác.</li>
             <li><b>Chỉnh màu &amp; Viền nhân vật:</b> Chọn ảnh để dùng <b>Bộ lọc màu nhanh</b> (Manga Đen Trắng, Sepia, Hoàng hôn, Đêm lạnh, Sáng/Tương phản/Bão hòa) và đặt <b>Viền ảnh (px)</b> cho nhân vật nền trong suốt.</li>
-            <li><b>Bong bóng đôi &amp; Kịch bản:</b> Dán kịch bản vào tab <b>Kịch bản</b> ở cột phải để chèn thoại 1 chạm; bấm <b>+ Nối bong bóng đôi</b> để nối 2 bong bóng không có đường cắt giữa; kéo <b>chấm xanh</b> (đầu đuôi) và <b>hình thoi tím</b> (uốn cong Bézier 2 điểm).</li>
-            <li><b>Đọc thử &amp; Lưu .lcp:</b> Bấm <b>Đọc thử (<kbd>P</kbd>)</b> để xem dạng <b>Lật trang</b> hoặc <b>Webtoon cuộn dọc</b>. Bấm <b>Đóng gói .lcp</b> để lưu toàn bộ dự án (Lathedo Comic Project) kèm ảnh và kịch bản.</li>
+            <li><b>Bong bóng đôi &amp; Kịch bản:</b> Dán kịch bản vào tab <b>Kịch bản</b> để chèn thoại 1 chạm; bấm <b>+ Nối bong bóng đôi</b> để nối 2 bong bóng liền mạch; kéo <b>chấm xanh</b> (đầu đuôi) và <b>hình thoi tím</b> (uốn cong Bézier 2 điểm).</li>
+            <li><b>Đọc thử &amp; Lưu .lcp:</b> Bấm <b>Đọc thử (<kbd>P</kbd>)</b> xem dạng Lật trang hoặc Webtoon cuộn dọc. Bấm <b>Đóng gói .lcp</b> để lưu toàn bộ dự án trên cả máy tính và điện thoại.</li>
           </ol>
         </div>
 
         <div class="guide-card">
           <h4><span class="ms">layers</span> Công cụ nâng cao &amp; Quản lý Tài nguyên</h4>
           <ul>
-            <li><b>Hiển thị khung &amp; Đè khung khác:</b> Chọn <i>Trong khung</i>, <i>Tràn 1 cạnh</i>, <i>Tràn 2 cạnh</i> hoặc <i>Tràn toàn bộ</i>. Tắt <b>Đè khung khác</b> để chỉ tràn ra rãnh trắng, bật <b>Đè khung khác</b> để nhân vật vươn đè sang khung kế bên.</li>
-            <li><b>Bút hút màu (<kbd>I</kbd>):</b> Bấm biểu tượng hút màu ở thanh công cụ hoặc cạnh ô chọn màu để lấy màu trực tiếp từ ảnh nền/nhân vật, tô đồng bộ bảng màu cho bong bóng và chữ.</li>
-            <li><b>Screentone &amp; Khung cảm xúc:</b> Vào tab <b>Hiệu ứng</b> → nhóm <b>Screentone &amp; Cảm xúc</b> (Chấm bi Halftone, Sọc chéo, Tối góc kịch tính, Khung mờ hồi tưởng, Lung linh Shoujo) tự phủ vừa khung đang chọn.</li>
-            <li><b>Nén PNG &amp; Dọn ảnh thừa:</b> Khi nhập ảnh PNG lớn hơn <b>2MB</b>, hệ thống tự nén sang WebP sắc nét giữ trong suốt. Bấm biểu tượng <b>chổi quét</b> trong thư viện ảnh để xóa các ảnh không dùng trong dự án, giúp tệp <code>.lcp</code> luôn gọn nhẹ.</li>
-            <li><b>Co giãn thông minh:</b> Kéo <b>4 góc viền vàng</b> luôn giữ nguyên tỷ lệ gốc; kéo <b>4 cạnh viền xanh</b> để kéo giãn độc lập chiều rộng hoặc chiều cao.</li>
+            <li><b>Hiển thị khung &amp; Đè khung khác:</b> Chọn <i>Trong khung</i>, <i>Tràn 1–2 cạnh</i> hoặc <i>Tràn toàn bộ</i> (hỗ trợ cả khung tròn/elip/oval). Bật/tắt <b>Đè khung khác</b> để kiểm soát vùng nhân vật vươn ra ngoài.</li>
+            <li><b>Khóa nền (<kbd>B</kbd>) &amp; Hút màu (<kbd>I</kbd>):</b> Khóa nhanh lớp ảnh nền để không kéo nhầm khi chỉnh nhân vật; dùng bút hút màu để lấy màu trực tiếp trên trang vẽ.</li>
+            <li><b>Di chuyển nhân vật trong khung cắt:</b> Chỉ cần chọn nhân vật (trực tiếp hoặc trong tab Lớp) rồi kéo tại phần thân bên trong để căn lại vị trí ngay cả khi phần lớn nhân vật nằm ngoài mép cắt.</li>
+            <li><b>Nén PNG &amp; Dọn ảnh thừa:</b> Ảnh PNG lớn hơn <b>2MB</b> tự nén sang WebP giữ trong suốt. Bấm biểu tượng <b>chổi quét</b> trong thư viện ảnh để xóa ảnh không dùng, giúp tệp <code>.lcp</code> gọn nhẹ.</li>
+            <li><b>Co giãn thông minh:</b> Kéo <b>4 góc viền vàng</b> luôn giữ tỷ lệ gốc; kéo <b>4 cạnh viền xanh</b> để giãn độc lập chiều rộng hoặc chiều cao.</li>
           </ul>
         </div>
       </div>
@@ -675,9 +783,9 @@ class ComicCreatorApp {
     const pages = this.projectManager.project.pages || [];
     if (!pages.length) return;
     this._readerState = {
-      mode: initialMode, // 'flip' | 'webtoon'
+      mode: initialMode,
       pageIndex: this.projectManager.currentPageIndex || 0,
-      widthMode: 'desktop', // 'mobile' (420px) | 'desktop' (740px)
+      widthMode: 'desktop',
       seamless: true
     };
     this._renderReaderModal();
@@ -800,6 +908,11 @@ class ComicCreatorApp {
     document.getElementById('file-project-input').onchange = async (e) => {
       const file = e.target.files[0];
       if (!file) return;
+      if (/\.comicproj$/i.test(file.name)) {
+        this.uiManager.toast('Định dạng .comicproj đã ngừng hỗ trợ. Vui lòng sử dụng tệp .lcp.');
+        e.target.value = '';
+        return;
+      }
       try {
         const proj = await this.exportManager.importLcp(file);
         this.projectManager.project = proj;
@@ -824,23 +937,15 @@ class ComicCreatorApp {
       this.uiManager.toast('Đã lưu dự án vào bộ nhớ ngoại tuyến.');
     };
 
-    document.getElementById('btn-save-as').onclick = async () => {
-      const name = prompt('Đặt tên tệp dự án (.lcp - Lathedo Comic Project):', this.projectManager.project.name || 'TruyenTranh');
-      if (!name) return;
-      this.projectManager.project.name = name.trim();
-      await this.exportManager.exportLcp();
-      this.uiManager.toast('Đã đóng gói dự án thành tệp .lcp!');
-    };
+    document.getElementById('btn-save-as').onclick = () => this.openExportLcpModal();
 
     document.getElementById('btn-undo').onclick = () => this.undo();
     document.getElementById('btn-redo').onclick = () => this.redo();
 
-    // New Pro Tools in Canvas Floating Bar
     document.getElementById('btn-knife-mode').onclick = () => this.toggleKnifeMode();
     document.getElementById('btn-lock-bg').onclick = () => this.toggleLockBackgrounds();
     document.getElementById('btn-eyedropper').onclick = () => this.toggleEyedropper();
 
-    // Floating Canvas Nav Dock (Pan Mode + Zoom)
     document.getElementById('btn-pan-mode').onclick = () => this.togglePanMode();
     document.getElementById('btn-zoom-in').onclick = () => {
       this.renderEngine.zoom = Math.min(4, this.renderEngine.zoom * 1.15);
@@ -998,7 +1103,6 @@ class ComicCreatorApp {
         return;
       }
 
-      // Reader Modal Arrow Navigation
       if (modalOpen && this._readerState && this._readerState.mode === 'flip') {
         if (e.key === 'ArrowLeft' && this._readerState.pageIndex > 0) {
           e.preventDefault();
@@ -1017,6 +1121,8 @@ class ComicCreatorApp {
       if (e.key === 'Escape') {
         if (modalOpen) {
           this._readerState = null;
+          this._scheduleRevokeLcpUrl(this._lastLcpUrl);
+          this._lastLcpUrl = null;
           this.uiManager.closeModal();
         } else if (this.renderEngine.editingTextObj) {
           this.renderEngine.closeInlineEditor();
@@ -1048,7 +1154,7 @@ class ComicCreatorApp {
         this.redo();
       } else if (mod && e.shiftKey && key === 's') {
         e.preventDefault();
-        document.getElementById('btn-save-as').click();
+        this.openExportLcpModal();
       } else if (mod && key === 's') {
         e.preventDefault();
         document.getElementById('btn-save').click();
@@ -1085,14 +1191,16 @@ class ComicCreatorApp {
       } else if (e.key === ']') {
         if (this.selectedIds.length === 1) {
           e.preventDefault();
-          this.projectManager.reorderLayer(this.selectedIds[0], mod ? 'front' : 'forward');
-          this.commitChange('Đưa lớp lên');
+          if (this.projectManager.reorderLayer(this.selectedIds[0], mod ? 'front' : 'forward')) {
+            this.commitChange('Đưa lớp lên');
+          }
         }
       } else if (e.key === '[') {
         if (this.selectedIds.length === 1) {
           e.preventDefault();
-          this.projectManager.reorderLayer(this.selectedIds[0], mod ? 'back' : 'backward');
-          this.commitChange('Đưa lớp xuống');
+          if (this.projectManager.reorderLayer(this.selectedIds[0], mod ? 'back' : 'backward')) {
+            this.commitChange('Đưa lớp xuống');
+          }
         }
       } else if (!mod && key === 'l') {
         if (this.selectedIds.length) {
