@@ -1,5 +1,5 @@
 /**
- * BubbleManager – 24 kiểu bong bóng hội thoại & khung dẫn chuyện vector (100% Tiếng Việt).
+ * BubbleManager – 24 kiểu bong bóng hội thoại vector, hỗ trợ Đuôi cong Bézier 2 điểm & Bong bóng đôi (Connected Bubbles).
  */
 class BubbleManager {
   constructor() {
@@ -70,20 +70,31 @@ class BubbleManager {
       padding: 14,
       hasTail: !isNarr,
       tailType: st.tailType || 'pointer',
-      tailX: w * 0.25,
-      tailY: h + 44,
-      tailBaseX: w * 0.38,
-      tailCurve: 18
+      tailX: Math.round(w * 0.25),
+      tailY: Math.round(h + 44),
+      tailBaseX: Math.round(w * 0.42),
+      tailCurve: 18,
+      tailCtrlX: null,
+      tailCtrlY: null,
+      bubbleChainId: null
     };
   }
 
-  buildBubbleSvgParts(obj) {
-    const { w, h, bubbleStyle, fill, borderColor, borderWidth, borderStyle, hasTail, tailType } = obj;
-    const dash = borderStyle === 'dashed' ? 'stroke-dasharray="7 5"' :
-                 borderStyle === 'dotted' ? 'stroke-dasharray="2 4"' : '';
-    const strokeAttrs = `fill="${fill}" stroke="${borderColor}" stroke-width="${borderWidth}" stroke-linejoin="round" ${dash}`;
+  getTailControlPoint(obj) {
+    const w = obj.w || 200;
+    const h = obj.h || 100;
+    const bx = obj.tailBaseX ?? w * 0.42;
+    const by = h / 2;
+    const tx = obj.tailX ?? w * 0.25;
+    const ty = obj.tailY ?? h + 42;
+    const curve = obj.tailCurve ?? 16;
+    const cx = obj.tailCtrlX !== null && obj.tailCtrlX !== undefined ? obj.tailCtrlX : (bx + tx) / 2 + curve;
+    const cy = obj.tailCtrlY !== null && obj.tailCtrlY !== undefined ? obj.tailCtrlY : (by + ty) / 2;
+    return { bx, by, tx, ty, cx, cy };
+  }
 
-    let bodyMarkup = '';
+  _buildBodyOnly(obj, attrs) {
+    const { w, h, bubbleStyle } = obj;
     const cx = w / 2, cy = h / 2, rx = w / 2, ry = h / 2;
 
     if (['shout', 'angry', 'surprise', 'shock', 'distorted'].includes(bubbleStyle)) {
@@ -94,7 +105,7 @@ class BubbleManager {
         const mult = i % 2 === 0 ? 1.05 : (bubbleStyle === 'shock' ? 0.72 : 0.8);
         pts.push(`${(cx + Math.cos(ang) * rx * mult).toFixed(1)},${(cy + Math.sin(ang) * ry * mult).toFixed(1)}`);
       }
-      bodyMarkup = `<polygon points="${pts.join(' ')}" ${strokeAttrs} />`;
+      return `<polygon points="${pts.join(' ')}" ${attrs} />`;
     } else if (bubbleStyle === 'thought-cloud' || bubbleStyle === 'crying') {
       const bumps = 12;
       let d = '';
@@ -111,52 +122,129 @@ class BubbleManager {
         d += (i === 0 ? `M ${x1.toFixed(1)} ${y1.toFixed(1)} ` : '') +
              `Q ${xm.toFixed(1)} ${ym.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)} `;
       }
-      bodyMarkup = `<path d="${d} Z" ${strokeAttrs} />`;
+      return `<path d="${d} Z" ${attrs} />`;
     } else if (['rect', 'narration-box', 'caption-box', 'inner-mono', 'location-cap', 'time-cap', 'electronic'].includes(bubbleStyle)) {
       const r = bubbleStyle === 'electronic' ? 4 : 2;
-      bodyMarkup = `<rect x="0" y="0" width="${w}" height="${h}" rx="${r}" ${strokeAttrs} />`;
+      return `<rect x="0" y="0" width="${w}" height="${h}" rx="${r}" ${attrs} />`;
     } else if (['rounded', 'compact', 'radio', 'telephone', 'broken'].includes(bubbleStyle)) {
       const r = Math.min(w, h) * 0.24;
-      bodyMarkup = `<rect x="0" y="0" width="${w}" height="${h}" rx="${r}" ${strokeAttrs} />`;
-    } else {
-      bodyMarkup = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" ${strokeAttrs} />`;
+      return `<rect x="0" y="0" width="${w}" height="${h}" rx="${r}" ${attrs} />`;
+    }
+    return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" ${attrs} />`;
+  }
+
+  _buildTailOnly(obj, attrs) {
+    if (!obj.hasTail) return '';
+    const { w, bubbleStyle, tailType } = obj;
+    const { bx, by, tx, ty, cx, cy } = this.getTailControlPoint(obj);
+
+    if (tailType === 'dots' || bubbleStyle === 'thought-cloud' || bubbleStyle === 'thought-dots') {
+      const steps = [0.52, 0.74, 0.94];
+      const radii = [8, 5.5, 3.5];
+      return steps.map((t, i) => {
+        const mt = 1 - t;
+        const px = mt * mt * bx + 2 * mt * t * cx + t * t * tx;
+        const py = mt * mt * by + 2 * mt * t * cy + t * t * ty;
+        return `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${radii[i]}" ${attrs} />`;
+      }).join('');
+    } else if (tailType === 'bolt') {
+      const mx1 = bx + (cx - bx) * 0.8 + 10;
+      const my1 = by + (cy - by) * 0.8 - 6;
+      const mx2 = cx + (tx - cx) * 0.45 - 10;
+      const my2 = cy + (ty - cy) * 0.45 + 4;
+      const d = `M ${bx - 9} ${by} L ${mx1.toFixed(1)} ${my1.toFixed(1)} L ${mx2.toFixed(1)} ${my2.toFixed(1)} L ${tx.toFixed(1)} ${ty.toFixed(1)} L ${(mx2 + 8).toFixed(1)} ${(my2 + 4).toFixed(1)} L ${(mx1 + 7).toFixed(1)} ${(my1 - 4).toFixed(1)} L ${bx + 9} ${by} Z`;
+      return `<path d="${d}" ${attrs} />`;
     }
 
-    let tailMarkup = '';
-    if (hasTail) {
-      const tx = obj.tailX ?? w * 0.25;
-      const ty = obj.tailY ?? h + 42;
-      const bx = obj.tailBaseX ?? w * 0.42;
-      const by = cy;
-      const curve = obj.tailCurve ?? 16;
+    // 2-Point Smooth Bézier Tail with perpendicular width at base and tapered curve
+    const dx = tx - bx;
+    const dy = ty - by;
+    const len = Math.max(1, Math.hypot(dx, dy));
+    const nx = -dy / len;
+    const ny = dx / len;
+    const spread = Math.max(10, Math.min(22, w * 0.1));
 
-      if (tailType === 'dots' || bubbleStyle === 'thought-cloud' || bubbleStyle === 'thought-dots') {
-        const steps = [0.58, 0.78, 0.96];
-        const radii = [8, 5.5, 3.5];
-        tailMarkup = steps.map((t, i) => {
-          const px = bx + (tx - bx) * t;
-          const py = by + (ty - by) * t;
-          return `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${radii[i]}" ${strokeAttrs} />`;
-        }).join('');
-      } else if (tailType === 'bolt') {
-        const mx1 = bx + (tx - bx) * 0.45 + 10;
-        const my1 = by + (ty - by) * 0.45 - 6;
-        const mx2 = bx + (tx - bx) * 0.65 - 10;
-        const my2 = by + (ty - by) * 0.65 + 4;
-        const d = `M ${bx - 9} ${by} L ${mx1} ${my1} L ${mx2} ${my2} L ${tx} ${ty} L ${mx2 + 8} ${my2 + 4} L ${mx1 + 7} ${my1 - 4} L ${bx + 9} ${by} Z`;
-        tailMarkup = `<path d="${d}" ${strokeAttrs} />`;
-      } else {
-        const spread = Math.max(10, Math.min(22, w * 0.1));
-        const c1x = (bx - spread + tx) / 2 + curve;
-        const c1y = (by + ty) / 2;
-        const c2x = (bx + spread + tx) / 2 + curve * 0.5;
-        const c2y = (by + ty) / 2;
-        const d = `M ${(bx - spread).toFixed(1)} ${by.toFixed(1)} Q ${c1x.toFixed(1)} ${c1y.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)} Q ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${(bx + spread).toFixed(1)} ${by.toFixed(1)} Z`;
-        tailMarkup = `<path d="${d}" ${strokeAttrs} />`;
-      }
+    const b1x = bx + nx * spread;
+    const b1y = by + ny * spread;
+    const b2x = bx - nx * spread;
+    const b2y = by - ny * spread;
+    const c1x = cx + nx * (spread * 0.35);
+    const c1y = cy + ny * (spread * 0.35);
+    const c2x = cx - nx * (spread * 0.35);
+    const c2y = cy - ny * (spread * 0.35);
+
+    const d = `M ${b1x.toFixed(1)} ${b1y.toFixed(1)} Q ${c1x.toFixed(1)} ${c1y.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)} Q ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${b2x.toFixed(1)} ${b2y.toFixed(1)} Z`;
+    return `<path d="${d}" ${attrs} />`;
+  }
+
+  /**
+   * Smooth hourglass neck connecting two bubbles in a Connected Bubble chain (in global page coordinates)
+   */
+  buildConnectionBridge(b1, b2, attrs) {
+    const x1 = b1.x + b1.w / 2;
+    const y1 = b1.y + b1.h / 2;
+    const x2 = b2.x + b2.w / 2;
+    const y2 = b2.y + b2.h / 2;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const dist = Math.max(1, Math.hypot(dx, dy));
+    const nx = -dy / dist;
+    const ny = dx / dist;
+
+    const neckEnd = Math.max(14, Math.min(28, Math.min(b1.w, b1.h, b2.w, b2.h) * 0.24));
+    const neckMid = neckEnd * 0.56;
+    const mx = (x1 + x2) / 2;
+    const my = (y1 + y2) / 2;
+
+    const p1x = x1 + nx * neckEnd, p1y = y1 + ny * neckEnd;
+    const p2x = x2 + nx * neckEnd, p2y = y2 + ny * neckEnd;
+    const p3x = x2 - nx * neckEnd, p3y = y2 - ny * neckEnd;
+    const p4x = x1 - nx * neckEnd, p4y = y1 - ny * neckEnd;
+    const cm1x = mx + nx * neckMid, cm1y = my + ny * neckMid;
+    const cm2x = mx - nx * neckMid, cm2y = my - ny * neckMid;
+
+    const d = `M ${p1x.toFixed(1)} ${p1y.toFixed(1)} Q ${cm1x.toFixed(1)} ${cm1y.toFixed(1)} ${p2x.toFixed(1)} ${p2y.toFixed(1)} ` +
+              `L ${p3x.toFixed(1)} ${p3y.toFixed(1)} Q ${cm2x.toFixed(1)} ${cm2y.toFixed(1)} ${p4x.toFixed(1)} ${p4y.toFixed(1)} Z`;
+    return `<path d="${d}" ${attrs} />`;
+  }
+
+  buildBubbleSvgParts(obj, mode = 'full') {
+    const { fill, borderColor, borderWidth, borderStyle } = obj;
+    const dash = borderStyle === 'dashed' ? 'stroke-dasharray="7 5"' :
+                 borderStyle === 'dotted' ? 'stroke-dasharray="2 4"' : '';
+
+    if (mode === 'stroke-only') {
+      const bw = (borderWidth ?? 2.5) * 2;
+      const strokeAttrs = `fill="none" stroke="${borderColor}" stroke-width="${bw}" stroke-linejoin="round" ${dash}`;
+      return {
+        bodyMarkup: this._buildBodyOnly(obj, strokeAttrs),
+        tailMarkup: this._buildTailOnly(obj, strokeAttrs)
+      };
+    }
+    if (mode === 'fill-only') {
+      const fillAttrs = `fill="${fill}" stroke="none"`;
+      return {
+        bodyMarkup: this._buildBodyOnly(obj, fillAttrs),
+        tailMarkup: this._buildTailOnly(obj, fillAttrs)
+      };
     }
 
-    return { bodyMarkup, tailMarkup };
+    // Standard single-bubble 2-pass (eliminates tail-to-body interior seam too!)
+    const bw = borderWidth ?? 2.5;
+    if (obj.hasTail && obj.tailType !== 'dots' && obj.bubbleStyle !== 'thought-cloud' && obj.bubbleStyle !== 'thought-dots' && bw > 0) {
+      const outerAttrs = `fill="${fill}" stroke="${borderColor}" stroke-width="${bw}" stroke-linejoin="round" ${dash}`;
+      const innerFillAttrs = `fill="${fill}" stroke="none"`;
+      return {
+        tailMarkup: this._buildTailOnly(obj, outerAttrs),
+        bodyMarkup: this._buildBodyOnly(obj, outerAttrs) + this._buildTailOnly(obj, innerFillAttrs) + this._buildBodyOnly(obj, innerFillAttrs)
+      };
+    }
+
+    const strokeAttrs = `fill="${fill}" stroke="${borderColor}" stroke-width="${bw}" stroke-linejoin="round" ${dash}`;
+    return {
+      bodyMarkup: this._buildBodyOnly(obj, strokeAttrs),
+      tailMarkup: this._buildTailOnly(obj, strokeAttrs)
+    };
   }
 
   renderThumbSvg(style) {
