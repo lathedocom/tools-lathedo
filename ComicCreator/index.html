@@ -29,14 +29,14 @@
           <button class="pill-btn" id="btn-new" title="Tạo dự án mới (Ctrl+Alt+N)">
             <span class="ms">note_add</span><span class="btn-label">Mới</span>
           </button>
-          <button class="pill-btn" id="btn-open" title="Mở tệp .comicproj (Ctrl+O)">
+          <button class="pill-btn" id="btn-open" title="Mở tệp dự án .lcp (Ctrl+O)">
             <span class="ms">folder_open</span><span class="btn-label">Mở</span>
           </button>
           <button class="pill-btn" id="btn-save" title="Lưu cục bộ (Ctrl+S)">
             <span class="ms">save</span><span class="btn-label">Lưu</span>
           </button>
-          <button class="pill-btn" id="btn-save-as" title="Đóng gói tệp .comicproj (Ctrl+Shift+S)">
-            <span class="ms">archive</span><span class="btn-label">Đóng gói</span>
+          <button class="pill-btn" id="btn-save-as" title="Đóng gói tệp dự án .lcp (Ctrl+Shift+S)">
+            <span class="ms">archive</span><span class="btn-label">Đóng gói .lcp</span>
           </button>
         </div>
 
@@ -56,13 +56,13 @@
         <button class="pill-btn" id="btn-guide" title="Hướng dẫn sử dụng &amp; Phím tắt (F1 hoặc ?)">
           <span class="ms">help</span><span class="btn-label">Hướng dẫn</span>
         </button>
-        <button class="pill-btn" id="btn-preview" title="Xem trước toàn trang (P)">
-          <span class="ms">visibility</span><span class="btn-label">Xem trước</span>
+        <button class="pill-btn" id="btn-preview" title="Đọc thử Webtoon / Lật trang (P)">
+          <span class="ms">visibility</span><span class="btn-label">Đọc thử</span>
         </button>
         <button class="pill-btn primary" id="btn-export" title="Xuất PNG / JPEG / PDF / ZIP (Ctrl+E)">
           <span class="ms">download</span><span class="btn-label">Xuất bản</span>
         </button>
-        <button class="icon-btn tablet-only" id="btn-toggle-right" title="Thuộc tính &amp; Lớp">
+        <button class="icon-btn tablet-only" id="btn-toggle-right" title="Thuộc tính, Lớp &amp; Kịch bản">
           <span class="ms">tune</span>
         </button>
       </div>
@@ -99,7 +99,7 @@
           <button class="tab-btn" data-tab="sfx" title="Chữ tượng thanh">
             <span class="ms">campaign</span><span>Âm thanh</span>
           </button>
-          <button class="tab-btn" data-tab="gfx" title="Hiệu ứng đồ họa">
+          <button class="tab-btn" data-tab="gfx" title="Hiệu ứng đồ họa &amp; Screentone">
             <span class="ms">auto_awesome</span><span>Hiệu ứng</span>
           </button>
           <button class="tab-btn" data-tab="my-templates" title="Mẫu của tôi">
@@ -128,6 +128,19 @@
             <span class="ms">filter_center_focus</span>
             <select id="active-panel-select"></select>
           </div>
+
+          <div class="floating-tools-group">
+            <button class="mini-btn" id="btn-knife-mode" title="Dao cắt đôi khung thành 2 phần kèm rãnh trắng (Phím K, giữ Shift để cắt thẳng)">
+              <span class="ms">content_cut</span><span class="tool-lbl">Cắt khung</span>
+            </button>
+            <button class="mini-btn" id="btn-lock-bg" title="Khóa / Mở khóa nhanh toàn bộ lớp Ảnh nền trong khung (Phím B)">
+              <span class="ms">wallpaper</span><span class="tool-lbl">Khóa nền</span>
+            </button>
+            <button class="mini-btn" id="btn-eyedropper" title="Hút màu từ trang vẽ để tô màu bong bóng / chữ (Phím I)">
+              <span class="ms">colorize</span><span class="tool-lbl">Hút màu</span>
+            </button>
+          </div>
+
           <span id="selection-badge" class="badge muted">Chưa chọn đối tượng</span>
           <div class="floating-actions">
             <button class="icon-btn sm" id="btn-group" title="Nhóm đối tượng (Ctrl+G)">
@@ -151,6 +164,15 @@
             <div id="inline-text-editor" class="inline-text-editor hidden" contenteditable="true" spellcheck="false"></div>
           </div>
 
+          <!-- THÔNG BÁO CHẾ ĐỘ CÔNG CỤ ĐANG BẬT -->
+          <div id="canvas-mode-banner" class="canvas-mode-banner hidden"></div>
+
+          <!-- KÍNH LÚP HÚT MÀU -->
+          <div id="eyedropper-loupe" class="eyedropper-loupe hidden">
+            <span class="loupe-swatch" id="loupe-swatch"></span>
+            <span class="loupe-hex" id="loupe-hex">#FFFFFF</span>
+          </div>
+
           <!-- CỤM ĐIỀU KHIỂN KÉO & THU PHÓNG TRANG (CẢ WEB & MOBILE) -->
           <div class="canvas-nav-dock" id="canvas-nav-dock">
             <button class="icon-btn sm" id="btn-pan-mode" title="Bật/tắt chế độ kéo di chuyển trang (Phím M hoặc giữ Space)">
@@ -168,7 +190,7 @@
         </div>
       </main>
 
-      <!-- THANH BÊN PHẢI: THUỘC TÍNH & QUẢN LÝ LỚP -->
+      <!-- THANH BÊN PHẢI: THUỘC TÍNH, LỚP & KỊCH BẢN -->
       <aside class="sidebar right-sidebar" id="right-sidebar">
         <div class="right-mode-tabs">
           <button class="right-tab active" data-right-tab="properties">
@@ -177,10 +199,14 @@
           <button class="right-tab" data-right-tab="layers">
             <span class="ms">layers</span><span>Lớp</span>
           </button>
+          <button class="right-tab" data-right-tab="script">
+            <span class="ms">description</span><span>Kịch bản</span>
+          </button>
         </div>
 
         <div class="right-panel-content" id="properties-panel"></div>
         <div class="right-panel-content hidden" id="layers-panel"></div>
+        <div class="right-panel-content hidden" id="script-panel"></div>
       </aside>
     </div>
 
@@ -219,18 +245,18 @@
       <button class="mob-nav-btn" data-mob="layers">
         <span class="ms">layers</span><span>Lớp</span>
       </button>
+      <button class="mob-nav-btn" data-mob="script">
+        <span class="ms">description</span><span>Kịch bản</span>
+      </button>
       <button class="mob-nav-btn" data-mob="pages">
         <span class="ms">view_carousel</span><span>Trang</span>
-      </button>
-      <button class="mob-nav-btn" data-mob="pan">
-        <span class="ms">pan_tool</span><span>Kéo trang</span>
       </button>
     </nav>
   </div>
 
   <!-- INPUT TỆP ẨN -->
   <input type="file" id="file-asset-input" accept="image/png,image/jpeg,image/webp,image/svg+xml" multiple hidden />
-  <input type="file" id="file-project-input" accept=".comicproj,.zip" hidden />
+  <input type="file" id="file-project-input" accept=".lcp,.comicproj,.zip" hidden />
   <input type="file" id="file-replace-image" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden />
   <input type="file" id="file-import-templates" accept=".json" hidden />
 
