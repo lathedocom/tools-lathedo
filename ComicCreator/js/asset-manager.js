@@ -1,7 +1,8 @@
 /**
  * AssetManager – Offline image asset library (PNG, JPEG, WebP, SVG) backed by IndexedDB.
  * Features:
- *   - Lightweight GPU-friendly Blob URLs (preview <= 900px, thumb <= 180px) while exports retain full quality
+ *   - Batched GPU-friendly Blob URL generation (preview <= 900px, thumb <= 180px) for mobile stability
+ *   - Explicit canvas memory release after toBlob() to prevent mobile tab crashes
  *   - Auto-compression for large PNG files (> 2MB) into high-quality WebP preserving transparency
  *   - Unused asset detector & cleanup to keep .lcp project files compact
  */
@@ -10,13 +11,19 @@ class AssetManager {
     this.storage = storage;
     this.assets = []; // { id, name, category, mime, width, height, size, dataUrl, createdAt }
     this.urlCache = new Map(); // id -> { previewUrl, thumbUrl }
+    this._pendingUrlTasks = new Map(); // id -> Promise
     this.autoCompressLargePng = true;
     this.compressThresholdBytes = 2 * 1024 * 1024; // 2 MB
   }
 
   async loadAll() {
     this.assets = await this.storage.getAllAssets();
-    await Promise.all(this.assets.map(a => this._ensureCachedUrls(a)));
+    // Xử lý theo lô nhỏ (4 ảnh/lần) để tránh quá tải RAM & Canvas trên thiết bị di động
+    const batchSize = 4;
+    for (let i = 0; i < this.assets.length; i += batchSize) {
+      const batch = this.assets.slice(i, i + batchSize);
+      await Promise.all(batch.map(a => this._ensureCachedUrls(a)));
+    }
     return this.assets;
   }
 
@@ -44,7 +51,32 @@ class AssetManager {
     return persisted;
   }
 
+  _releaseCanvas(canvas) {
+    if (!canvas) return;
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+
+  _dataUrlToBlob(dataUrl, fallbackMime = 'image/png') {
+    const str = String(dataUrl || '');
+    const commaIdx = str.indexOf(',');
+    if (commaIdx === -1) return null;
+    const header = str.slice(0, commaIdx);
+    const body = str.slice(commaIdx + 1);
+    const mimeMatch = header.match(/data:([^;]+)/i);
+    const mime = mimeMatch ? mimeMatch[1] : fallbackMime;
+
+    if (header.includes(';base64')) {
+      const bin = atob(body);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Blob([bytes], { type: mime });
+    }
+    return new Blob([decodeURIComponent(body)], { type: mime });
+  }
+
   async _compressPngToWebp(dataUrl, dims) {
+    let canvas = null;
     try {
       const img = await new Promise((resolve, reject) => {
         const i = new Image();
@@ -52,13 +84,15 @@ class AssetManager {
         i.onerror = reject;
         i.src = dataUrl;
       });
-      const canvas = document.createElement('canvas');
+      canvas = document.createElement('canvas');
       canvas.width = img.naturalWidth || dims.width || 300;
       canvas.height = img.naturalHeight || dims.height || 300;
       const ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
       const webpBlob = await new Promise(res => canvas.toBlob(res, 'image/webp', 0.92));
+      this._releaseCanvas(canvas);
+      canvas = null;
       if (!webpBlob || webpBlob.type !== 'image/webp') return null;
 
       const webpDataUrl = await new Promise((resolve, reject) => {
@@ -69,6 +103,7 @@ class AssetManager {
       });
       return { dataUrl: webpDataUrl, size: webpBlob.size, mime: 'image/webp' };
     } catch (_) {
+      this._releaseCanvas(canvas);
       return null;
     }
   }
@@ -235,47 +270,58 @@ class AssetManager {
 
   async _ensureCachedUrls(asset) {
     if (!asset || !asset.dataUrl || this.urlCache.has(asset.id)) return;
-    try {
-      if (asset.mime === 'image/svg+xml' || asset.dataUrl.startsWith('data:image/svg')) {
-        const blob = await (await fetch(asset.dataUrl)).blob();
-        const url = URL.createObjectURL(blob);
-        this.urlCache.set(asset.id, { previewUrl: url, thumbUrl: url });
-        return;
-      }
-
-      const img = await new Promise((resolve, reject) => {
-        const i = new Image();
-        i.onload = () => resolve(i);
-        i.onerror = reject;
-        i.src = asset.dataUrl;
-      });
-
-      const makeScaledBlobUrl = (maxSide, quality) => new Promise((resolve) => {
-        const w = img.naturalWidth || asset.width || 300;
-        const h = img.naturalHeight || asset.height || 300;
-        const scale = Math.min(1, maxSide / Math.max(w, h));
-        const cw = Math.max(1, Math.round(w * scale));
-        const ch = Math.max(1, Math.round(h * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = cw;
-        canvas.height = ch;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, cw, ch);
-        const outMime = asset.mime === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
-        canvas.toBlob((blob) => {
-          if (blob) resolve(URL.createObjectURL(blob));
-          else resolve(asset.dataUrl);
-        }, outMime, quality);
-      });
-
-      const [previewUrl, thumbUrl] = await Promise.all([
-        makeScaledBlobUrl(900, 0.86),
-        makeScaledBlobUrl(180, 0.78)
-      ]);
-      this.urlCache.set(asset.id, { previewUrl, thumbUrl });
-    } catch (_) {
-      this.urlCache.set(asset.id, { previewUrl: asset.dataUrl, thumbUrl: asset.dataUrl });
+    if (this._pendingUrlTasks.has(asset.id)) {
+      return this._pendingUrlTasks.get(asset.id);
     }
+
+    const task = (async () => {
+      try {
+        if (asset.mime === 'image/svg+xml' || asset.dataUrl.startsWith('data:image/svg')) {
+          const blob = this._dataUrlToBlob(asset.dataUrl, 'image/svg+xml');
+          const url = blob ? URL.createObjectURL(blob) : asset.dataUrl;
+          this.urlCache.set(asset.id, { previewUrl: url, thumbUrl: url });
+          return;
+        }
+
+        const img = await new Promise((resolve, reject) => {
+          const i = new Image();
+          i.onload = () => resolve(i);
+          i.onerror = reject;
+          i.src = asset.dataUrl;
+        });
+
+        const makeScaledBlobUrl = (maxSide, quality) => new Promise((resolve) => {
+          const w = img.naturalWidth || asset.width || 300;
+          const h = img.naturalHeight || asset.height || 300;
+          const scale = Math.min(1, maxSide / Math.max(w, h));
+          const cw = Math.max(1, Math.round(w * scale));
+          const ch = Math.max(1, Math.round(h * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = cw;
+          canvas.height = ch;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, cw, ch);
+          const outMime = asset.mime === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
+          canvas.toBlob((blob) => {
+            this._releaseCanvas(canvas);
+            if (blob) resolve(URL.createObjectURL(blob));
+            else resolve(asset.dataUrl);
+          }, outMime, quality);
+        });
+
+        // Tạo tuần tự preview rồi thumb để giảm đỉnh RAM trên mobile
+        const previewUrl = await makeScaledBlobUrl(900, 0.86);
+        const thumbUrl = await makeScaledBlobUrl(180, 0.78);
+        this.urlCache.set(asset.id, { previewUrl, thumbUrl });
+      } catch (_) {
+        this.urlCache.set(asset.id, { previewUrl: asset.dataUrl, thumbUrl: asset.dataUrl });
+      } finally {
+        this._pendingUrlTasks.delete(asset.id);
+      }
+    })();
+
+    this._pendingUrlTasks.set(asset.id, task);
+    return task;
   }
 
   _fileToDataUrl(file) {
