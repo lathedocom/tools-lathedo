@@ -1,7 +1,15 @@
 (() => {
   'use strict';
   const L = (window.Lathedo = window.Lathedo || {});
+  let contourRebuildTimer = null;
 
+  function blockIfLocked(obj) {
+    if (obj && obj.locked) {
+      L.showToast('Lớp đang bị khóa, hãy mở khóa trước khi xóa');
+      return true;
+    }
+    return false;
+  }
   function exitEffectOptionsHtml(val) {
     const opts = [
       ['none', 'Không biến mất'],
@@ -18,6 +26,35 @@
 
   function fontOptionsHtml(val) {
     return L.FONTS.map((f) => `<option value='${L.escapeHtml(f.id)}' ${val === f.id ? 'selected' : ''}>${L.escapeHtml(f.label)}</option>`).join('');
+  }
+
+  function findElementByTypeId(sc, type, id) {
+    if (!sc) return null;
+    if (type === 'headline') return sc.headline || null;
+    if (type === 'image') return (sc.images || []).find((i) => i.id === id) || null;
+    if (type === 'sticker') return (sc.stickers || []).find((s) => s.id === id) || null;
+    if (type === 'highlighter') return (sc.highlighters || []).find((h) => h.id === id) || null;
+    if (type === 'counter') return (sc.counters || []).find((c) => c.id === id) || null;
+    if (type === 'chart') return (sc.charts || []).find((c) => c.id === id) || null;
+    if (type === 'node') return (sc.nodes || []).find((n) => n.id === id) || null;
+    if (type === 'circle') return (sc.circles || []).find((c) => c.id === id) || null;
+    if (type === 'subtitle') return (sc.subtitles || []).find((s) => s.id === id) || null;
+    return null;
+  }
+
+  function layerActionBtnsHtml(type, id, obj) {
+    const isHidden = !!(obj && obj.hidden);
+    const isLocked = !!(obj && obj.locked);
+    return `
+      <button data-ltype="${type}" data-lid="${id}" title="${isLocked ? 'Mở khóa lớp' : 'Khóa lớp (chống kéo nhầm)'}"
+        class="layer-lock icon-btn-xs ${isLocked ? '!bg-amber-500/25 !text-amber-300' : 'text-zinc-500 hover:text-zinc-200'}">
+        ${L.ico(isLocked ? 'lock' : 'lock_open', 'ic-xs')}
+      </button>
+      <button data-ltype="${type}" data-lid="${id}" title="${isHidden ? 'Hiện lớp' : 'Ẩn lớp'}"
+        class="layer-hide icon-btn-xs ${isHidden ? '!bg-zinc-700 !text-zinc-400' : 'text-zinc-400 hover:text-zinc-100'}">
+        ${L.ico(isHidden ? 'visibility_off' : 'visibility', 'ic-xs')}
+      </button>
+    `;
   }
 
   // Cập nhật nhãn phần tử cụ thể trên DOM mà không cần vẽ lại toàn bộ danh sách
@@ -48,6 +85,7 @@
     L.renderElementList();
     L.renderTabsUI();
     L.renderInspector();
+    if (L.renderMiniTimeline) L.renderMiniTimeline();
     L.requestRender();
   };
 
@@ -92,9 +130,9 @@
     const right = document.getElementById('rightInspector');
     const titleEl = document.getElementById('mobSheetTitle');
     const titles = {
-      scene: 'Cài đặt Cảnh & Ảnh nền',
+      scene: 'Cài đặt Cảnh & Chuyển cảnh',
       image: 'Ảnh, Cắt xé & Vòng đời',
-      red: 'Ghim, Đường nối & Khoanh đỏ',
+      red: 'Đường nối, Khoanh & Đồ họa VOX',
       text: 'Tiêu đề & Phụ đề'
     };
 
@@ -148,6 +186,10 @@
     const sy = h / L.state.height;
     const sr = Math.min(sx, sy);
     L.state.scenes.forEach((sc) => {
+      if (sc.headline && typeof sc.headline === 'object') {
+        if (typeof sc.headline.x === 'number') sc.headline.x = Math.round(sc.headline.x * sx);
+        if (typeof sc.headline.y === 'number') sc.headline.y = Math.round(sc.headline.y * sy);
+      }
       (sc.images || []).forEach((i) => {
         i.x = Math.round(i.x * sx);
         i.y = Math.round(i.y * sy);
@@ -157,6 +199,18 @@
         }
       });
       (sc.stickers || []).forEach((st) => { st.x = Math.round(st.x * sx); st.y = Math.round(st.y * sy); });
+      (sc.highlighters || []).forEach((hl) => {
+        hl.x = Math.round(hl.x * sx);
+        hl.y = Math.round(hl.y * sy);
+        hl.w = Math.max(40, Math.round((hl.w || 280) * sx));
+      });
+      (sc.counters || []).forEach((cnt) => { cnt.x = Math.round(cnt.x * sx); cnt.y = Math.round(cnt.y * sy); });
+      (sc.charts || []).forEach((ch) => {
+        ch.x = Math.round(ch.x * sx);
+        ch.y = Math.round(ch.y * sy);
+        ch.w = Math.min(w - 40, Math.max(200, Math.round((ch.w || 480) * sx)));
+        ch.h = Math.min(h - 60, Math.max(150, Math.round((ch.h || 290) * sy)));
+      });
       (sc.nodes || []).forEach((n) => { n.x = Math.round(n.x * sx); n.y = Math.round(n.y * sy); });
       (sc.circles || []).forEach((c) => { c.x = Math.round(c.x * sx); c.y = Math.round(c.y * sy); c.r = Math.max(20, Math.round((c.r || 90) * sr)); });
       (sc.subtitles || []).forEach((s) => {
@@ -187,6 +241,9 @@
     fix(sc.headline);
     (sc.images || []).forEach(fix);
     (sc.stickers || []).forEach(fix);
+    (sc.highlighters || []).forEach(fix);
+    (sc.counters || []).forEach(fix);
+    (sc.charts || []).forEach(fix);
     (sc.nodes || []).forEach(fix);
     (sc.connections || []).forEach(fix);
     (sc.circles || []).forEach(fix);
@@ -197,6 +254,9 @@
     const d = Number(sc.duration) || 5;
     const items = [
       ...(sc.images || []),
+      ...(sc.highlighters || []),
+      ...(sc.charts || []),
+      ...(sc.counters || []),
       ...(sc.stickers || []),
       ...(sc.nodes || []),
       ...(sc.circles || []),
@@ -216,6 +276,7 @@
     });
     L.commitHistory();
     L.renderInspector();
+    if (L.renderMiniTimeline) L.renderMiniTimeline();
     L.requestRender();
     L.showToast('Đã xếp kịch bản xuất hiện lần lượt');
   };
@@ -323,7 +384,9 @@
       midEffect: 'none',
       midTime: +(sc.duration * 0.5).toFixed(1),
       exitEffect: 'none',
-      exitTime: sc.duration
+      exitTime: sc.duration,
+      locked: false,
+      hidden: false
     };
 
     if (src && src.startsWith('data:') && L.storeImageDataUrlAsAsset) {
@@ -350,6 +413,7 @@
     const isSame = targetSceneIdx === L.state.activeSceneIdx;
     const copy = JSON.parse(JSON.stringify(im));
     copy.id = L.uid('img');
+    copy.locked = false;
     if (isSame) {
       copy.x = Math.round(copy.x + 28);
       copy.y = Math.round(copy.y + 28);
@@ -390,7 +454,9 @@
       bgOpacity: 84,
       startTime: 0.4,
       exitEffect: 'none',
-      exitTime: sc.duration
+      exitTime: sc.duration,
+      locked: false,
+      hidden: false
     };
     sc.subtitles.push(newSub);
     L.commitHistory();
@@ -408,7 +474,9 @@
       y: Math.round(L.state.height * (0.35 + (sc.nodes.length % 3) * 0.14)),
       startTime: 0.5,
       exitEffect: 'none',
-      exitTime: sc.duration
+      exitTime: sc.duration,
+      locked: false,
+      hidden: false
     };
     sc.nodes.push(node);
     L.commitHistory();
@@ -429,12 +497,105 @@
       width: 5,
       style: 'hand',
       exitEffect: 'none',
-      exitTime: sc.duration
+      exitTime: sc.duration,
+      locked: false,
+      hidden: false
     };
     sc.circles.push(cir);
     L.commitHistory();
     L.selectElement('circle', cir.id, 'red');
     L.showToast('Đã thêm vòng khoanh đỏ');
+  };
+
+  L.addHighlighterToActiveScene = () => {
+    const sc = L.getActiveScene();
+    sc.highlighters = sc.highlighters || [];
+    const off = (sc.highlighters.length % 4) * 24;
+    const h = {
+      id: L.uid('hl'),
+      x: Math.round(L.state.width / 2),
+      y: Math.round(L.state.height / 2 - 20 + off),
+      w: Math.min(340, L.state.width - 120),
+      h: 42,
+      rot: -1,
+      color: '#facc15',
+      opacity: 62,
+      startTime: 0.6,
+      drawDuration: 0.55,
+      exitEffect: 'none',
+      exitTime: sc.duration,
+      locked: false,
+      hidden: false
+    };
+    sc.highlighters.push(h);
+    L.commitHistory();
+    L.selectElement('highlighter', h.id, 'red');
+    L.showToast('Đã thêm vệt bút nhớ dòng');
+  };
+
+  L.addCounterToActiveScene = () => {
+    const sc = L.getActiveScene();
+    sc.counters = sc.counters || [];
+    const cnt = {
+      id: L.uid('cnt'),
+      x: Math.round(L.state.width / 2),
+      y: Math.round(L.state.height / 2),
+      startVal: 0,
+      endVal: 1000000,
+      prefix: '',
+      suffix: '+',
+      decimals: 0,
+      label: 'LƯỢT XEM TRONG 24H',
+      fontSize: 64,
+      font: '"Oswald", sans-serif',
+      color: '#f59e0b',
+      bgStyle: 'dark',
+      bgColor: '#09090b',
+      startTime: 0.5,
+      countDuration: 1.8,
+      exitEffect: 'none',
+      exitTime: sc.duration,
+      locked: false,
+      hidden: false
+    };
+    sc.counters.push(cnt);
+    L.commitHistory();
+    L.selectElement('counter', cnt.id, 'red');
+    L.showToast('Đã thêm số đếm tăng dần');
+  };
+
+  L.addChartToActiveScene = () => {
+    const sc = L.getActiveScene();
+    sc.charts = sc.charts || [];
+    const ch = {
+      id: L.uid('cht'),
+      x: Math.round(L.state.width / 2),
+      y: Math.round(L.state.height / 2 + 20),
+      w: Math.min(480, L.state.width - 80),
+      h: 290,
+      title: 'TĂNG TRƯỞNG THEO NĂM',
+      items: [
+        { label: '2023', value: 32, color: '#38bdf8' },
+        { label: '2024', value: 58, color: '#f59e0b' },
+        { label: '2025', value: 84, color: '#10b981' },
+        { label: '2026', value: 115, color: '#ef4444' }
+      ],
+      showValues: true,
+      unit: '%',
+      bgStyle: 'dark',
+      bgColor: '#09090b',
+      textColor: '#fafafa',
+      startTime: 0.6,
+      growDuration: 1.2,
+      exitEffect: 'none',
+      exitTime: sc.duration,
+      locked: false,
+      hidden: false
+    };
+    sc.charts.push(ch);
+    L.commitHistory();
+    L.selectElement('chart', ch.id, 'red');
+    L.showToast('Đã thêm biểu đồ cột');
   };
 
   L.addStickerToActiveScene = (kind = 'stamp', text = 'FAIL', color = '#ef4444') => {
@@ -454,7 +615,9 @@
       anim: kind === 'stamp' ? 'stamp' : 'pop',
       startTime: 0.6,
       exitEffect: 'none',
-      exitTime: sc.duration
+      exitTime: sc.duration,
+      locked: false,
+      hidden: false
     };
     sc.stickers.push(st);
     L.commitHistory();
@@ -466,7 +629,7 @@
     const copy = JSON.parse(JSON.stringify(L.state.scenes[idx]));
     copy.id = L.uid('sc');
     const remap = new Map();
-    ['images', 'stickers', 'nodes', 'circles', 'subtitles'].forEach((k) => {
+    ['images', 'stickers', 'highlighters', 'counters', 'charts', 'nodes', 'circles', 'subtitles'].forEach((k) => {
       (copy[k] || []).forEach((o) => {
         const nid = L.uid(k[0]);
         remap.set(o.id, nid);
@@ -492,6 +655,7 @@
     wrap.innerHTML = L.state.scenes.map((sc, idx) => {
       const active = idx === L.state.activeSceneIdx;
       const title = L.escapeHtml((sc.headline && sc.headline.text) ? sc.headline.text : `Cảnh ${idx + 1}`);
+      const hasTrans = idx > 0 && sc.transition && sc.transition !== 'none';
       return `
         <div data-idx="${idx}" class="scene-card p-2 rounded-xl border cursor-pointer transition ${active ? 'bg-amber-500/15 border-amber-500/60' : 'bg-zinc-950/70 border-zinc-800 hover:border-zinc-700'}">
           <div class="flex items-center justify-between gap-1">
@@ -499,7 +663,10 @@
               <span class="w-5 h-5 rounded-md text-[10px] font-extrabold flex items-center justify-center shrink-0 ${active ? 'bg-amber-500 text-zinc-950' : 'bg-zinc-800 text-zinc-300'}">${idx + 1}</span>
               <span class="text-[11px] font-bold truncate ${active ? 'text-amber-200' : 'text-zinc-200'}">${title}</span>
             </div>
-            <span class="text-[10px] font-mono text-zinc-400 shrink-0">${sc.duration}s</span>
+            <div class="flex items-center gap-1 shrink-0">
+              ${hasTrans ? `<span title="Có hiệu ứng chuyển cảnh" class="text-sky-400 flex items-center">${L.ico('transition_fade', 'ic-xs')}</span>` : ''}
+              <span class="text-[10px] font-mono text-zinc-400">${sc.duration}s</span>
+            </div>
           </div>
           <div class="mt-1.5 flex items-center justify-end gap-1">
             <button data-act="play" data-idx="${idx}" title="Chạy riêng slide này" class="sc-act icon-btn-xs !bg-emerald-500/20 hover:!bg-emerald-500/35 !text-emerald-300">${L.ico('play_arrow', 'ic-xs filled')}</button>
@@ -566,52 +733,115 @@
     const sc = L.getActiveScene();
     const rows = [];
 
-    for (let i = (sc.images || []).length - 1; i >= 0; i--) {
-      const im = sc.images[i];
-      const sel = L.state.selectedType === 'image' && L.state.selectedId === im.id;
+    if (sc.headline && sc.headline.text && sc.headline.text.trim()) {
+      const hl = sc.headline;
+      const sel = L.state.selectedType === 'headline';
       rows.push(`
-        <div data-type="image" data-id="${im.id}" class="el-row flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg border cursor-pointer text-[11px] ${sel ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold' : 'bg-zinc-950/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'}">
-          <span class="truncate flex items-center gap-1.5">${L.ico('image', 'ic-xs text-amber-400')} ${L.escapeHtml(im.name || 'Ảnh')}</span>
+        <div data-type="headline" data-id="headline" class="el-row flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg border cursor-pointer text-[11px] ${sel ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold' : 'bg-zinc-950/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'} ${hl.hidden ? 'opacity-45' : ''}">
+          <span class="truncate flex items-center gap-1.5">${L.ico('title', 'ic-xs text-amber-400')} ${L.escapeHtml(hl.text)}</span>
           <div class="flex items-center gap-0.5 shrink-0">
-            <button data-img-idx="${i}" data-dir="up" title="Đưa lên trên" class="layer-mv icon-btn-xs">${L.ico('keyboard_arrow_up', 'ic-xs')}</button>
-            <button data-img-idx="${i}" data-dir="down" title="Đưa xuống dưới" class="layer-mv icon-btn-xs">${L.ico('keyboard_arrow_down', 'ic-xs')}</button>
+            ${layerActionBtnsHtml('headline', 'headline', hl)}
           </div>
         </div>
       `);
     }
+
+    for (let i = (sc.images || []).length - 1; i >= 0; i--) {
+      const im = sc.images[i];
+      const sel = L.state.selectedType === 'image' && L.state.selectedId === im.id;
+      rows.push(`
+        <div data-type="image" data-id="${im.id}" class="el-row flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg border cursor-pointer text-[11px] ${sel ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold' : 'bg-zinc-950/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'} ${im.hidden ? 'opacity-45' : ''}">
+          <span class="truncate flex items-center gap-1.5">${L.ico('image', 'ic-xs text-amber-400')} ${L.escapeHtml(im.name || 'Ảnh')}</span>
+          <div class="flex items-center gap-0.5 shrink-0">
+            <button data-img-idx="${i}" data-dir="up" title="Đưa lên trên" class="layer-mv icon-btn-xs">${L.ico('keyboard_arrow_up', 'ic-xs')}</button>
+            <button data-img-idx="${i}" data-dir="down" title="Đưa xuống dưới" class="layer-mv icon-btn-xs">${L.ico('keyboard_arrow_down', 'ic-xs')}</button>
+            ${layerActionBtnsHtml('image', im.id, im)}
+          </div>
+        </div>
+      `);
+    }
+
+    (sc.highlighters || []).forEach((h, i) => {
+      const sel = L.state.selectedType === 'highlighter' && L.state.selectedId === h.id;
+      rows.push(`
+        <div data-type="highlighter" data-id="${h.id}" class="el-row flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg border cursor-pointer text-[11px] ${sel ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold' : 'bg-zinc-950/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'} ${h.hidden ? 'opacity-45' : ''}">
+          <span class="truncate flex items-center gap-1.5">${L.ico('ink_highlighter', 'ic-xs text-yellow-300')} Bút nhớ #${i + 1}</span>
+          <div class="flex items-center gap-0.5 shrink-0">
+            ${layerActionBtnsHtml('highlighter', h.id, h)}
+          </div>
+        </div>
+      `);
+    });
+
+    (sc.counters || []).forEach((cnt, i) => {
+      const sel = L.state.selectedType === 'counter' && L.state.selectedId === cnt.id;
+      const lbl = cnt.label || `${cnt.prefix || ''}${cnt.endVal ?? 0}${cnt.suffix || ''}` || `Số đếm #${i + 1}`;
+      rows.push(`
+        <div data-type="counter" data-id="${cnt.id}" class="el-row flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg border cursor-pointer text-[11px] ${sel ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold' : 'bg-zinc-950/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'} ${cnt.hidden ? 'opacity-45' : ''}">
+          <span class="truncate flex items-center gap-1.5">${L.ico('pin', 'ic-xs text-emerald-400')} ${L.escapeHtml(lbl)}</span>
+          <div class="flex items-center gap-0.5 shrink-0">
+            ${layerActionBtnsHtml('counter', cnt.id, cnt)}
+          </div>
+        </div>
+      `);
+    });
+
+    (sc.charts || []).forEach((ch, i) => {
+      const sel = L.state.selectedType === 'chart' && L.state.selectedId === ch.id;
+      rows.push(`
+        <div data-type="chart" data-id="${ch.id}" class="el-row flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg border cursor-pointer text-[11px] ${sel ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold' : 'bg-zinc-950/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'} ${ch.hidden ? 'opacity-45' : ''}">
+          <span class="truncate flex items-center gap-1.5">${L.ico('bar_chart', 'ic-xs text-sky-400')} ${L.escapeHtml(ch.title || `Biểu đồ #${i + 1}`)}</span>
+          <div class="flex items-center gap-0.5 shrink-0">
+            ${layerActionBtnsHtml('chart', ch.id, ch)}
+          </div>
+        </div>
+      `);
+    });
+
     (sc.stickers || []).forEach((st) => {
       const sel = L.state.selectedType === 'sticker' && L.state.selectedId === st.id;
       rows.push(`
-        <div data-type="sticker" data-id="${st.id}" class="el-row flex items-center justify-between px-2 py-1.5 rounded-lg border cursor-pointer text-[11px] ${sel ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold' : 'bg-zinc-950/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'}">
+        <div data-type="sticker" data-id="${st.id}" class="el-row flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg border cursor-pointer text-[11px] ${sel ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold' : 'bg-zinc-950/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'} ${st.hidden ? 'opacity-45' : ''}">
           <span class="truncate flex items-center gap-1.5">${L.ico(st.kind === 'stamp' ? 'approval' : 'mood', 'ic-xs text-amber-400')} ${L.escapeHtml(st.kind === 'stamp' ? `[${st.text}]` : st.text)}</span>
-          <span class="text-[9px] font-mono text-zinc-500">${(st.startTime ?? 0).toFixed(1)}s</span>
+          <div class="flex items-center gap-0.5 shrink-0">
+            ${layerActionBtnsHtml('sticker', st.id, st)}
+          </div>
         </div>
       `);
     });
+
     (sc.nodes || []).forEach((n) => {
       const sel = L.state.selectedType === 'node' && L.state.selectedId === n.id;
       rows.push(`
-        <div data-type="node" data-id="${n.id}" class="el-row flex items-center justify-between px-2 py-1.5 rounded-lg border cursor-pointer text-[11px] ${sel ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold' : 'bg-zinc-950/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'}">
+        <div data-type="node" data-id="${n.id}" class="el-row flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg border cursor-pointer text-[11px] ${sel ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold' : 'bg-zinc-950/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'} ${n.hidden ? 'opacity-45' : ''}">
           <span class="truncate flex items-center gap-1.5">${L.ico('push_pin', 'ic-xs text-red-400')} ${L.escapeHtml(n.label || 'Điểm ghim')}</span>
-          <span class="text-[9px] font-mono text-zinc-500">${(n.startTime ?? 0).toFixed(1)}s</span>
+          <div class="flex items-center gap-0.5 shrink-0">
+            ${layerActionBtnsHtml('node', n.id, n)}
+          </div>
         </div>
       `);
     });
+
     (sc.circles || []).forEach((c, i) => {
       const sel = L.state.selectedType === 'circle' && L.state.selectedId === c.id;
       rows.push(`
-        <div data-type="circle" data-id="${c.id}" class="el-row flex items-center justify-between px-2 py-1.5 rounded-lg border cursor-pointer text-[11px] ${sel ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold' : 'bg-zinc-950/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'}">
+        <div data-type="circle" data-id="${c.id}" class="el-row flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg border cursor-pointer text-[11px] ${sel ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold' : 'bg-zinc-950/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'} ${c.hidden ? 'opacity-45' : ''}">
           <span class="truncate flex items-center gap-1.5">${L.ico('radio_button_unchecked', 'ic-xs text-red-400')} Khoanh đỏ #${i + 1}</span>
-          <span class="text-[9px] font-mono text-zinc-500">${(c.startTime ?? 0).toFixed(1)}s</span>
+          <div class="flex items-center gap-0.5 shrink-0">
+            ${layerActionBtnsHtml('circle', c.id, c)}
+          </div>
         </div>
       `);
     });
+
     (sc.subtitles || []).forEach((s, i) => {
       const sel = L.state.selectedType === 'subtitle' && L.state.selectedId === s.id;
       rows.push(`
-        <div data-type="subtitle" data-id="${s.id}" class="el-row flex items-center justify-between px-2 py-1.5 rounded-lg border cursor-pointer text-[11px] ${sel ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold' : 'bg-zinc-950/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'}">
+        <div data-type="subtitle" data-id="${s.id}" class="el-row flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg border cursor-pointer text-[11px] ${sel ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold' : 'bg-zinc-950/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'} ${s.hidden ? 'opacity-45' : ''}">
           <span class="truncate flex items-center gap-1.5">${L.ico('subtitles', 'ic-xs text-sky-400')} ${L.escapeHtml(s.text || `Phụ đề #${i + 1}`)}</span>
-          <span class="text-[9px] font-mono text-zinc-500">${(s.startTime ?? 0).toFixed(1)}s</span>
+          <div class="flex items-center gap-0.5 shrink-0">
+            ${layerActionBtnsHtml('subtitle', s.id, s)}
+          </div>
         </div>
       `);
     });
@@ -620,10 +850,20 @@
 
     wrap.querySelectorAll('.el-row').forEach((el) => {
       el.onclick = (e) => {
-        if (e.target.closest('.layer-mv')) return;
+        if (e.target.closest('.layer-mv') || e.target.closest('.layer-lock') || e.target.closest('.layer-hide')) return;
         const t = el.dataset.type;
         const id = el.dataset.id;
-        const tabMap = { image: 'image', sticker: 'image', node: 'red', circle: 'red', subtitle: 'text' };
+        const tabMap = {
+          headline: 'text',
+          image: 'image',
+          sticker: 'image',
+          highlighter: 'red',
+          counter: 'red',
+          chart: 'red',
+          node: 'red',
+          circle: 'red',
+          subtitle: 'text'
+        };
         L.selectElement(t, id, tabMap[t] || 'scene');
       };
     });
@@ -636,11 +876,37 @@
         const arr = sc.images;
         if (dir === 'up' && idx < arr.length - 1) {
           [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
-          L.commitHistory(); L.renderElementList(); L.requestRender();
+          L.commitHistory(); L.renderElementList(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender();
         } else if (dir === 'down' && idx > 0) {
           [arr[idx], arr[idx - 1]] = [arr[idx - 1], arr[idx]];
-          L.commitHistory(); L.renderElementList(); L.requestRender();
+          L.commitHistory(); L.renderElementList(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender();
         }
+      };
+    });
+
+    wrap.querySelectorAll('.layer-lock').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const target = findElementByTypeId(sc, btn.dataset.ltype, btn.dataset.lid);
+        if (!target) return;
+        target.locked = !target.locked;
+        L.commitHistory();
+        L.renderElementList();
+        L.requestRender();
+        L.showToast(target.locked ? 'Đã khóa lớp' : 'Đã mở khóa lớp');
+      };
+    });
+
+    wrap.querySelectorAll('.layer-hide').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const target = findElementByTypeId(sc, btn.dataset.ltype, btn.dataset.lid);
+        if (!target) return;
+        target.hidden = !target.hidden;
+        L.commitHistory();
+        L.renderElementList();
+        if (L.renderMiniTimeline) L.renderMiniTimeline();
+        L.requestRender();
       };
     });
   };
@@ -664,6 +930,8 @@
 
     // TAB 1: CẢNH
     if (L.state.activeTab === 'scene') {
+      const transList = L.TRANSITIONS || [{ id: 'none', label: 'Cắt thẳng' }];
+      const transDur = typeof sc.transitionDur === 'number' ? sc.transitionDur : 0.55;
       body.innerHTML = `
         <div class="space-y-3">
           <div class="p-2.5 rounded-xl bg-zinc-950/70 border border-zinc-800 space-y-2.5">
@@ -672,7 +940,7 @@
               <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
                 <span>Thời lượng</span><b id="valScDur" class="text-amber-300">${dur.toFixed(1)}s</b>
               </div>
-              <input id="rngScDur" type="range" min="2" max="20" step="0.5" value="${dur}" class="w-full" />
+              <input id="rngScDur" type="range" min="2" max="${Math.max(30, Math.ceil(dur))}" step="0.5" value="${dur}" class="w-full" />
             </div>
             <div class="space-y-1.5">
               <label class="block text-[11px] text-zinc-400">Ảnh nền</label>
@@ -695,6 +963,19 @@
                 <option value="pan-right" ${sc.camera === 'pan-right' ? 'selected' : ''}>Lướt sang phải (Pan Right)</option>
               </select>
             </div>
+            <div class="pt-2 border-t border-zinc-800/80 space-y-2">
+              <label class="block text-[11px] text-sky-300 font-semibold">Chuyển cảnh vào slide này (Transition)</label>
+              <select id="selScTrans" class="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs">
+                ${transList.map((tr) => `<option value="${tr.id}" ${(sc.transition || 'none') === tr.id ? 'selected' : ''}>${tr.label}</option>`).join('')}
+              </select>
+              ${(sc.transition && sc.transition !== 'none') ? `
+                <div>
+                  <div class="flex justify-between text-[10px] text-zinc-400"><span>Thời lượng chuyển cảnh</span><b id="valScTransDur" class="text-sky-300">${transDur.toFixed(2)}s</b></div>
+                  <input id="rngScTransDur" type="range" min="0.2" max="1.5" step="0.05" value="${transDur}" class="w-full" />
+                </div>
+              ` : ''}
+              ${L.state.activeSceneIdx === 0 ? `<div class="text-[10px] text-zinc-500">Hiệu ứng chuyển cảnh áp dụng từ Cảnh #2 trở đi khi phát toàn bộ video.</div>` : ''}
+            </div>
           </div>
 
           <div class="p-2.5 rounded-xl bg-zinc-950/70 border border-zinc-800 space-y-2">
@@ -705,11 +986,14 @@
               </button>
             </div>
             <p class="text-[10px] text-zinc-400 leading-relaxed">
-              Tự động phân bổ thời điểm bắt đầu nối tiếp nhau cho ảnh, sticker, điểm ghim, đường nối (luôn sau điểm ghim) và chữ.
+              Tự động phân bổ thời điểm bắt đầu nối tiếp nhau cho ảnh, đồ họa VOX, sticker, điểm ghim, đường nối và chữ.
             </p>
             <div class="space-y-1 max-h-48 overflow-y-auto text-[10px]">
               ${[
                 ...(sc.images || []).map((i) => ({ icon: 'image', name: i.name || 'Ảnh', t: i.startTime ?? 0 })),
+                ...(sc.highlighters || []).map((h, idx) => ({ icon: 'ink_highlighter', name: `Bút nhớ #${idx + 1}`, t: h.startTime ?? 0 })),
+                ...(sc.counters || []).map((c, idx) => ({ icon: 'pin', name: c.label || `Số đếm #${idx + 1}`, t: c.startTime ?? 0 })),
+                ...(sc.charts || []).map((c, idx) => ({ icon: 'bar_chart', name: c.title || `Biểu đồ #${idx + 1}`, t: c.startTime ?? 0 })),
                 ...(sc.stickers || []).map((st) => ({ icon: st.kind === 'stamp' ? 'approval' : 'mood', name: st.kind === 'stamp' ? `[${st.text}]` : st.text, t: st.startTime ?? 0 })),
                 ...(sc.nodes || []).map((n) => ({ icon: 'push_pin', name: n.label || 'Ghim', t: n.startTime ?? 0 })),
                 ...(sc.connections || []).map((c, idx) => ({ icon: 'timeline', name: `Đường nối #${idx + 1}`, t: c.startTime ?? 0 })),
@@ -732,6 +1016,7 @@
         L.clampSceneTimings(sc);
         L.renderSceneList();
         L.syncTimelineUI(true);
+        if (L.renderMiniTimeline) L.renderMiniTimeline();
         L.requestRender();
       };
       document.getElementById('rngScDur').onchange = () => L.commitHistory();
@@ -748,6 +1033,20 @@
       const btnBg = document.getElementById('btnPickBgImg');
       if (btnBg) btnBg.onclick = () => document.getElementById('inpBgFile').click();
       document.getElementById('selScCam').onchange = (e) => { sc.camera = e.target.value; L.commitHistory(); L.requestRender(); };
+      document.getElementById('selScTrans').onchange = (e) => {
+        sc.transition = e.target.value;
+        L.commitHistory();
+        L.renderSceneList();
+        L.renderInspector();
+        L.requestRender();
+      };
+      if (document.getElementById('rngScTransDur')) {
+        document.getElementById('rngScTransDur').oninput = (e) => {
+          sc.transitionDur = parseFloat(e.target.value);
+          document.getElementById('valScTransDur').textContent = sc.transitionDur.toFixed(2) + 's';
+        };
+        document.getElementById('rngScTransDur').onchange = () => L.commitHistory();
+      }
       document.getElementById('btnAutoStagger').onclick = () => L.autoStaggerScene(sc);
       return;
     }
@@ -880,6 +1179,7 @@
         document.getElementById('btnDupStk').onclick = () => {
           const copy = JSON.parse(JSON.stringify(selStk));
           copy.id = L.uid('stk');
+          copy.locked = false;
           copy.x += 26; copy.y += 26;
           sc.stickers.push(copy);
           L.commitHistory();
@@ -887,9 +1187,10 @@
           L.showToast('Đã nhân bản sticker');
         };
         document.getElementById('btnDelStk').onclick = () => {
+          if (blockIfLocked(selStk)) return;
           sc.stickers = sc.stickers.filter((st) => st.id !== selStk.id);
           L.state.selectedType = 'scene'; L.state.selectedId = null;
-          L.commitHistory(); L.renderElementList(); L.renderInspector(); L.requestRender();
+          L.commitHistory(); L.renderElementList(); L.renderInspector(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender();
         };
         if (document.getElementById('inpStkText')) {
           document.getElementById('inpStkText').oninput = (e) => {
@@ -909,10 +1210,10 @@
         document.getElementById('rngStkOpa').onchange = () => L.commitHistory();
         document.getElementById('selStkAnim').onchange = (e) => { selStk.anim = e.target.value; L.commitHistory(); L.requestRender(); };
         document.getElementById('rngStkStart').oninput = (e) => { selStk.startTime = parseFloat(e.target.value); document.getElementById('valStkStart').textContent = selStk.startTime.toFixed(1) + 's'; L.requestRender(); };
-        document.getElementById('rngStkStart').onchange = () => L.commitHistory();
-        document.getElementById('selStkExit').onchange = (e) => { selStk.exitEffect = e.target.value; L.commitHistory(); L.requestRender(); };
+        document.getElementById('rngStkStart').onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
+        document.getElementById('selStkExit').onchange = (e) => { selStk.exitEffect = e.target.value; L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender(); };
         document.getElementById('rngStkExit').oninput = (e) => { selStk.exitTime = parseFloat(e.target.value); document.getElementById('valStkExit').textContent = selStk.exitTime.toFixed(1) + 's'; L.requestRender(); };
-        document.getElementById('rngStkExit').onchange = () => L.commitHistory();
+        document.getElementById('rngStkExit').onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
         return;
       }
 
@@ -1161,11 +1462,12 @@
       if (btnExpPng) btnExpPng.onclick = () => L.exportSingleImagePng && L.exportSingleImagePng(selImg);
 
       document.getElementById('btnDelImg').onclick = () => {
+        if (blockIfLocked(selImg)) return;
         sc.images = sc.images.filter((i) => i.id !== selImg.id);
         L.clearImageCacheForId(selImg.id);
         L.releaseRawIfUnused(selImg.assetId || selImg.src);
         L.state.selectedType = 'scene'; L.state.selectedId = null;
-        L.commitHistory(); L.renderElementList(); L.renderInspector(); L.requestRender();
+        L.commitHistory(); L.renderElementList(); L.renderInspector(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender();
       };
 
       const moveLayer = (targetIdx) => {
@@ -1173,7 +1475,7 @@
         if (idx < 0) return;
         const [item] = sc.images.splice(idx, 1);
         sc.images.splice(L.clamp(targetIdx, 0, sc.images.length), 0, item);
-        L.commitHistory(); L.renderElementList(); L.requestRender();
+        L.commitHistory(); L.renderElementList(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender();
       };
       document.getElementById('btnLayTop').onclick = () => moveLayer(sc.images.length);
       document.getElementById('btnLayUp').onclick = () => moveLayer(sc.images.findIndex((i) => i.id === selImg.id) + 1);
@@ -1225,13 +1527,24 @@
         };
       }
       if (document.getElementById('rngContourSize')) {
+        const scheduleContourRebuild = () => {
+          clearTimeout(contourRebuildTimer);
+          contourRebuildTimer = setTimeout(() => {
+            L.clearImageCacheForId(selImg.id);
+            L.requestRender();
+          }, 65);
+        };
         document.getElementById('rngContourSize').oninput = (e) => {
           selImg.contourSize = parseInt(e.target.value, 10);
           document.getElementById('valContourSize').textContent = selImg.contourSize + 'px';
+          scheduleContourRebuild();
+        };
+        document.getElementById('rngContourSize').onchange = () => {
+          clearTimeout(contourRebuildTimer);
           L.clearImageCacheForId(selImg.id);
+          L.commitHistory();
           L.requestRender();
         };
-        document.getElementById('rngContourSize').onchange = () => L.commitHistory();
         body.querySelectorAll('.ct-col-btn').forEach((b) => {
           b.onclick = () => {
             selImg.contourColor = b.dataset.ctcol;
@@ -1241,10 +1554,14 @@
         });
         document.getElementById('inpContourColor').oninput = (e) => {
           selImg.contourColor = e.target.value;
+          scheduleContourRebuild();
+        };
+        document.getElementById('inpContourColor').onchange = () => {
+          clearTimeout(contourRebuildTimer);
           L.clearImageCacheForId(selImg.id);
+          L.commitHistory();
           L.requestRender();
         };
-        document.getElementById('inpContourColor').onchange = () => L.commitHistory();
       }
 
       const bindFilt = (id, key) => {
@@ -1276,39 +1593,268 @@
       document.getElementById('btnPreDead').onclick = () => {
         selImg.midEffect = 'dead_x'; selImg.midTime = +(dur * 0.45).toFixed(1);
         selImg.exitEffect = 'fade'; selImg.exitTime = +(dur * 0.8).toFixed(1);
-        L.commitHistory(); L.renderInspector(); L.requestRender(); L.showToast('Đã áp kịch bản: Nhân vật đã chết');
+        L.commitHistory(); L.renderInspector(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender(); L.showToast('Đã áp kịch bản: Nhân vật đã chết');
       };
       document.getElementById('btnPreKick').onclick = () => {
         selImg.midEffect = 'none'; selImg.exitEffect = 'kick_right'; selImg.exitTime = +(dur * 0.65).toFixed(1);
-        L.commitHistory(); L.renderInspector(); L.requestRender(); L.showToast('Đã áp kịch bản: Bị đá văng');
+        L.commitHistory(); L.renderInspector(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender(); L.showToast('Đã áp kịch bản: Bị đá văng');
       };
       document.getElementById('btnPreFade').onclick = () => {
         selImg.anim = 'fade'; selImg.exitEffect = 'fade'; selImg.exitTime = +(dur * 0.78).toFixed(1);
-        L.commitHistory(); L.renderInspector(); L.requestRender(); L.showToast('Đã áp kịch bản: Hiện rồi mờ đi');
+        L.commitHistory(); L.renderInspector(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender(); L.showToast('Đã áp kịch bản: Hiện rồi mờ đi');
       };
 
       document.getElementById('selImgAnim').onchange = (e) => { selImg.anim = e.target.value; L.commitHistory(); L.requestRender(); };
       document.getElementById('rngImgStart').oninput = (e) => { selImg.startTime = parseFloat(e.target.value); document.getElementById('valImgStart').textContent = selImg.startTime.toFixed(1) + 's'; L.requestRender(); };
-      document.getElementById('rngImgStart').onchange = () => L.commitHistory();
-      document.getElementById('selImgMid').onchange = (e) => { selImg.midEffect = e.target.value; L.commitHistory(); L.requestRender(); };
+      document.getElementById('rngImgStart').onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
+      document.getElementById('selImgMid').onchange = (e) => { selImg.midEffect = e.target.value; L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender(); };
       document.getElementById('rngImgMid').oninput = (e) => { selImg.midTime = parseFloat(e.target.value); document.getElementById('valImgMid').textContent = selImg.midTime.toFixed(1) + 's'; L.requestRender(); };
-      document.getElementById('rngImgMid').onchange = () => L.commitHistory();
-      document.getElementById('selImgExit').onchange = (e) => { selImg.exitEffect = e.target.value; L.commitHistory(); L.requestRender(); };
+      document.getElementById('rngImgMid').onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
+      document.getElementById('selImgExit').onchange = (e) => { selImg.exitEffect = e.target.value; L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender(); };
       document.getElementById('rngImgExit').oninput = (e) => { selImg.exitTime = parseFloat(e.target.value); document.getElementById('valImgExit').textContent = selImg.exitTime.toFixed(1) + 's'; L.requestRender(); };
-      document.getElementById('rngImgExit').onchange = () => L.commitHistory();
+      document.getElementById('rngImgExit').onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
       return;
     }
 
-    // TAB 3: ĐƯỜNG (ĐIỂM GHIM, ĐƯỜNG NỐI & KHOANH ĐỎ)
+    // TAB 3: ĐƯỜNG & ĐỒ HỌA VOX (GHIM, ĐƯỜNG NỐI, KHOANH ĐỎ, BÚT NHỚ, SỐ ĐẾM, BIỂU ĐỒ)
     if (L.state.activeTab === 'red') {
+      sc.highlighters = sc.highlighters || [];
+      sc.counters = sc.counters || [];
+      sc.charts = sc.charts || [];
+
+      const selHl = L.state.selectedType === 'highlighter'
+        ? sc.highlighters.find((h) => h.id === L.state.selectedId) || null
+        : null;
+      const selCnt = L.state.selectedType === 'counter'
+        ? sc.counters.find((c) => c.id === L.state.selectedId) || null
+        : null;
+      const selCht = L.state.selectedType === 'chart'
+        ? sc.charts.find((c) => c.id === L.state.selectedId) || null
+        : null;
       const selNode = (sc.nodes || []).find((n) => L.state.selectedType === 'node' && n.id === L.state.selectedId) || sc.nodes[0] || null;
+
+      const highlighterPanelHtml = selHl ? `
+        <div class="p-2.5 rounded-xl bg-zinc-950/70 border border-yellow-400/50 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-yellow-300 text-xs flex items-center gap-1.5">${L.ico('ink_highlighter', 'ic-sm')} Bút Nhớ Dòng (Highlighter)</span>
+            <div class="flex items-center gap-1">
+              <button id="btnDupHl" title="Nhân bản vệt bút nhớ" class="icon-btn-sm">${L.ico('content_copy', 'ic-sm')}</button>
+              <button id="btnDelHl" title="Xóa bút nhớ" class="icon-btn-sm !bg-red-500/20 !text-red-300">${L.ico('delete', 'ic-sm')}</button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] text-zinc-400">Màu bút dạ:</span>
+            <div class="flex items-center gap-1.5">
+              ${['#facc15', '#ef4444', '#4ade80', '#38bdf8', '#f472b6'].map((col) => `
+                <button data-hlcol="${col}" class="hl-col-btn w-5 h-5 rounded-full border ${(selHl.color || '#facc15') === col ? 'border-2 border-white scale-110' : 'border-zinc-600'}" style="background:${col};"></button>
+              `).join('')}
+              <input id="inpHlMarkColor" type="color" value="${selHl.color || '#facc15'}" class="w-6 h-6 rounded bg-transparent cursor-pointer" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <div class="flex justify-between text-[10px] text-zinc-400"><span>Dài</span><b id="valHlW" class="text-amber-300">${selHl.w || 280}px</b></div>
+              <input id="rngHlW" type="range" min="40" max="${L.state.width - 40}" step="5" value="${selHl.w || 280}" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] text-zinc-400"><span>Cao nét</span><b id="valHlH" class="text-amber-300">${selHl.h || 42}px</b></div>
+              <input id="rngHlH" type="range" min="16" max="160" step="2" value="${selHl.h || 42}" class="w-full" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <div class="flex justify-between text-[10px] text-zinc-400"><span>Góc nghiêng</span><b id="valHlRot">${selHl.rot || 0}°</b></div>
+              <input id="rngHlRot" type="range" min="-45" max="45" step="1" value="${selHl.rot || 0}" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] text-zinc-400"><span>Độ đậm</span><b id="valHlOpa">${selHl.opacity ?? 62}%</b></div>
+              <input id="rngHlOpa" type="range" min="15" max="95" step="2" value="${selHl.opacity ?? 62}" class="w-full" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <div class="flex justify-between text-[10px] text-zinc-400"><span>Bắt đầu</span><b id="valHlMarkStart">${(selHl.startTime ?? 0).toFixed(1)}s</b></div>
+              <input id="rngHlMarkStart" type="range" min="0" max="${dur}" step="0.1" value="${selHl.startTime ?? 0}" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] text-zinc-400"><span>Thời gian tô</span><b id="valHlMarkDur">${(selHl.drawDuration || 0.55).toFixed(2)}s</b></div>
+              <input id="rngHlMarkDur" type="range" min="0.15" max="3" step="0.05" value="${selHl.drawDuration || 0.55}" class="w-full" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 items-end">
+            <div>
+              <div class="flex justify-between text-[10px] text-zinc-400"><span>Kết thúc</span><b id="valHlMarkExit">${(selHl.exitTime ?? dur).toFixed(1)}s</b></div>
+              <input id="rngHlMarkExit" type="range" min="0" max="${dur}" step="0.1" value="${selHl.exitTime ?? dur}" class="w-full" />
+            </div>
+            <select id="selHlMarkExit" class="px-2 py-1 rounded bg-zinc-900 border border-zinc-700 text-[11px]">
+              ${exitEffectOptionsHtml(selHl.exitEffect || 'none')}
+            </select>
+          </div>
+        </div>
+      ` : '';
+
+      const counterPanelHtml = selCnt ? `
+        <div class="p-2.5 rounded-xl bg-zinc-950/70 border border-emerald-500/50 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-emerald-300 text-xs flex items-center gap-1.5">${L.ico('pin', 'ic-sm')} Số Đếm Tăng Dần (Counter)</span>
+            <div class="flex items-center gap-1">
+              <button id="btnDupCnt" title="Nhân bản số đếm" class="icon-btn-sm">${L.ico('content_copy', 'ic-sm')}</button>
+              <button id="btnDelCnt" title="Xóa số đếm" class="icon-btn-sm !bg-red-500/20 !text-red-300">${L.ico('delete', 'ic-sm')}</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <div>
+              <label class="block text-[10px] text-zinc-400">Số bắt đầu</label>
+              <input id="inpCntStart" type="number" step="any" value="${selCnt.startVal ?? 0}" class="w-full px-2 py-1 rounded bg-zinc-900 border border-zinc-700 text-xs text-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-zinc-400">Số kết thúc</label>
+              <input id="inpCntEnd" type="number" step="any" value="${selCnt.endVal ?? 1000000}" class="w-full px-2 py-1 rounded bg-zinc-900 border border-zinc-700 text-xs text-white" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <div>
+              <label class="block text-[10px] text-zinc-400">Tiền tố</label>
+              <input id="inpCntPre" type="text" value="${L.escapeHtml(selCnt.prefix || '')}" placeholder="$, +" class="w-full px-2 py-1 rounded bg-zinc-900 border border-zinc-700 text-xs text-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-zinc-400">Hậu tố</label>
+              <input id="inpCntSuf" type="text" value="${L.escapeHtml(selCnt.suffix || '')}" placeholder="%, triệu" class="w-full px-2 py-1 rounded bg-zinc-900 border border-zinc-700 text-xs text-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-zinc-400">Số lẻ</label>
+              <input id="inpCntDec" type="number" min="0" max="3" value="${selCnt.decimals || 0}" class="w-full px-2 py-1 rounded bg-zinc-900 border border-zinc-700 text-xs text-white" />
+            </div>
+          </div>
+          <input id="inpCntLabel" type="text" value="${L.escapeHtml(selCnt.label || '')}" placeholder="Nhãn mô tả bên dưới số..."
+            class="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white" />
+          <div class="grid grid-cols-3 gap-1.5 items-center">
+            <select id="selCntBg" class="px-1.5 py-1 rounded bg-zinc-900 border border-zinc-700 text-[11px]">
+              <option value="dark" ${(selCnt.bgStyle || 'dark') === 'dark' ? 'selected' : ''}>Hộp tối</option>
+              <option value="light" ${selCnt.bgStyle === 'light' ? 'selected' : ''}>Hộp sáng</option>
+              <option value="vox" ${selCnt.bgStyle === 'vox' ? 'selected' : ''}>Vàng VOX</option>
+              <option value="none" ${selCnt.bgStyle === 'none' ? 'selected' : ''}>Không nền</option>
+            </select>
+            <select id="selCntFont" class="px-1.5 py-1 rounded bg-zinc-900 border border-zinc-700 text-[11px]">
+              ${fontOptionsHtml(selCnt.font || '"Oswald", sans-serif')}
+            </select>
+            <input id="inpCntColor" type="color" value="${selCnt.color || '#f59e0b'}" title="Màu số" class="w-full h-7 rounded bg-transparent cursor-pointer" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <div class="flex justify-between text-[10px] text-zinc-400"><span>Cỡ số</span><b id="valCntSize" class="text-amber-300">${selCnt.fontSize || 64}px</b></div>
+              <input id="rngCntSize" type="range" min="24" max="130" step="2" value="${selCnt.fontSize || 64}" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] text-zinc-400"><span>Thời gian chạy</span><b id="valCntDur">${(selCnt.countDuration || 1.8).toFixed(1)}s</b></div>
+              <input id="rngCntDur" type="range" min="0.3" max="6" step="0.1" value="${selCnt.countDuration || 1.8}" class="w-full" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <div class="flex justify-between text-[10px] text-zinc-400"><span>Bắt đầu</span><b id="valCntStart">${(selCnt.startTime ?? 0).toFixed(1)}s</b></div>
+              <input id="rngCntStart" type="range" min="0" max="${dur}" step="0.1" value="${selCnt.startTime ?? 0}" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] text-zinc-400"><span>Kết thúc</span><b id="valCntExit">${(selCnt.exitTime ?? dur).toFixed(1)}s</b></div>
+              <input id="rngCntExit" type="range" min="0" max="${dur}" step="0.1" value="${selCnt.exitTime ?? dur}" class="w-full" />
+            </div>
+          </div>
+          <select id="selCntExit" class="w-full px-2 py-1 rounded bg-zinc-900 border border-zinc-700 text-[11px]">
+            ${exitEffectOptionsHtml(selCnt.exitEffect || 'none')}
+          </select>
+        </div>
+      ` : '';
+
+      const chartPanelHtml = selCht ? `
+        <div class="p-2.5 rounded-xl bg-zinc-950/70 border border-sky-500/50 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-sky-300 text-xs flex items-center gap-1.5">${L.ico('bar_chart', 'ic-sm')} Biểu Đồ Cột (Bar Chart)</span>
+            <div class="flex items-center gap-1">
+              <button id="btnDupCht" title="Nhân bản biểu đồ" class="icon-btn-sm">${L.ico('content_copy', 'ic-sm')}</button>
+              <button id="btnDelCht" title="Xóa biểu đồ" class="icon-btn-sm !bg-red-500/20 !text-red-300">${L.ico('delete', 'ic-sm')}</button>
+            </div>
+          </div>
+          <input id="inpChtTitle" type="text" value="${L.escapeHtml(selCht.title || '')}" placeholder="Tiêu đề biểu đồ..."
+            class="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white font-semibold" />
+          <div class="grid grid-cols-3 gap-1.5 items-center">
+            <select id="selChtBg" class="px-1.5 py-1 rounded bg-zinc-900 border border-zinc-700 text-[11px]">
+              <option value="dark" ${(selCht.bgStyle || 'dark') === 'dark' ? 'selected' : ''}>Nền tối</option>
+              <option value="light" ${selCht.bgStyle === 'light' ? 'selected' : ''}>Nền sáng</option>
+              <option value="none" ${selCht.bgStyle === 'none' ? 'selected' : ''}>Trong suốt</option>
+            </select>
+            <input id="inpChtUnit" type="text" value="${L.escapeHtml(selCht.unit || '')}" placeholder="Đơn vị (%, $, tr)" class="px-2 py-1 rounded bg-zinc-900 border border-zinc-700 text-[11px] text-white" />
+            <label class="flex items-center gap-1 justify-end text-[10px] text-zinc-300 cursor-pointer">
+              <input id="chkChtVals" type="checkbox" ${selCht.showValues !== false ? 'checked' : ''} /> Hiện số
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <div class="flex justify-between text-[10px] text-zinc-400"><span>Rộng</span><b id="valChtW" class="text-amber-300">${selCht.w || 480}px</b></div>
+              <input id="rngChtW" type="range" min="200" max="${L.state.width - 40}" step="10" value="${selCht.w || 480}" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] text-zinc-400"><span>Cao</span><b id="valChtH" class="text-amber-300">${selCht.h || 290}px</b></div>
+              <input id="rngChtH" type="range" min="150" max="${L.state.height - 60}" step="10" value="${selCht.h || 290}" class="w-full" />
+            </div>
+          </div>
+
+          <div class="space-y-1.5 pt-1 border-t border-zinc-800/80">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold text-zinc-300">Dữ liệu các cột (${(selCht.items || []).length})</span>
+              <button id="btnAddChtBar" class="px-2 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500/35 border border-sky-500/40 text-sky-300 text-[10px] font-bold">+ Cột</button>
+            </div>
+            <div class="space-y-1 max-h-40 overflow-y-auto">
+              ${(selCht.items || []).map((it, bIdx) => `
+                <div class="flex items-center gap-1">
+                  <input data-bidx="${bIdx}" data-bprop="color" type="color" value="${it.color || '#f59e0b'}" class="cht-bar-inp w-6 h-6 rounded bg-transparent cursor-pointer shrink-0" />
+                  <input data-bidx="${bIdx}" data-bprop="label" type="text" value="${L.escapeHtml(it.label || '')}" placeholder="Nhãn" class="cht-bar-inp flex-1 min-w-0 px-1.5 py-1 rounded bg-zinc-900 border border-zinc-700 text-[11px] text-white" />
+                  <input data-bidx="${bIdx}" data-bprop="value" type="number" step="any" value="${it.value ?? 0}" class="cht-bar-inp w-16 px-1.5 py-1 rounded bg-zinc-900 border border-zinc-700 text-[11px] text-white" />
+                  <button data-bidx="${bIdx}" title="Xóa cột" class="del-cht-bar icon-btn-xs !bg-red-500/20 !text-red-300">${L.ico('close', 'ic-xs')}</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <div class="flex justify-between text-[10px] text-zinc-400"><span>Bắt đầu</span><b id="valChtStart">${(selCht.startTime ?? 0).toFixed(1)}s</b></div>
+              <input id="rngChtStart" type="range" min="0" max="${dur}" step="0.1" value="${selCht.startTime ?? 0}" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] text-zinc-400"><span>Tốc độ mọc</span><b id="valChtDur">${(selCht.growDuration || 1.2).toFixed(1)}s</b></div>
+              <input id="rngChtDur" type="range" min="0.2" max="4" step="0.1" value="${selCht.growDuration || 1.2}" class="w-full" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 items-end">
+            <div>
+              <div class="flex justify-between text-[10px] text-zinc-400"><span>Kết thúc</span><b id="valChtExit">${(selCht.exitTime ?? dur).toFixed(1)}s</b></div>
+              <input id="rngChtExit" type="range" min="0" max="${dur}" step="0.1" value="${selCht.exitTime ?? dur}" class="w-full" />
+            </div>
+            <select id="selChtExit" class="px-2 py-1 rounded bg-zinc-900 border border-zinc-700 text-[11px]">
+              ${exitEffectOptionsHtml(selCht.exitEffect || 'none')}
+            </select>
+          </div>
+        </div>
+      ` : '';
 
       body.innerHTML = `
         <div class="space-y-3">
-          <div class="grid grid-cols-2 gap-1.5">
-            <button id="btnTabAddNode" class="py-2 rounded-lg bg-red-600/25 hover:bg-red-600/35 border border-red-500/40 text-red-200 text-[11px] font-bold flex items-center justify-center gap-1">${L.ico('push_pin', 'ic-sm')} + Ghim</button>
-            <button id="btnTabAddCir" class="py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-[11px] font-bold flex items-center justify-center gap-1">${L.ico('radio_button_unchecked', 'ic-sm')} + Khoanh Đỏ</button>
+          <div class="space-y-1.5">
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="btnTabAddNode" class="py-2 rounded-lg bg-red-600/25 hover:bg-red-600/35 border border-red-500/40 text-red-200 text-[11px] font-bold flex items-center justify-center gap-1">${L.ico('push_pin', 'ic-sm')} + Ghim</button>
+              <button id="btnTabAddCir" class="py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-[11px] font-bold flex items-center justify-center gap-1">${L.ico('radio_button_unchecked', 'ic-sm')} + Khoanh Đỏ</button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button id="btnTabAddHl" title="Thêm vệt bút nhớ dòng VOX" class="py-1.5 rounded-lg bg-yellow-500/20 hover:bg-yellow-500/30 border border-yellow-400/40 text-yellow-200 text-[10px] font-bold flex items-center justify-center gap-1">${L.ico('ink_highlighter', 'ic-xs')} Bút nhớ</button>
+              <button id="btnTabAddCnt" title="Thêm số đếm tăng dần" class="py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 text-[10px] font-bold flex items-center justify-center gap-1">${L.ico('pin', 'ic-xs')} Số đếm</button>
+              <button id="btnTabAddCht" title="Thêm biểu đồ cột tăng dần" class="py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-200 text-[10px] font-bold flex items-center justify-center gap-1">${L.ico('bar_chart', 'ic-xs')} Biểu đồ</button>
+            </div>
           </div>
+
+          ${highlighterPanelHtml}
+          ${counterPanelHtml}
+          ${chartPanelHtml}
 
           ${selNode ? `
             <div class="p-2.5 rounded-xl bg-zinc-950/70 border border-zinc-800 space-y-2">
@@ -1473,13 +2019,177 @@
       document.getElementById('btnTabAddNode').onclick = L.addNodeToActiveScene;
       document.getElementById('btnTabAddCir').onclick = L.addCircleToActiveScene;
       document.getElementById('btnAddCirInBox').onclick = L.addCircleToActiveScene;
+      document.getElementById('btnTabAddHl').onclick = L.addHighlighterToActiveScene;
+      document.getElementById('btnTabAddCnt').onclick = L.addCounterToActiveScene;
+      document.getElementById('btnTabAddCht').onclick = L.addChartToActiveScene;
+
+      if (selHl) {
+        document.getElementById('btnDupHl').onclick = () => {
+          const copy = JSON.parse(JSON.stringify(selHl));
+          copy.id = L.uid('hl');
+          copy.locked = false;
+          copy.y += 32;
+          sc.highlighters.push(copy);
+          L.commitHistory();
+          L.selectElement('highlighter', copy.id, 'red');
+          L.showToast('Đã nhân bản bút nhớ');
+        };
+        document.getElementById('btnDelHl').onclick = () => {
+          if (blockIfLocked(selHl)) return;
+          sc.highlighters = sc.highlighters.filter((h) => h.id !== selHl.id);
+          L.state.selectedType = 'scene'; L.state.selectedId = null;
+          L.commitHistory(); L.renderElementList(); L.renderInspector(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender();
+        };
+        body.querySelectorAll('.hl-col-btn').forEach((b) => {
+          b.onclick = () => { selHl.color = b.dataset.hlcol; L.commitHistory(); L.renderInspector(); L.requestRender(); };
+        });
+        document.getElementById('inpHlMarkColor').oninput = (e) => { selHl.color = e.target.value; L.requestRender(); };
+        document.getElementById('inpHlMarkColor').onchange = () => L.commitHistory();
+        document.getElementById('rngHlW').oninput = (e) => { selHl.w = parseInt(e.target.value, 10); document.getElementById('valHlW').textContent = selHl.w + 'px'; L.requestRender(); };
+        document.getElementById('rngHlW').onchange = () => L.commitHistory();
+        document.getElementById('rngHlH').oninput = (e) => { selHl.h = parseInt(e.target.value, 10); document.getElementById('valHlH').textContent = selHl.h + 'px'; L.requestRender(); };
+        document.getElementById('rngHlH').onchange = () => L.commitHistory();
+        document.getElementById('rngHlRot').oninput = (e) => { selHl.rot = parseInt(e.target.value, 10); document.getElementById('valHlRot').textContent = selHl.rot + '°'; L.requestRender(); };
+        document.getElementById('rngHlRot').onchange = () => L.commitHistory();
+        document.getElementById('rngHlOpa').oninput = (e) => { selHl.opacity = parseInt(e.target.value, 10); document.getElementById('valHlOpa').textContent = selHl.opacity + '%'; L.requestRender(); };
+        document.getElementById('rngHlOpa').onchange = () => L.commitHistory();
+        document.getElementById('rngHlMarkStart').oninput = (e) => { selHl.startTime = parseFloat(e.target.value); document.getElementById('valHlMarkStart').textContent = selHl.startTime.toFixed(1) + 's'; L.requestRender(); };
+        document.getElementById('rngHlMarkStart').onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
+        document.getElementById('rngHlMarkDur').oninput = (e) => { selHl.drawDuration = parseFloat(e.target.value); document.getElementById('valHlMarkDur').textContent = selHl.drawDuration.toFixed(2) + 's'; L.requestRender(); };
+        document.getElementById('rngHlMarkDur').onchange = () => L.commitHistory();
+        document.getElementById('rngHlMarkExit').oninput = (e) => { selHl.exitTime = parseFloat(e.target.value); document.getElementById('valHlMarkExit').textContent = selHl.exitTime.toFixed(1) + 's'; L.requestRender(); };
+        document.getElementById('rngHlMarkExit').onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
+        document.getElementById('selHlMarkExit').onchange = (e) => { selHl.exitEffect = e.target.value; L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender(); };
+      }
+
+      if (selCnt) {
+        document.getElementById('btnDupCnt').onclick = () => {
+          const copy = JSON.parse(JSON.stringify(selCnt));
+          copy.id = L.uid('cnt');
+          copy.locked = false;
+          copy.x += 28; copy.y += 28;
+          sc.counters.push(copy);
+          L.commitHistory();
+          L.selectElement('counter', copy.id, 'red');
+          L.showToast('Đã nhân bản số đếm');
+        };
+        document.getElementById('btnDelCnt').onclick = () => {
+          if (blockIfLocked(selCnt)) return;
+          sc.counters = sc.counters.filter((c) => c.id !== selCnt.id);
+          L.state.selectedType = 'scene'; L.state.selectedId = null;
+          L.commitHistory(); L.renderElementList(); L.renderInspector(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender();
+        };
+        document.getElementById('inpCntStart').oninput = (e) => { selCnt.startVal = parseFloat(e.target.value) || 0; L.requestRender(); };
+        document.getElementById('inpCntStart').onchange = () => L.commitHistory();
+        document.getElementById('inpCntEnd').oninput = (e) => { selCnt.endVal = parseFloat(e.target.value) || 0; L.requestRender(); };
+        document.getElementById('inpCntEnd').onchange = () => L.commitHistory();
+        document.getElementById('inpCntPre').oninput = (e) => { selCnt.prefix = e.target.value; L.requestRender(); };
+        document.getElementById('inpCntPre').onchange = () => L.commitHistory();
+        document.getElementById('inpCntSuf').oninput = (e) => { selCnt.suffix = e.target.value; L.requestRender(); };
+        document.getElementById('inpCntSuf').onchange = () => L.commitHistory();
+        document.getElementById('inpCntDec').oninput = (e) => { selCnt.decimals = L.clamp(parseInt(e.target.value, 10) || 0, 0, 3); L.requestRender(); };
+        document.getElementById('inpCntDec').onchange = () => L.commitHistory();
+        document.getElementById('inpCntLabel').oninput = (e) => {
+          selCnt.label = e.target.value;
+          L.updateElementRowLabel(selCnt.id, selCnt.label || `${selCnt.prefix || ''}${selCnt.endVal ?? 0}${selCnt.suffix || ''}`);
+          L.requestRender();
+        };
+        document.getElementById('inpCntLabel').onchange = () => L.commitHistory();
+        document.getElementById('selCntBg').onchange = (e) => { selCnt.bgStyle = e.target.value; L.commitHistory(); L.requestRender(); };
+        document.getElementById('selCntFont').onchange = (e) => { selCnt.font = e.target.value; L.commitHistory(); L.requestRender(); };
+        document.getElementById('inpCntColor').oninput = (e) => { selCnt.color = e.target.value; L.requestRender(); };
+        document.getElementById('inpCntColor').onchange = () => L.commitHistory();
+        document.getElementById('rngCntSize').oninput = (e) => { selCnt.fontSize = parseInt(e.target.value, 10); document.getElementById('valCntSize').textContent = selCnt.fontSize + 'px'; L.requestRender(); };
+        document.getElementById('rngCntSize').onchange = () => L.commitHistory();
+        document.getElementById('rngCntDur').oninput = (e) => { selCnt.countDuration = parseFloat(e.target.value); document.getElementById('valCntDur').textContent = selCnt.countDuration.toFixed(1) + 's'; L.requestRender(); };
+        document.getElementById('rngCntDur').onchange = () => L.commitHistory();
+        document.getElementById('rngCntStart').oninput = (e) => { selCnt.startTime = parseFloat(e.target.value); document.getElementById('valCntStart').textContent = selCnt.startTime.toFixed(1) + 's'; L.requestRender(); };
+        document.getElementById('rngCntStart').onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
+        document.getElementById('rngCntExit').oninput = (e) => { selCnt.exitTime = parseFloat(e.target.value); document.getElementById('valCntExit').textContent = selCnt.exitTime.toFixed(1) + 's'; L.requestRender(); };
+        document.getElementById('rngCntExit').onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
+        document.getElementById('selCntExit').onchange = (e) => { selCnt.exitEffect = e.target.value; L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender(); };
+      }
+
+      if (selCht) {
+        document.getElementById('btnDupCht').onclick = () => {
+          const copy = JSON.parse(JSON.stringify(selCht));
+          copy.id = L.uid('cht');
+          copy.locked = false;
+          copy.x += 24; copy.y += 24;
+          sc.charts.push(copy);
+          L.commitHistory();
+          L.selectElement('chart', copy.id, 'red');
+          L.showToast('Đã nhân bản biểu đồ');
+        };
+        document.getElementById('btnDelCht').onclick = () => {
+          if (blockIfLocked(selCht)) return;
+          sc.charts = sc.charts.filter((c) => c.id !== selCht.id);
+          L.state.selectedType = 'scene'; L.state.selectedId = null;
+          L.commitHistory(); L.renderElementList(); L.renderInspector(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender();
+        };
+        document.getElementById('inpChtTitle').oninput = (e) => {
+          selCht.title = e.target.value;
+          L.updateElementRowLabel(selCht.id, selCht.title || 'Biểu đồ cột');
+          L.requestRender();
+        };
+        document.getElementById('inpChtTitle').onchange = () => L.commitHistory();
+        document.getElementById('selChtBg').onchange = (e) => {
+          selCht.bgStyle = e.target.value;
+          selCht.textColor = selCht.bgStyle === 'light' ? '#18181b' : '#fafafa';
+          L.commitHistory(); L.requestRender();
+        };
+        document.getElementById('inpChtUnit').oninput = (e) => { selCht.unit = e.target.value; L.requestRender(); };
+        document.getElementById('inpChtUnit').onchange = () => L.commitHistory();
+        document.getElementById('chkChtVals').onchange = (e) => { selCht.showValues = e.target.checked; L.commitHistory(); L.requestRender(); };
+        document.getElementById('rngChtW').oninput = (e) => { selCht.w = parseInt(e.target.value, 10); document.getElementById('valChtW').textContent = selCht.w + 'px'; L.requestRender(); };
+        document.getElementById('rngChtW').onchange = () => L.commitHistory();
+        document.getElementById('rngChtH').oninput = (e) => { selCht.h = parseInt(e.target.value, 10); document.getElementById('valChtH').textContent = selCht.h + 'px'; L.requestRender(); };
+        document.getElementById('rngChtH').onchange = () => L.commitHistory();
+        document.getElementById('btnAddChtBar').onclick = () => {
+          const palette = ['#38bdf8', '#f59e0b', '#10b981', '#ef4444', '#a78bfa', '#f472b6'];
+          const nextIdx = (selCht.items || []).length;
+          selCht.items = selCht.items || [];
+          selCht.items.push({
+            label: `Mục ${nextIdx + 1}`,
+            value: Math.round(30 + (nextIdx * 18) % 90),
+            color: palette[nextIdx % palette.length]
+          });
+          L.commitHistory(); L.renderInspector(); L.requestRender();
+        };
+        body.querySelectorAll('.cht-bar-inp').forEach((inp) => {
+          inp.oninput = (e) => {
+            const idx = parseInt(inp.dataset.bidx, 10);
+            const prop = inp.dataset.bprop;
+            if (!selCht.items || !selCht.items[idx]) return;
+            selCht.items[idx][prop] = prop === 'value' ? (parseFloat(e.target.value) || 0) : e.target.value;
+            L.requestRender();
+          };
+          inp.onchange = () => L.commitHistory();
+        });
+        body.querySelectorAll('.del-cht-bar').forEach((b) => {
+          b.onclick = () => {
+            const idx = parseInt(b.dataset.bidx, 10);
+            if (!selCht.items || selCht.items.length <= 1) { L.showToast('Cần giữ ít nhất 1 cột'); return; }
+            selCht.items.splice(idx, 1);
+            L.commitHistory(); L.renderInspector(); L.requestRender();
+          };
+        });
+        document.getElementById('rngChtStart').oninput = (e) => { selCht.startTime = parseFloat(e.target.value); document.getElementById('valChtStart').textContent = selCht.startTime.toFixed(1) + 's'; L.requestRender(); };
+        document.getElementById('rngChtStart').onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
+        document.getElementById('rngChtDur').oninput = (e) => { selCht.growDuration = parseFloat(e.target.value); document.getElementById('valChtDur').textContent = selCht.growDuration.toFixed(1) + 's'; L.requestRender(); };
+        document.getElementById('rngChtDur').onchange = () => L.commitHistory();
+        document.getElementById('rngChtExit').oninput = (e) => { selCht.exitTime = parseFloat(e.target.value); document.getElementById('valChtExit').textContent = selCht.exitTime.toFixed(1) + 's'; L.requestRender(); };
+        document.getElementById('rngChtExit').onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
+        document.getElementById('selChtExit').onchange = (e) => { selCht.exitEffect = e.target.value; L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender(); };
+      }
 
       if (selNode) {
         document.getElementById('btnDelNode').onclick = () => {
+          if (blockIfLocked(selNode)) return;
           sc.nodes = sc.nodes.filter((n) => n.id !== selNode.id);
           sc.connections = sc.connections.filter((c) => c.from !== selNode.id && c.to !== selNode.id);
           L.state.selectedType = 'scene'; L.state.selectedId = null;
-          L.commitHistory(); L.renderElementList(); L.renderInspector(); L.requestRender();
+          L.commitHistory(); L.renderElementList(); L.renderInspector(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender();
         };
         document.getElementById('inpNodeLabel').oninput = (e) => {
           selNode.label = e.target.value;
@@ -1488,10 +2198,10 @@
         };
         document.getElementById('inpNodeLabel').onchange = () => L.commitHistory();
         document.getElementById('rngNodeStart').oninput = (e) => { selNode.startTime = parseFloat(e.target.value); document.getElementById('valNodeStart').textContent = selNode.startTime.toFixed(1) + 's'; L.requestRender(); };
-        document.getElementById('rngNodeStart').onchange = () => L.commitHistory();
+        document.getElementById('rngNodeStart').onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
         document.getElementById('rngNodeExit').oninput = (e) => { selNode.exitTime = parseFloat(e.target.value); document.getElementById('valNodeExit').textContent = selNode.exitTime.toFixed(1) + 's'; L.requestRender(); };
-        document.getElementById('rngNodeExit').onchange = () => L.commitHistory();
-        document.getElementById('selNodeExit').onchange = (e) => { selNode.exitEffect = e.target.value; L.commitHistory(); L.requestRender(); };
+        document.getElementById('rngNodeExit').onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
+        document.getElementById('selNodeExit').onchange = (e) => { selNode.exitEffect = e.target.value; L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender(); };
       }
 
       if (document.getElementById('btnAddConn')) {
@@ -1509,14 +2219,14 @@
             color: '#ef4444', width: 4, style: 'solid', sag: 28, arrow: true,
             exitEffect: 'none', exitTime: dur
           });
-          L.commitHistory(); L.renderInspector(); L.requestRender();
+          L.commitHistory(); L.renderInspector(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender();
         };
       }
 
       body.querySelectorAll('.del-conn').forEach((b) => {
         b.onclick = () => {
           sc.connections = sc.connections.filter((c) => c.id !== b.dataset.cid);
-          L.commitHistory(); L.renderInspector(); L.requestRender();
+          L.commitHistory(); L.renderInspector(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender();
         };
       });
       body.querySelectorAll('.conn-inp').forEach((inp) => {
@@ -1524,7 +2234,7 @@
           const c = sc.connections.find((x) => x.id === inp.dataset.cid);
           if (!c) return;
           c[inp.dataset.prop] = e.target.value;
-          L.commitHistory(); L.requestRender();
+          L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender();
         };
       });
       body.querySelectorAll('.conn-chk').forEach((chk) => {
@@ -1550,7 +2260,7 @@
           }
           L.requestRender();
         };
-        rng.onchange = () => L.commitHistory();
+        rng.onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
       });
 
       body.querySelectorAll('.sel-cir-btn').forEach((b) => {
@@ -1562,7 +2272,7 @@
           if (L.state.selectedType === 'circle' && L.state.selectedId === b.dataset.cirid) {
             L.state.selectedType = 'scene'; L.state.selectedId = null;
           }
-          L.commitHistory(); L.renderElementList(); L.renderInspector(); L.requestRender();
+          L.commitHistory(); L.renderElementList(); L.renderInspector(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender();
         };
       });
       body.querySelectorAll('.cir-inp').forEach((inp) => {
@@ -1570,7 +2280,7 @@
           const c = sc.circles.find((x) => x.id === inp.dataset.cirid);
           if (!c) return;
           c[inp.dataset.prop] = e.target.value;
-          L.commitHistory(); L.requestRender();
+          L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender();
         };
       });
       body.querySelectorAll('.cir-rng').forEach((rng) => {
@@ -1587,26 +2297,31 @@
           }
           L.requestRender();
         };
-        rng.onchange = () => L.commitHistory();
+        rng.onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
       });
       return;
     }
 
-    // TAB 4: CHỮ (TIÊU ĐỀ & ĐA PHỤ ĐỀ)
+    // TAB 4: CHỮ (TIÊU ĐỀ, ĐA PHỤ ĐỀ & NHẬP .SRT)
     if (L.state.activeTab === 'text') {
       if (!sc.headline || typeof sc.headline !== 'object') sc.headline = L.normalizeScene(sc).headline;
       if (!Array.isArray(sc.subtitles)) sc.subtitles = [];
       const hl = sc.headline;
       const selSub = sc.subtitles.find((s) => L.state.selectedType === 'subtitle' && s.id === L.state.selectedId) || sc.subtitles[0] || null;
-      if (selSub && (L.state.selectedType !== 'subtitle' || L.state.selectedId !== selSub.id)) {
+      if (selSub && L.state.selectedType !== 'headline' && (L.state.selectedType !== 'subtitle' || L.state.selectedId !== selSub.id)) {
         L.state.selectedType = 'subtitle';
         L.state.selectedId = selSub.id;
       }
 
       body.innerHTML = `
         <div class="space-y-3">
-          <div class="p-2.5 rounded-xl bg-zinc-950/70 border border-zinc-800 space-y-2">
-            <div class="font-bold text-amber-400 text-xs flex items-center gap-1.5">${L.ico('title', 'ic-sm')} Tiêu Đề Chính (Headline)</div>
+          <div class="p-2.5 rounded-xl bg-zinc-950/70 border ${L.state.selectedType === 'headline' ? 'border-amber-500/60' : 'border-zinc-800'} space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-amber-400 text-xs flex items-center gap-1.5">${L.ico('title', 'ic-sm')} Tiêu Đề Chính (Headline)</span>
+              <button id="btnResetHlPos" title="Đưa tiêu đề về chính giữa phía trên" class="px-2 py-0.5 rounded-md bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[10px] text-zinc-200 flex items-center gap-1">
+                ${L.ico('align_vertical_top', 'ic-xs')} Căn giữa trên
+              </button>
+            </div>
             <textarea id="txtHeadline" rows="2" placeholder="Nhập tiêu đề cảnh..."
               class="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white">${L.escapeHtml(hl.text || '')}</textarea>
             <div class="grid grid-cols-2 gap-1.5">
@@ -1639,16 +2354,21 @@
               </div>
             </div>
             <select id="selHlExit" class="w-full px-2 py-1 rounded bg-zinc-900 border border-zinc-700 text-[11px]">
-             ${exitEffectOptionsHtml(hl.exitEffect || 'none')}
+              ${exitEffectOptionsHtml(hl.exitEffect || 'none')}
             </select>
           </div>
 
           <div class="p-2.5 rounded-xl bg-zinc-950/70 border border-zinc-800 space-y-2.5">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-1">
               <span class="font-bold text-zinc-200 text-xs flex items-center gap-1.5">${L.ico('subtitles', 'ic-sm text-sky-400')} Phụ Đề (${sc.subtitles.length})</span>
-              <button id="btnTabAddSub" class="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[10px] font-bold flex items-center gap-0.5">
-                ${L.ico('add', 'ic-xs')} Phụ Đề
-              </button>
+              <div class="flex items-center gap-1">
+                <button id="btnTabImportSrt" title="Nhập tệp phụ đề .srt tự sinh khung phụ đề đúng mốc thời gian" class="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-[10px] font-bold flex items-center gap-0.5">
+                  ${L.ico('upload_file', 'ic-xs')} .SRT
+                </button>
+                <button id="btnTabAddSub" class="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[10px] font-bold flex items-center gap-0.5">
+                  ${L.ico('add', 'ic-xs')} Phụ Đề
+                </button>
+              </div>
             </div>
             ${sc.subtitles.length > 1 ? `
               <div class="flex flex-wrap gap-1">
@@ -1771,15 +2491,31 @@
                   ${exitEffectOptionsHtml(selSub.exitEffect || 'none')}
                 </select>
               </div>
-            ` : '<div class="text-[11px] text-zinc-500 text-center py-2">Chưa có phụ đề. Bấm "+ Phụ Đề" để thêm.</div>'}
+            ` : '<div class="text-[11px] text-zinc-500 text-center py-2">Chưa có phụ đề. Bấm "+ Phụ Đề" hoặc ".SRT" để thêm.</div>'}
           </div>
         </div>
       `;
 
+      document.getElementById('btnResetHlPos').onclick = () => {
+        hl.x = Math.round(L.state.width / 2);
+        hl.y = 62;
+        L.commitHistory();
+        L.requestRender();
+        L.showToast('Đã đưa tiêu đề về chính giữa phía trên');
+      };
+
       document.getElementById('txtHeadline').oninput = (e) => {
+        const hadText = !!(hl.text && hl.text.trim());
         hl.text = e.target.value;
+        const hasText = !!(hl.text && hl.text.trim());
         const cardTitle = document.querySelector(`.scene-card[data-idx="${L.state.activeSceneIdx}"] .truncate`);
         if (cardTitle) cardTitle.textContent = hl.text || `Cảnh ${L.state.activeSceneIdx + 1}`;
+        if (hadText !== hasText) {
+          L.renderElementList();
+          if (L.renderMiniTimeline) L.renderMiniTimeline();
+        } else {
+          L.updateElementRowLabel('headline', hl.text);
+        }
         L.requestRender();
       };
       document.getElementById('txtHeadline').onchange = () => L.commitHistory();
@@ -1788,21 +2524,25 @@
       document.getElementById('selHlFont').onchange = (e) => { hl.font = e.target.value; L.commitHistory(); L.requestRender(); };
       document.getElementById('inpHlColor').onchange = (e) => { hl.highlightColor = e.target.value; L.commitHistory(); L.requestRender(); };
       document.getElementById('rngHlStart').oninput = (e) => { hl.startTime = parseFloat(e.target.value); document.getElementById('valHlStart').textContent = hl.startTime.toFixed(1) + 's'; L.requestRender(); };
-      document.getElementById('rngHlStart').onchange = () => L.commitHistory();
+      document.getElementById('rngHlStart').onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
       document.getElementById('rngHlExit').oninput = (e) => { hl.exitTime = parseFloat(e.target.value); document.getElementById('valHlExit').textContent = hl.exitTime.toFixed(1) + 's'; L.requestRender(); };
-      document.getElementById('rngHlExit').onchange = () => L.commitHistory();
-      document.getElementById('selHlExit').onchange = (e) => { hl.exitEffect = e.target.value; L.commitHistory(); L.requestRender(); };
+      document.getElementById('rngHlExit').onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
+      document.getElementById('selHlExit').onchange = (e) => { hl.exitEffect = e.target.value; L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender(); };
 
       document.getElementById('btnTabAddSub').onclick = L.addSubtitleToActiveScene;
+      const btnTabSrt = document.getElementById('btnTabImportSrt');
+      if (btnTabSrt) btnTabSrt.onclick = () => document.getElementById('inpSrtFile')?.click();
+
       body.querySelectorAll('.sub-pick').forEach((b) => {
         b.onclick = () => L.selectElement('subtitle', b.dataset.sid, 'text');
       });
 
       if (selSub) {
         document.getElementById('btnDelSub').onclick = () => {
+          if (blockIfLocked(selSub)) return;
           sc.subtitles = sc.subtitles.filter((s) => s.id !== selSub.id);
           L.state.selectedType = 'scene'; L.state.selectedId = null;
-          L.commitHistory(); L.renderElementList(); L.renderInspector(); L.requestRender();
+          L.commitHistory(); L.renderElementList(); L.renderInspector(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender();
         };
         document.getElementById('txtSubText').oninput = (e) => {
           selSub.text = e.target.value;
@@ -1883,10 +2623,10 @@
         document.getElementById('rngSubSize').oninput = (e) => { selSub.fontSize = parseInt(e.target.value, 10); document.getElementById('valSubSize').textContent = selSub.fontSize + 'px'; L.requestRender(); };
         document.getElementById('rngSubSize').onchange = () => L.commitHistory();
         document.getElementById('rngSubStart').oninput = (e) => { selSub.startTime = parseFloat(e.target.value); document.getElementById('valSubStart').textContent = selSub.startTime.toFixed(1) + 's'; L.requestRender(); };
-        document.getElementById('rngSubStart').onchange = () => L.commitHistory();
+        document.getElementById('rngSubStart').onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
         document.getElementById('rngSubExit').oninput = (e) => { selSub.exitTime = parseFloat(e.target.value); document.getElementById('valSubExit').textContent = selSub.exitTime.toFixed(1) + 's'; L.requestRender(); };
-        document.getElementById('rngSubExit').onchange = () => L.commitHistory();
-        document.getElementById('selSubExit').onchange = (e) => { selSub.exitEffect = e.target.value; L.commitHistory(); L.requestRender(); };
+        document.getElementById('rngSubExit').onchange = () => { L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); };
+        document.getElementById('selSubExit').onchange = (e) => { selSub.exitEffect = e.target.value; L.commitHistory(); if (L.renderMiniTimeline) L.renderMiniTimeline(); L.requestRender(); };
       }
     }
   };
@@ -1897,5 +2637,6 @@
     L.renderTabsUI();
     L.renderInspector();
     L.syncTimelineUI(true);
+    if (L.renderMiniTimeline) L.renderMiniTimeline();
   };
 })();
