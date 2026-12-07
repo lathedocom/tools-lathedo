@@ -12,8 +12,9 @@
   ];
 
   // Kho lưu tệp âm thanh tách biệt khỏi L.state để Undo/Redo luôn nhẹ & nhanh
-  const audioBufferCache = new Map(); // assetId -> AudioBuffer
-  const audioBlobCache = new Map();   // assetId -> Blob
+  const audioBufferCache = new Map();    // assetId -> AudioBuffer
+  const audioBlobCache = new Map();      // assetId -> Blob
+  const waveformPeaksCache = new Map();  // assetId -> Float32Array(240)
 
   let audioCtx = null;
   let activeSources = [];
@@ -97,6 +98,20 @@
     }
   }
 
+  async function getAllAudioKeysFromDB() {
+    try {
+      const db = await openAudioDB();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(AUDIO_STORE, 'readonly');
+        const req = tx.objectStore(AUDIO_STORE).getAllKeys();
+        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+        req.onerror = () => resolve([]);
+      });
+    } catch (_) {
+      return [];
+    }
+  }
+
   async function deleteAudioBlobFromDB(assetId) {
     try {
       const db = await openAudioDB();
@@ -127,12 +142,31 @@
     }
   };
 
+  // Dọn tài nguyên âm thanh không còn dùng trong dự án (gọi 1 lần khi khởi động app)
+  L.gcUnusedAudioAssets = async () => {
+    const usedIds = new Set((L.state.audioTracks || []).map((t) => t.assetId).filter(Boolean));
+    for (const id of [...audioBufferCache.keys()]) {
+      if (!usedIds.has(id)) {
+        audioBufferCache.delete(id);
+        audioBlobCache.delete(id);
+        waveformPeaksCache.delete(id);
+      }
+    }
+    const dbKeys = await getAllAudioKeysFromDB();
+    for (const key of dbKeys) {
+      if (!usedIds.has(key)) {
+        deleteAudioBlobFromDB(key);
+      }
+    }
+  };
+
   L.cleanupUnusedAudioAsset = (assetId) => {
     if (!assetId) return;
     const stillUsed = (L.state.audioTracks || []).some((t) => t.assetId === assetId);
     if (!stillUsed) {
       audioBufferCache.delete(assetId);
       audioBlobCache.delete(assetId);
+      waveformPeaksCache.delete(assetId);
       deleteAudioBlobFromDB(assetId);
     }
   };
@@ -260,7 +294,28 @@
     if (lD) lD.textContent = Math.max(0.1, trimState.b - trimState.a).toFixed(1) + 's';
   }
 
-  function drawTrimWaveform(buf) {
+  function getOrComputeWaveformPeaks(buf, assetId, bars = 240) {
+    if (assetId && waveformPeaksCache.has(assetId)) {
+      return waveformPeaksCache.get(assetId);
+    }
+    const ch = buf.getChannelData(0);
+    const step = Math.max(1, Math.floor(ch.length / bars));
+    const sampleStride = Math.max(1, Math.floor(step / 40));
+    const peaks = new Float32Array(bars);
+    for (let i = 0; i < bars; i++) {
+      let maxAmp = 0;
+      const start = i * step;
+      for (let j = 0; j < step; j += sampleStride) {
+        const v = Math.abs(ch[start + j] || 0);
+        if (v > maxAmp) maxAmp = v;
+      }
+      peaks[i] = maxAmp;
+    }
+    if (assetId) waveformPeaksCache.set(assetId, peaks);
+    return peaks;
+  }
+
+  function drawTrimWaveform(buf, assetId = null) {
     const canvas = document.getElementById('abWaveCanvas');
     if (!canvas || !buf) return;
     const rect = canvas.getBoundingClientRect();
@@ -279,21 +334,13 @@
     g.lineTo(w, h / 2);
     g.stroke();
 
-    const ch = buf.getChannelData(0);
-    const bars = Math.min(w, 240);
-    const step = Math.max(1, Math.floor(ch.length / bars));
+    const peaks = getOrComputeWaveformPeaks(buf, assetId, 240);
+    const bars = peaks.length;
     const barW = w / bars;
 
     g.fillStyle = '#38bdf8';
     for (let i = 0; i < bars; i++) {
-      let maxAmp = 0;
-      const start = i * step;
-      const sampleStride = Math.max(1, Math.floor(step / 40));
-      for (let j = 0; j < step; j += sampleStride) {
-        const v = Math.abs(ch[start + j] || 0);
-        if (v > maxAmp) maxAmp = v;
-      }
-      const bh = Math.max(3, maxAmp * (h - 22));
+      const bh = Math.max(3, peaks[i] * (h - 22));
       g.fillRect(i * barW, (h - bh) / 2, Math.max(1.2, barW - 1), bh);
     }
   }
@@ -369,7 +416,7 @@
     if (modal) modal.classList.remove('hidden');
 
     requestAnimationFrame(() => {
-      drawTrimWaveform(buf);
+      drawTrimWaveform(buf, clip.assetId);
       updateTrimUI();
     });
   };
@@ -632,7 +679,7 @@
       </div>
     `;
 
-    // Chế độ 1: Timeline 3 hàng (chỉ giữ icon gọn gàng, bỏ chữ mô tả)
+    // Chế độ 1: Timeline 3 hàng
     const lanesHtml = LANES.map((lane) => {
       const isMuted = !!muteMap[lane.id];
       const laneClips = tracks.filter((c) => c.lane === lane.id);
@@ -709,7 +756,7 @@
       </div>
     `;
 
-    // Bộ chỉnh sửa chi tiết cho đoạn âm thanh đang chọn (tách 2 hàng gọn gàng trên điện thoại, không bị đè nút)
+    // Bộ chỉnh sửa chi tiết cho đoạn âm thanh đang chọn
     const isSelPreviewing = selClip && previewingClipId === selClip.id;
     const editorHtml = selClip ? `
       <div class="audio-clip-editor">
@@ -897,7 +944,7 @@
         L.state.audioTracks = tracks.filter((c) => c.id !== cid);
         if (L.state.selectedAudioId === cid) L.state.selectedAudioId = null;
         if (previewingClipId === cid) L.stopAudioPlayback();
-        L.cleanupUnusedAudioAsset(target.assetId);
+        // Không xóa asset ngay để người dùng vẫn khôi phục được bằng Undo (Ctrl+Z)
         L.commitHistory();
         L.renderAudioDock();
         L.showToast('Đã xóa đoạn âm thanh');
@@ -924,11 +971,10 @@
         L.showToast(`Đã đặt bắt đầu tại ${selClip.startTime.toFixed(1)}s`);
       };
       document.getElementById('btnClipDel').onclick = () => {
-        const assetId = selClip.assetId;
         L.state.audioTracks = L.state.audioTracks.filter((c) => c.id !== selClip.id);
         L.state.selectedAudioId = null;
         if (previewingClipId === selClip.id) L.stopAudioPlayback();
-        L.cleanupUnusedAudioAsset(assetId);
+        // Không xóa asset ngay để người dùng vẫn khôi phục được bằng Undo (Ctrl+Z)
         L.commitHistory();
         L.renderAudioDock();
         L.showToast('Đã xóa đoạn âm thanh');
