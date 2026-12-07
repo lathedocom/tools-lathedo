@@ -1639,7 +1639,7 @@
               </div>
             </div>
             <select id="selHlExit" class="w-full px-2 py-1 rounded bg-zinc-900 border border-zinc-700 text-[11px]">
-              ${exitEffectOptionsHtml(selHlExitVal => exitEffectOptionsHtml(hl.exitEffect || 'none'))}
+             ${exitEffectOptionsHtml(hl.exitEffect || 'none')}
             </select>
           </div>
 
