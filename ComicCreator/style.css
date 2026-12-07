@@ -1104,3 +1104,243 @@ kbd {
   .guide-grid { grid-template-columns: 1fr; }
   .toast-container { bottom: 72px; right: 12px; left: 12px; align-items: center; }
 }
+
+.icon-btn:disabled, .pill-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   NEW PRO TOOLS: KNIFE, EYEDROPPER, SCRIPT DOCK, READER MODAL, SWATCHES
+   ========================================================================== */
+.floating-tools-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.mini-btn.active {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+  font-weight: 700;
+}
+
+.canvas-viewport.knife-mode { cursor: crosshair !important; }
+.canvas-viewport.eyedropper-mode { cursor: crosshair !important; }
+
+.canvas-mode-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(23, 26, 34, 0.94);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: var(--shadow);
+  z-index: 20;
+  white-space: nowrap;
+}
+.canvas-mode-banner .ms { font-size: 16px; }
+
+.eyedropper-loupe {
+  position: absolute;
+  pointer-events: none;
+  z-index: 25;
+  background: rgba(23, 26, 34, 0.95);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-pill);
+  padding: 4px 10px 4px 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  box-shadow: var(--shadow);
+}
+.loupe-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  display: inline-block;
+}
+.loupe-hex {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-0);
+  font-family: monospace;
+}
+
+.color-input-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.color-input-row input[type="color"] { flex: 1; }
+
+.range-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-2);
+}
+.range-val {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.preset-chip {
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  color: var(--text-1);
+  border-radius: var(--radius-pill);
+  padding: 4px 9px;
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.preset-chip:hover { border-color: var(--border-light); color: var(--text-0); }
+.preset-chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.lib-toolbar-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 0 8px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lib-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-1);
+  cursor: pointer;
+}
+.lib-check-label input { accent-color: var(--accent); }
+
+/* SCRIPT DOCK */
+.script-editor-area {
+  width: 100%;
+  min-height: 118px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  color: var(--text-0);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  font-family: inherit;
+  resize: vertical;
+  user-select: text;
+}
+.script-editor-area:focus { outline: none; border-color: var(--accent); }
+
+.script-lines-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 10px;
+}
+.script-line-card {
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.script-line-card.used {
+  opacity: 0.65;
+  border-color: rgba(88, 166, 255, 0.4);
+}
+.script-line-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.script-speaker {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.script-line-text {
+  font-size: 12px;
+  color: var(--text-0);
+  line-height: 1.45;
+  word-break: break-word;
+}
+.script-line-actions {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+/* READER MODAL (WEBTOON / PAGE FLIP) */
+.reader-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.reader-stage {
+  background: #0b0d12;
+  border-radius: 10px;
+  max-height: 68dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px 10px;
+}
+.reader-stage.webtoon-seamless { gap: 0; padding: 0; }
+.reader-stage.webtoon-spaced { gap: 14px; }
+.reader-page-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+.reader-page-wrap svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.right-tab { padding: 0 6px; font-size: 11.5px; }
+.right-tab .ms { font-size: 16px; }
+
+@media (max-width: 768px) {
+  .floating-tools-group .tool-lbl { display: none; }
+  .canvas-mode-banner { font-size: 11px; padding: 5px 10px; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
+}
