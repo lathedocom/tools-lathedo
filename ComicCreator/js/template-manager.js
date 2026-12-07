@@ -1,5 +1,5 @@
 /**
- * TemplateManager – 26 Mẫu bố cục trang có thể chỉnh sửa, 13 hình dạng Khung & quản lý Mẫu cá nhân.
+ * TemplateManager – 38 Mẫu bố cục trang có thể chỉnh sửa, 16 hình dạng Khung (gồm Tròn, Elip, Oval) & quản lý Mẫu cá nhân.
  */
 class TemplateManager {
   constructor(storage) {
@@ -20,6 +20,9 @@ class TemplateManager {
       { id: 'h-rect', name: 'Chữ nhật ngang', w: 360, h: 160 },
       { id: 'v-rect', name: 'Chữ nhật dọc', w: 170, h: 320 },
       { id: 'rounded', name: 'Bo góc mềm', w: 260, h: 200, radius: 22 },
+      { id: 'circle', name: 'Hình tròn', w: 220, h: 220 },
+      { id: 'ellipse', name: 'Hình Elip ngang', w: 300, h: 190 },
+      { id: 'oval', name: 'Hình Oval dọc', w: 190, h: 280 },
       { id: 'trapezoid', name: 'Hình thang', w: 280, h: 200, points: [[0.12,0],[0.88,0],[1,1],[0,1]] },
       { id: 'parallelogram', name: 'Hình bình hành', w: 280, h: 200, points: [[0.15,0],[1,0],[0.85,1],[0,1]] },
       { id: 'diag-left', name: 'Cắt chéo trái', w: 280, h: 220, points: [[0,0],[1,0],[0.78,1],[0,1]] },
@@ -64,7 +67,7 @@ class TemplateManager {
     };
 
     return [
-      // KỂ CHUYỆN (6)
+      // KỂ CHUYỆN (8)
       { id: 'st-4', group: 'KỂ CHUYỆN', name: '4 Khung cổ điển', desc: 'Lưới 2×2 cân đối cho kể chuyện cổ điển', panels: grid(2, 2) },
       { id: 'st-6', group: 'KỂ CHUYỆN', name: '6 Khung tiêu chuẩn', desc: 'Lưới 2×3 tiêu chuẩn truyện tranh', panels: grid(2, 3) },
       { id: 'st-9', group: 'KỂ CHUYỆN', name: '9 Khung chi tiết', desc: 'Lưới 3×3 nhịp kể chậm, giàu chi tiết', panels: grid(3, 3) },
@@ -82,8 +85,20 @@ class TemplateManager {
         { x: 0.67, y: 0.545, w: 0.29, h: 0.415, shape: 'rect' }
       ]},
       { id: 'st-seq', group: 'KỂ CHUYỆN', name: 'Chuỗi 4 khung ngang', desc: '4 khung ngang liên tiếp theo trình tự', panels: grid(1, 4) },
+      { id: 'st-lshape', group: 'KỂ CHUYỆN', name: 'Bố cục chữ L (5 khung)', desc: '1 khung dọc dài bên trái + 4 khung nhỏ bên phải', panels: [
+        { x: 0.04, y: 0.04, w: 0.38, h: 0.92, shape: 'rect' },
+        { x: 0.445, y: 0.04, w: 0.245, h: 0.445, shape: 'rect' },
+        { x: 0.715, y: 0.04, w: 0.245, h: 0.445, shape: 'rect' },
+        { x: 0.445, y: 0.515, w: 0.245, h: 0.445, shape: 'rect' },
+        { x: 0.715, y: 0.515, w: 0.245, h: 0.445, shape: 'rect' }
+      ]},
+      { id: 'st-cover', group: 'KỂ CHUYỆN', name: 'Trang bìa truyện', desc: 'Khung minh họa tràn trang + dải tiêu đề + thẻ tóm tắt', panels: [
+        { x: 0.03, y: 0.03, w: 0.94, h: 0.94, shape: 'rect', borderWidth: 4 },
+        { x: 0.08, y: 0.07, w: 0.84, h: 0.14, shape: 'borderless', borderWidth: 0, fill: '#f5c518' },
+        { x: 0.14, y: 0.82, w: 0.72, h: 0.10, shape: 'rounded', radius: 10, fill: '#181b22', borderWidth: 2 }
+      ]},
 
-      // HÀNH ĐỘNG (6)
+      // HÀNH ĐỘNG (8)
       { id: 'ac-diag', group: 'HÀNH ĐỘNG', name: 'Cắt chéo kịch tính', desc: 'Các khung cắt chéo mạnh mẽ cho cảnh hành động', panels: [
         { x: 0.04, y: 0.04, w: 0.92, h: 0.26, shape: 'diag-left', points: [[0,0],[1,0],[1,0.78],[0,1]] },
         { x: 0.04, y: 0.29, w: 0.92, h: 0.36, shape: 'parallelogram', points: [[0,0.16],[1,0],[1,0.84],[0,1]] },
@@ -110,6 +125,73 @@ class TemplateManager {
         { x: 0.04, y: 0.68, w: 0.29, h: 0.28, shape: 'rect' },
         { x: 0.355, y: 0.68, w: 0.29, h: 0.28, shape: 'rect' },
         { x: 0.67, y: 0.68, w: 0.29, h: 0.28, shape: 'rect' }
+      ]},
+      { id: 'ac-chase7', group: 'HÀNH ĐỘNG', name: '7 Khung nhịp nhanh', desc: 'Lưới biến thiên 2–3–2 cho cảnh rượt đuổi kịch tính', panels: [
+        { x: 0.04, y: 0.04, w: 0.56, h: 0.28, shape: 'rect' },
+        { x: 0.625, y: 0.04, w: 0.335, h: 0.28, shape: 'rect' },
+        { x: 0.04, y: 0.345, w: 0.29, h: 0.31, shape: 'rect' },
+        { x: 0.355, y: 0.345, w: 0.29, h: 0.31, shape: 'rect' },
+        { x: 0.67, y: 0.345, w: 0.29, h: 0.31, shape: 'rect' },
+        { x: 0.04, y: 0.68, w: 0.335, h: 0.28, shape: 'rect' },
+        { x: 0.40, y: 0.68, w: 0.56, h: 0.28, shape: 'rect' }
+      ]},
+      { id: 'ac-vs', group: 'HÀNH ĐỘNG', name: 'Đối đầu kịch tính (VS)', desc: '2 khung cắt chéo đối diện + khung tròn tâm va chạm', panels: [
+        { x: 0.04, y: 0.04, w: 0.92, h: 0.48, shape: 'diag-left', points: [[0,0],[1,0],[1,0.72],[0,1]] },
+        { x: 0.04, y: 0.46, w: 0.92, h: 0.50, shape: 'diag-right', points: [[0,0.28],[1,0],[1,1],[0,1]] },
+        { x: 0.32, y: 0.37, w: 0.36, h: 0.26, shape: 'circle', borderWidth: 4, fill: '#fff8dc' }
+      ]},
+
+      // MANGA & WEBTOON (4)
+      { id: 'mw-yonkoma', group: 'MANGA & WEBTOON', name: '4-Koma (Yonkoma)', desc: '4 khung đều xếp dọc cổ điển kiểu Nhật Bản', panels: [
+        { x: 0.14, y: 0.04, w: 0.72, h: 0.215, shape: 'rect' },
+        { x: 0.14, y: 0.275, w: 0.72, h: 0.215, shape: 'rect' },
+        { x: 0.14, y: 0.51, w: 0.72, h: 0.215, shape: 'rect' },
+        { x: 0.14, y: 0.745, w: 0.72, h: 0.215, shape: 'rect' }
+      ]},
+      { id: 'mw-manga5', group: 'MANGA & WEBTOON', name: 'Manga 5 khung động', desc: '1 khung mở lớn + 2 khung cắt chéo + 2 khung cận cảnh', panels: [
+        { x: 0.04, y: 0.04, w: 0.92, h: 0.28, shape: 'rect' },
+        { x: 0.04, y: 0.345, w: 0.52, h: 0.32, shape: 'diag-left', points: [[0,0],[1,0],[0.82,1],[0,1]] },
+        { x: 0.49, y: 0.345, w: 0.47, h: 0.32, shape: 'diag-right', points: [[0.20,0],[1,0],[1,1],[0,1]] },
+        { x: 0.04, y: 0.69, w: 0.445, h: 0.27, shape: 'rect' },
+        { x: 0.515, y: 0.69, w: 0.445, h: 0.27, shape: 'rect' }
+      ]},
+      { id: 'mw-webtoon', group: 'MANGA & WEBTOON', name: 'Webtoon nhịp thở', desc: '3 khung thoáng có khoảng trắng rộng cho đọc cuộn dọc', panels: [
+        { x: 0.08, y: 0.05, w: 0.84, h: 0.24, shape: 'rounded', radius: 14 },
+        { x: 0.14, y: 0.36, w: 0.72, h: 0.28, shape: 'rect' },
+        { x: 0.04, y: 0.71, w: 0.92, h: 0.24, shape: 'borderless', borderWidth: 0, fill: '#eef2f7' }
+      ]},
+      { id: 'mw-eyestrip', group: 'MANGA & WEBTOON', name: 'Cận cảnh ánh mắt', desc: '2 khung lớn kèm 2 dải ngang mảnh bắt biểu cảm mắt', panels: [
+        { x: 0.04, y: 0.04, w: 0.92, h: 0.30, shape: 'rect' },
+        { x: 0.04, y: 0.365, w: 0.92, h: 0.115, shape: 'rect' },
+        { x: 0.04, y: 0.505, w: 0.92, h: 0.115, shape: 'rect' },
+        { x: 0.04, y: 0.645, w: 0.92, h: 0.315, shape: 'rect' }
+      ]},
+
+      // HÌNH TRÒN & SÁNG TẠO (4)
+      { id: 'cr-spotlight', group: 'HÌNH TRÒN & SÁNG TẠO', name: 'Tiêu điểm hình tròn', desc: '2 khung nền lớn + 1 khung tròn nổi bật trung tâm', panels: [
+        { x: 0.04, y: 0.04, w: 0.92, h: 0.44, shape: 'rect' },
+        { x: 0.04, y: 0.52, w: 0.92, h: 0.44, shape: 'rect' },
+        { x: 0.24, y: 0.31, w: 0.52, h: 0.37, shape: 'circle', borderWidth: 4, fill: '#ffffff' }
+      ]},
+      { id: 'cr-oval-mem', group: 'HÌNH TRÒN & SÁNG TẠO', name: 'Ký ức Oval lồng khung', desc: '3 khung hiện tại + 1 khung Oval hồi tưởng đặt giữa', panels: [
+        { x: 0.04, y: 0.04, w: 0.445, h: 0.44, shape: 'rect' },
+        { x: 0.515, y: 0.04, w: 0.445, h: 0.44, shape: 'rect' },
+        { x: 0.04, y: 0.52, w: 0.92, h: 0.44, shape: 'rect' },
+        { x: 0.28, y: 0.23, w: 0.44, h: 0.54, shape: 'oval', borderWidth: 3.5, borderStyle: 'dashed', fill: '#faf6ee' }
+      ]},
+      { id: 'cr-three-react', group: 'HÌNH TRÒN & SÁNG TẠO', name: '3 Khung tròn biểu cảm', desc: 'Toàn cảnh + 3 khung tròn phản ứng khuôn mặt + khung kết', panels: [
+        { x: 0.04, y: 0.04, w: 0.92, h: 0.40, shape: 'rect' },
+        { x: 0.04, y: 0.47, w: 0.28, h: 0.20, shape: 'circle', borderWidth: 3 },
+        { x: 0.36, y: 0.47, w: 0.28, h: 0.20, shape: 'circle', borderWidth: 3 },
+        { x: 0.68, y: 0.47, w: 0.28, h: 0.20, shape: 'circle', borderWidth: 3 },
+        { x: 0.04, y: 0.70, w: 0.92, h: 0.26, shape: 'rect' }
+      ]},
+      { id: 'cr-ellipse-cine', group: 'HÌNH TRÒN & SÁNG TẠO', name: 'Elip điện ảnh', desc: '4 khung góc đối xứng + 1 khung Elip lớn trung tâm', panels: [
+        { x: 0.04, y: 0.04, w: 0.445, h: 0.25, shape: 'rect' },
+        { x: 0.515, y: 0.04, w: 0.445, h: 0.25, shape: 'rect' },
+        { x: 0.06, y: 0.33, w: 0.88, h: 0.34, shape: 'ellipse', borderWidth: 3.5, fill: '#f8fafc' },
+        { x: 0.04, y: 0.71, w: 0.445, h: 0.25, shape: 'rect' },
+        { x: 0.515, y: 0.71, w: 0.445, h: 0.25, shape: 'rect' }
       ]},
 
       // HỘI THOẠI (5)
@@ -213,23 +295,41 @@ class TemplateManager {
   }
 
   renderTemplateThumbSvg(tpl) {
-    const rects = tpl.panels.map(p => {
+    const shapes = tpl.panels.map(p => {
+      const sw = p.borderWidth === 0 ? 0 : 1.5;
+      const dash = p.borderStyle === 'dashed' ? ' stroke-dasharray="3 2"' : '';
       if (p.points && p.points.length) {
         const pts = p.points.map(([px, py]) =>
           `${((p.x + px * p.w) * 100).toFixed(1)},${((p.y + py * p.h) * 130).toFixed(1)}`
         ).join(' ');
-        return `<polygon points="${pts}" fill="${p.fill || '#e6eaf2'}" stroke="#111" stroke-width="${p.borderWidth === 0 ? 0 : 1.5}" />`;
+        return `<polygon points="${pts}" fill="${p.fill || '#e6eaf2'}" stroke="#111" stroke-width="${sw}"${dash} />`;
+      }
+      if (['circle', 'ellipse', 'oval'].includes(p.shape)) {
+        const cx = ((p.x + p.w / 2) * 100).toFixed(1);
+        const cy = ((p.y + p.h / 2) * 130).toFixed(1);
+        const rx = ((p.w / 2) * 100).toFixed(1);
+        const ry = ((p.h / 2) * 130).toFixed(1);
+        return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${p.fill || '#e6eaf2'}" stroke="#111" stroke-width="${sw}"${dash} />`;
       }
       const rx = p.shape === 'rounded' ? 4 : 0;
-      return `<rect x="${(p.x * 100).toFixed(1)}" y="${(p.y * 130).toFixed(1)}" width="${(p.w * 100).toFixed(1)}" height="${(p.h * 130).toFixed(1)}" rx="${rx}" fill="${p.fill || '#e6eaf2'}" stroke="#111" stroke-width="${p.borderWidth === 0 ? 0 : 1.5}" />`;
+      return `<rect x="${(p.x * 100).toFixed(1)}" y="${(p.y * 130).toFixed(1)}" width="${(p.w * 100).toFixed(1)}" height="${(p.h * 130).toFixed(1)}" rx="${rx}" fill="${p.fill || '#e6eaf2'}" stroke="#111" stroke-width="${sw}"${dash} />`;
     }).join('');
-    return `<svg viewBox="0 0 100 130" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="130" fill="#ffffff"/>${rects}</svg>`;
+    return `<svg viewBox="0 0 100 130" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="130" fill="#ffffff"/>${shapes}</svg>`;
   }
 
   renderPanelShapeThumbSvg(s) {
     if (s.points) {
       const pts = s.points.map(([px, py]) => `${(10 + px * 80).toFixed(1)},${(10 + py * 55).toFixed(1)}`).join(' ');
       return `<svg viewBox="0 0 100 75"><polygon points="${pts}" fill="#e6eaf2" stroke="#111" stroke-width="2.5"/></svg>`;
+    }
+    if (s.id === 'circle') {
+      return `<svg viewBox="0 0 100 75"><circle cx="50" cy="37.5" r="28" fill="#e6eaf2" stroke="#111" stroke-width="2.5"/></svg>`;
+    }
+    if (s.id === 'ellipse') {
+      return `<svg viewBox="0 0 100 75"><ellipse cx="50" cy="37.5" rx="40" ry="24" fill="#e6eaf2" stroke="#111" stroke-width="2.5"/></svg>`;
+    }
+    if (s.id === 'oval') {
+      return `<svg viewBox="0 0 100 75"><ellipse cx="50" cy="37.5" rx="22" ry="30" fill="#e6eaf2" stroke="#111" stroke-width="2.5"/></svg>`;
     }
     const rx = s.radius ? 10 : 0;
     const sw = s.borderWidth === 0 ? 0 : (s.borderWidth || 2.5);
