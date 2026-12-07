@@ -7,6 +7,7 @@ class UIManager {
     this.activeLeftTab = 'page-templates';
     this.activeRightTab = 'properties';
     this.searchQuery = '';
+    this._sbThumbTimer = null;
     this.fontOptions = [
       { label: 'Be Vietnam Pro', value: '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif' },
       { label: 'Arial', value: 'Arial, Helvetica, sans-serif' },
@@ -18,6 +19,15 @@ class UIManager {
     ];
     this.quickColors = ['#ffffff', '#f8fafc', '#fff8dc', '#f5c518', '#fde2e4', '#dbeafe', '#dcfce7', '#181b22'];
     this._bindTabs();
+  }
+
+  esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   _bindTabs() {
@@ -173,11 +183,62 @@ class UIManager {
     document.getElementById('modal-overlay').classList.add('hidden');
   }
 
+  syncHistoryButtons() {
+    const undoBtn = document.getElementById('btn-undo');
+    const redoBtn = document.getElementById('btn-redo');
+    if (undoBtn) undoBtn.disabled = !this.app.history.canUndo();
+    if (redoBtn) redoBtn.disabled = !this.app.history.canRedo();
+  }
+
+  /**
+   * Fast UI sync after canvas edits: skips rebuilding Left Sidebar (preserves scroll!)
+   * and updates ONLY the current page's Storyboard thumbnail (debounced).
+   */
+  renderWorkspaceUI(opts = {}) {
+    this.renderHeaderState();
+    this.renderRightSidebar();
+    this.syncHistoryButtons();
+    this._syncMobileNavActive();
+    if (opts.refreshLibrary) this.renderLeftSidebar();
+    if (opts.fullStoryboard) {
+      this.renderStoryboard();
+    } else {
+      this.updateCurrentPageThumbDebounced();
+    }
+  }
+
+  updateCurrentPageThumbDebounced() {
+    clearTimeout(this._sbThumbTimer);
+    this._sbThumbTimer = setTimeout(() => {
+      const idx = this.app.projectManager.currentPageIndex;
+      const page = this.app.projectManager.getCurrentPage();
+      const strip = document.getElementById('storyboard-strip');
+      if (!page || !strip) return;
+      const card = strip.children[idx];
+      if (!card) {
+        this.renderStoryboard();
+        return;
+      }
+      const preview = card.querySelector('.page-thumb-preview');
+      const label = card.querySelector('.page-thumb-label');
+      if (preview) {
+        preview.innerHTML = this.app.renderEngine.buildPageSvgString(page, {
+          showSelection: false,
+          transparentBg: false,
+          quality: 'thumb',
+          idPrefix: `sb_${idx}_`
+        });
+      }
+      if (label) label.textContent = `${idx + 1}. ${page.name}`;
+    }, 220);
+  }
+
   renderAll() {
     this.renderHeaderState();
     this.renderLeftSidebar();
     this.renderRightSidebar();
     this.renderStoryboard();
+    this.syncHistoryButtons();
     this._syncMobileNavActive();
   }
 
@@ -191,7 +252,7 @@ class UIManager {
     if (sel) {
       const panels = this.app.projectManager.getPanels(page);
       sel.innerHTML = panels.map(p =>
-        `<option value="${p.id}" ${this.app.activePanelId === p.id ? 'selected' : ''}>${p.name}</option>`
+        `<option value="${p.id}" ${this.app.activePanelId === p.id ? 'selected' : ''}>${this.esc(p.name)}</option>`
       ).join('') + `<option value="" ${!this.app.activePanelId ? 'selected' : ''}>Ngoài khung</option>`;
     }
 
@@ -285,7 +346,7 @@ class UIManager {
             <button class="card-mini-act" data-act="del" title="Xóa"><span class="ms">close</span></button>
           </div>
           <div class="lib-thumb"><img src="${this.app.assetManager.getDisplayUrl(asset, 'thumb')}" alt="${asset.name}" loading="lazy"/></div>
-          <div class="lib-card-title">${asset.name}</div>
+          <div class="lib-card-title">${this.esc(asset.name)}</div>
           <div class="lib-card-meta">${asset.width}×${asset.height}</div>`;
         card.ondragstart = (e) => e.dataTransfer.setData('application/comic-item', JSON.stringify({ kind: 'asset', assetId: asset.id }));
         card.onclick = (e) => {
@@ -493,7 +554,7 @@ class UIManager {
         <div class="prop-section">
           <div class="prop-title">Thiết lập trang hiện tại</div>
           <div class="prop-row single">
-            <div class="field"><label>Tên trang</label><input id="p-page-name" type="text" value="${page.name}"/></div>
+            <div class="field"><label>Tên trang</label><input id="p-page-name" type="text" value="${this.esc(page.name)}"/></div>
           </div>
           <div class="prop-row">
             <div class="field"><label>Chiều rộng (px)</label><input id="p-page-w" type="number" value="${page.width}"/></div>
@@ -582,7 +643,7 @@ class UIManager {
       <div class="prop-section">
         <div class="prop-title">Vị trí &amp; Kích thước (${typeNames[obj.type] || obj.type})</div>
         <div class="prop-row single">
-          <div class="field"><label>Tên đối tượng</label><input data-prop="name" type="text" value="${obj.name || ''}"/></div>
+          <div class="field"><label>Tên đối tượng</label><input data-prop="name" type="text" value="${this.esc(obj.name || '')}"/></div>
         </div>
         <div class="prop-row">
           <div class="field"><label>Tọa độ X</label><input data-prop="x" type="number" value="${obj.x}"/></div>
@@ -695,7 +756,7 @@ class UIManager {
           <div class="prop-title">Nội dung &amp; Kiểu chữ</div>
           <div class="prop-row single">
             <div class="field"><label>Nội dung văn bản</label>
-              <textarea data-prop="text" rows="3">${obj.text || ''}</textarea>
+              <textarea data-prop="text" rows="3">${this.esc(obj.text || '')}</textarea>
             </div>
           </div>
           <div class="prop-row single">
@@ -794,7 +855,7 @@ class UIManager {
           <div class="prop-title">Hội thoại &amp; Bong bóng</div>
           <div class="prop-row single">
             <div class="field"><label>Nội dung lời thoại</label>
-              <textarea data-prop="text" rows="3">${obj.text || ''}</textarea>
+              <textarea data-prop="text" rows="3">${this.esc(obj.text || '')}</textarea>
             </div>
           </div>
           <div class="prop-row single">
@@ -834,7 +895,7 @@ class UIManager {
         <div class="prop-section">
           <div class="prop-title">Chữ tượng thanh</div>
           <div class="prop-row single">
-            <div class="field"><label>Nội dung chữ</label><input data-prop="text" type="text" value="${obj.text || ''}"/></div>
+            <div class="field"><label>Nội dung chữ</label><input data-prop="text" type="text" value="${this.esc(obj.text || '')}"/></div>
           </div>
           <div class="prop-row">
             <div class="field"><label>Cỡ chữ</label><input data-prop="fontSize" type="number" min="16" max="140" value="${obj.fontSize || 48}"/></div>
@@ -949,7 +1010,7 @@ class UIManager {
       const isPop = obj.overflowMode && obj.overflowMode !== 'clipped';
       row.innerHTML = `
         <span class="layer-icon"><span class="ms">${icons[obj.type] || 'shapes'}</span></span>
-        <span class="layer-name" title="${obj.name}">${obj.groupId ? '[Nhóm] ' : ''}${obj.name || obj.type}</span>
+        <span class="layer-name" title="${this.esc(obj.name)}">${obj.groupId ? '[Nhóm] ' : ''}${this.esc(obj.name || obj.type)}</span>
         ${isPop ? `<span class="layer-role-tag pop" title="Tràn viền khung">Tràn</span>` : ''}
         <span class="layer-role-tag">${roleLabels[obj.layerRole] || obj.type}</span>
         <button class="layer-act ${obj.visible === false ? 'active' : ''}" data-act="vis" title="Ẩn/Hiện (H)">
@@ -986,7 +1047,7 @@ class UIManager {
       header.className = `layer-panel-header ${this.app.selectedIds.includes(panel.id) ? 'selected' : ''}`;
       header.innerHTML = `
         <span class="ms" style="font-size:17px">crop_square</span>
-        <span class="layer-name">${panel.name}</span>
+        <span class="layer-name">${this.esc(panel.name)}</span>
         ${this.app.activePanelId === panel.id ? '<span class="layer-role-tag pop">Đang chọn</span>' : ''}
         <button class="layer-act ${panel.visible === false ? 'active' : ''}" data-act="vis" title="Ẩn/Hiện khung">
           <span class="ms">${panel.visible === false ? 'visibility_off' : 'visibility'}</span>
@@ -1043,15 +1104,18 @@ class UIManager {
       const card = document.createElement('div');
       card.className = `page-thumb-card ${idx === this.app.projectManager.currentPageIndex ? 'active' : ''}`;
       card.draggable = true;
-      const thumbSvg = this.app.renderEngine.buildPageSvgString(p, { showSelection: false, transparentBg: false, quality: 'thumb' });
-      card.innerHTML = `<div class="page-thumb-preview">${thumbSvg}</div><div class="page-thumb-label">${idx + 1}. ${p.name}</div>`;
+      const thumbSvg = this.app.renderEngine.buildPageSvgString(p, { showSelection: false, transparentBg: false, quality: 'thumb', idPrefix: `sb_${idx}_` });
+      card.innerHTML = `<div class="page-thumb-preview">${thumbSvg}</div><div class="page-thumb-label">${idx + 1}. ${this.esc(p.name)}</div>`;
 
       card.onclick = () => {
+        if (this.app.projectManager.currentPageIndex === idx) return;
         this.app.projectManager.currentPageIndex = idx;
         this.app.syncActivePanelForCurrentPage();
-        this.app.selectObjects([]);
+        this.app.selectedIds = [];
         this.app.renderEngine.render();
-        this.renderAll();
+        Array.from(strip.children).forEach((el, i) => el.classList.toggle('active', i === idx));
+        this.renderHeaderState();
+        this.renderRightSidebar();
       };
       card.ondblclick = () => {
         const nn = prompt('Đổi tên trang:', p.name);
@@ -1067,7 +1131,7 @@ class UIManager {
         if (!Number.isNaN(from) && from !== idx) {
           this.app.projectManager.reorderPage(from, idx);
           this.app.syncActivePanelForCurrentPage();
-          this.app.commitChange('Sắp xếp trang');
+          this.app.commitChange('Sắp xếp trang', { fullStoryboard: true });
         }
       };
       strip.appendChild(card);
