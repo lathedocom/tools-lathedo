@@ -12,6 +12,128 @@
     };
   }
 
+  function getHandleHitRadius(canvas) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleRatio = L.state.width / Math.max(1, rect.width);
+    return L.clamp(16 * scaleRatio, 14, 34);
+  }
+
+  function hitTestSelectedHandles(canvas, pt) {
+    const type = L.state.selectedType;
+    const obj = L.getSelectedObject ? L.getSelectedObject() : null;
+    if (!obj || obj.locked || obj.hidden) return null;
+    const box = L.getElementBox ? L.getElementBox(type, obj) : null;
+    const handles = L.getHandlePoints ? L.getHandlePoints(box) : null;
+    if (!handles) return null;
+
+    const hitR = getHandleHitRadius(canvas);
+    if (handles.rotate && Math.hypot(pt.x - handles.rotate.x, pt.y - handles.rotate.y) <= hitR) {
+      return { kind: 'rotate', obj, type, box };
+    }
+    for (const c of handles.corners) {
+      if (Math.hypot(pt.x - c.x, pt.y - c.y) <= hitR) {
+        return { kind: 'corner', cornerId: c.id, obj, type, box };
+      }
+    }
+    return null;
+  }
+
+  function collectSnapTargets(sc, excludeObj) {
+    const W = L.state.width;
+    const H = L.state.height;
+    const xs = [W / 2, 60, W - 60];
+    const ys = [H / 2, 60, H - 60];
+
+    const addObj = (o) => {
+      if (!o || o === excludeObj || o.hidden) return;
+      if (typeof o.x === 'number') xs.push(o.x);
+      if (typeof o.y === 'number') ys.push(o.y);
+    };
+    if (sc.headline && sc.headline.text && sc.headline.text.trim()) addObj(sc.headline);
+    (sc.images || []).forEach(addObj);
+    (sc.stickers || []).forEach(addObj);
+    (sc.highlighters || []).forEach(addObj);
+    (sc.counters || []).forEach(addObj);
+    (sc.charts || []).forEach(addObj);
+    (sc.nodes || []).forEach(addObj);
+    (sc.circles || []).forEach(addObj);
+    (sc.subtitles || []).forEach(addObj);
+    return { xs, ys };
+  }
+
+  function applySmartSnap(rawX, rawY, sc, obj, bypassSnap) {
+    if (bypassSnap) {
+      L.activeGuides.x = null;
+      L.activeGuides.y = null;
+      return { x: Math.round(rawX), y: Math.round(rawY) };
+    }
+
+    const threshold = 10;
+    const { xs, ys } = collectSnapTargets(sc, obj);
+
+    let bestX = rawX;
+    let bestDx = threshold + 1;
+    let guideX = null;
+    for (const tx of xs) {
+      const d = Math.abs(rawX - tx);
+      if (d <= threshold && d < bestDx) {
+        bestDx = d;
+        bestX = tx;
+        guideX = tx;
+      }
+    }
+
+    let bestY = rawY;
+    let bestDy = threshold + 1;
+    let guideY = null;
+    for (const ty of ys) {
+      const d = Math.abs(rawY - ty);
+      if (d <= threshold && d < bestDy) {
+        bestDy = d;
+        bestY = ty;
+        guideY = ty;
+      }
+    }
+
+    L.activeGuides.x = guideX;
+    L.activeGuides.y = guideY;
+    return { x: Math.round(bestX), y: Math.round(bestY) };
+  }
+
+  function updateInspectorLiveLabels(type, obj) {
+    if (type === 'image') {
+      const s = document.getElementById('valImgScale');
+      const r = document.getElementById('valImgRot');
+      if (s) s.textContent = Math.round((obj.scale || 1) * 100) + '%';
+      if (r) r.textContent = (obj.rot || 0) + '°';
+    } else if (type === 'sticker') {
+      const s = document.getElementById('valStkScale');
+      const r = document.getElementById('valStkRot');
+      if (s) s.textContent = Math.round((obj.scale || 1) * 100) + '%';
+      if (r) r.textContent = (obj.rot || 0) + '°';
+    } else if (type === 'highlighter') {
+      const w = document.getElementById('valHlW');
+      const h = document.getElementById('valHlH');
+      const r = document.getElementById('valHlRot');
+      if (w) w.textContent = (obj.w || 280) + 'px';
+      if (h) h.textContent = (obj.h || 40) + 'px';
+      if (r) r.textContent = (obj.rot || 0) + '°';
+    } else if (type === 'counter') {
+      const s = document.getElementById('valCntSize');
+      if (s) s.textContent = (obj.fontSize || 64) + 'px';
+    } else if (type === 'chart') {
+      const w = document.getElementById('valChtW');
+      const h = document.getElementById('valChtH');
+      if (w) w.textContent = (obj.w || 480) + 'px';
+      if (h) h.textContent = (obj.h || 290) + 'px';
+    } else if (type === 'subtitle') {
+      const w = document.getElementById('valSubW');
+      const h = document.getElementById('valSubH');
+      if (w) w.textContent = obj.boxWidth ? obj.boxWidth + 'px' : 'Tự động';
+      if (h) h.textContent = obj.minHeight ? obj.minHeight + 'px' : 'Tự động';
+    }
+  }
+
   function handlePointerDown(canvas, clientX, clientY) {
     if (L.state.isPlaying || L.state.isExporting) return;
     if (L.state.scrubPreview) {
@@ -22,53 +144,154 @@
     const pt = getStagePoint(canvas, clientX, clientY);
     const sc = L.getActiveScene();
 
-    // 1. Điểm ghim
-    for (let i = (sc.nodes || []).length - 1; i >= 0; i--) {
-      const n = sc.nodes[i];
-      if (Math.hypot(pt.x - n.x, pt.y - n.y) <= 22) {
-        L.selectElement('node', n.id, 'red');
-        dragState = { type: 'node', obj: n, ox: pt.x - n.x, oy: pt.y - n.y, moved: false };
+    // 0. Ưu tiên bắt tay nắm Co giãn / Xoay của đối tượng đang chọn
+    const hitHandle = hitTestSelectedHandles(canvas, pt);
+    if (hitHandle) {
+      const { kind, obj, type, box } = hitHandle;
+      if (kind === 'rotate') {
+        const startAngle = Math.atan2(pt.y - box.y, pt.x - box.x);
+        const origRot = obj.rot ?? (type === 'sticker' && obj.kind === 'stamp' ? -12 : 0);
+        dragState = {
+          mode: 'rotate', type, obj,
+          cx: box.x, cy: box.y,
+          startAngle, origRot, moved: false
+        };
+        return;
+      }
+      if (kind === 'corner') {
+        const startDist = Math.max(12, Math.hypot(pt.x - box.x, pt.y - box.y));
+        const modeMap = {
+          box: 'resize_box',
+          radius: 'resize_radius',
+          wh: 'resize_wh',
+          fontSize: 'resize_fontsize',
+          scale: 'scale'
+        };
+        dragState = {
+          mode: modeMap[box.mode] || 'scale',
+          type, obj,
+          cx: box.x, cy: box.y,
+          startDist,
+          origScale: obj.scale || 1,
+          origFontSize: obj.fontSize || 64,
+          moved: false
+        };
         return;
       }
     }
-    // 2. Khoanh tròn
-    for (let i = (sc.circles || []).length - 1; i >= 0; i--) {
-      const c = sc.circles[i];
-      const dist = Math.hypot(pt.x - c.x, pt.y - c.y);
-      if (Math.abs(dist - (c.r || 90)) <= 20 || dist <= 24) {
-        L.selectElement('circle', c.id, 'red');
-        dragState = { type: 'circle', obj: c, ox: pt.x - c.x, oy: pt.y - c.y, moved: false };
-        return;
-      }
-    }
-    // 3. Phụ đề
+
+    // 1. Phụ đề
     for (let i = (sc.subtitles || []).length - 1; i >= 0; i--) {
       const s = sc.subtitles[i];
+      if (s.hidden || s.locked) continue;
       const bnd = L.subBoundsMap.get(s) || { w: s.boxWidth || 360, h: Math.max(s.minHeight || 0, 72) };
       if (Math.abs(pt.x - s.x) <= bnd.w / 2 + 8 && Math.abs(pt.y - s.y) <= bnd.h / 2 + 8) {
         L.selectElement('subtitle', s.id, 'text');
-        dragState = { type: 'subtitle', obj: s, ox: pt.x - s.x, oy: pt.y - s.y, moved: false };
+        dragState = { mode: 'move', type: 'subtitle', obj: s, ox: pt.x - s.x, oy: pt.y - s.y, moved: false };
         return;
       }
     }
-    // 3.5. Sticker & Con dấu (ưu tiên kéo dễ hơn ảnh bên dưới)
+
+    // 1.5. Tiêu đề chính (Headline)
+    const hl = sc.headline;
+    if (hl && hl.text && hl.text.trim() && !hl.hidden && !hl.locked) {
+      const hx = typeof hl.x === 'number' ? hl.x : Math.round(L.state.width / 2);
+      const hy = typeof hl.y === 'number' ? hl.y : 62;
+      const bnd = L.subBoundsMap.get(hl) || { w: 460, h: 72 };
+      if (Math.abs(pt.x - hx) <= bnd.w / 2 + 10 && Math.abs(pt.y - hy) <= bnd.h / 2 + 10) {
+        hl.x = hx;
+        hl.y = hy;
+        L.selectElement('headline', 'headline', 'text');
+        dragState = { mode: 'move', type: 'headline', obj: hl, ox: pt.x - hx, oy: pt.y - hy, moved: false };
+        return;
+      }
+    }
+
+    // 2. Số đếm tăng dần (Counters)
+    for (let i = (sc.counters || []).length - 1; i >= 0; i--) {
+      const cnt = sc.counters[i];
+      if (cnt.hidden || cnt.locked) continue;
+      const bnd = L.subBoundsMap.get(cnt) || { w: 260, h: 96 };
+      if (Math.abs(pt.x - cnt.x) <= bnd.w / 2 + 10 && Math.abs(pt.y - cnt.y) <= bnd.h / 2 + 10) {
+        L.selectElement('counter', cnt.id, 'red');
+        dragState = { mode: 'move', type: 'counter', obj: cnt, ox: pt.x - cnt.x, oy: pt.y - cnt.y, moved: false };
+        return;
+      }
+    }
+
+    // 2.5. Biểu đồ cột (Charts)
+    for (let i = (sc.charts || []).length - 1; i >= 0; i--) {
+      const ch = sc.charts[i];
+      if (ch.hidden || ch.locked) continue;
+      const cw = ch.w || 480;
+      const chH = ch.h || 290;
+      if (Math.abs(pt.x - ch.x) <= cw / 2 + 8 && Math.abs(pt.y - ch.y) <= chH / 2 + 8) {
+        L.selectElement('chart', ch.id, 'red');
+        dragState = { mode: 'move', type: 'chart', obj: ch, ox: pt.x - ch.x, oy: pt.y - ch.y, moved: false };
+        return;
+      }
+    }
+
+    // 3. Điểm ghim
+    for (let i = (sc.nodes || []).length - 1; i >= 0; i--) {
+      const n = sc.nodes[i];
+      if (n.hidden || n.locked) continue;
+      if (Math.hypot(pt.x - n.x, pt.y - n.y) <= 22) {
+        L.selectElement('node', n.id, 'red');
+        dragState = { mode: 'move', type: 'node', obj: n, ox: pt.x - n.x, oy: pt.y - n.y, moved: false };
+        return;
+      }
+    }
+
+    // 4. Khoanh tròn
+    for (let i = (sc.circles || []).length - 1; i >= 0; i--) {
+      const c = sc.circles[i];
+      if (c.hidden || c.locked) continue;
+      const dist = Math.hypot(pt.x - c.x, pt.y - c.y);
+      if (Math.abs(dist - (c.r || 90)) <= 20 || dist <= 24) {
+        L.selectElement('circle', c.id, 'red');
+        dragState = { mode: 'move', type: 'circle', obj: c, ox: pt.x - c.x, oy: pt.y - c.y, moved: false };
+        return;
+      }
+    }
+
+    // 5. Sticker & Con dấu
     for (let i = (sc.stickers || []).length - 1; i >= 0; i--) {
       const st = sc.stickers[i];
+      if (st.hidden || st.locked) continue;
       const bnd = L.subBoundsMap.get(st) || { w: 120 * (st.scale || 1), h: 76 * (st.scale || 1) };
       const dx = pt.x - st.x;
       const dy = pt.y - st.y;
-      const rad = -(((st.rot ?? 0) * Math.PI) / 180);
+      const rad = -(((st.rot ?? (st.kind === 'stamp' ? -12 : 0)) * Math.PI) / 180);
       const lx = dx * Math.cos(rad) - dy * Math.sin(rad);
       const ly = dx * Math.sin(rad) + dy * Math.cos(rad);
       if (Math.abs(lx) <= bnd.w / 2 + 12 && Math.abs(ly) <= bnd.h / 2 + 12) {
         L.selectElement('sticker', st.id, 'image');
-        dragState = { type: 'sticker', obj: st, ox: pt.x - st.x, oy: pt.y - st.y, moved: false };
+        dragState = { mode: 'move', type: 'sticker', obj: st, ox: pt.x - st.x, oy: pt.y - st.y, moved: false };
         return;
       }
     }
-    // 4. Ảnh (có tính góc xoay & kích thước logic siêu nét)
+
+    // 5.5. Bút nhớ dòng (Highlighters)
+    for (let i = (sc.highlighters || []).length - 1; i >= 0; i--) {
+      const h = sc.highlighters[i];
+      if (h.hidden || h.locked) continue;
+      const dx = pt.x - h.x;
+      const dy = pt.y - h.y;
+      const rad = -(((h.rot || 0) * Math.PI) / 180);
+      const lx = dx * Math.cos(rad) - dy * Math.sin(rad);
+      const ly = dx * Math.sin(rad) + dy * Math.cos(rad);
+      if (Math.abs(lx) <= (h.w || 280) / 2 + 10 && Math.abs(ly) <= (h.h || 40) / 2 + 10) {
+        L.selectElement('highlighter', h.id, 'red');
+        dragState = { mode: 'move', type: 'highlighter', obj: h, ox: pt.x - h.x, oy: pt.y - h.y, moved: false };
+        return;
+      }
+    }
+
+    // 6. Ảnh
     for (let i = (sc.images || []).length - 1; i >= 0; i--) {
       const im = sc.images[i];
+      if (im.hidden || im.locked) continue;
       const off = L.getProcessedImageCache(im);
       const w = off ? ((off._logicalW || off.width) - 84) * (im.scale || 1) : 240;
       const h = off ? ((off._logicalH || off.height) - 84) * (im.scale || 1) : 180;
@@ -79,25 +302,108 @@
       const ly = dx * Math.sin(rad) + dy * Math.cos(rad);
       if (Math.abs(lx) <= w / 2 + 10 && Math.abs(ly) <= h / 2 + 10) {
         L.selectElement('image', im.id, 'image');
-        dragState = { type: 'image', obj: im, ox: pt.x - im.x, oy: pt.y - im.y, moved: false };
+        dragState = { mode: 'move', type: 'image', obj: im, ox: pt.x - im.x, oy: pt.y - im.y, moved: false };
         return;
       }
     }
+
     L.selectElement('scene', null, 'scene');
   }
 
-  function handlePointerMove(canvas, clientX, clientY) {
-    if (!dragState) return;
-    const pt = getStagePoint(canvas, clientX, clientY);
-    dragState.obj.x = Math.round(pt.x - dragState.ox);
-    dragState.obj.y = Math.round(pt.y - dragState.oy);
-    dragState.moved = true;
+  function handlePointerMove(canvas, e) {
+    const pt = getStagePoint(canvas, e.clientX, e.clientY);
+
+    if (!dragState) {
+      if (L.state.isPlaying || L.state.isExporting) {
+        canvas.style.cursor = 'default';
+        return;
+      }
+      const h = hitTestSelectedHandles(canvas, pt);
+      if (h) {
+        if (h.kind === 'rotate') canvas.style.cursor = 'grab';
+        else if (h.cornerId === 'nw' || h.cornerId === 'se') canvas.style.cursor = 'nwse-resize';
+        else canvas.style.cursor = 'nesw-resize';
+      } else {
+        canvas.style.cursor = 'default';
+      }
+      return;
+    }
+
+    const sc = L.getActiveScene();
+    if (dragState.mode === 'move') {
+      const rawX = pt.x - dragState.ox;
+      const rawY = pt.y - dragState.oy;
+      const snapped = applySmartSnap(rawX, rawY, sc, dragState.obj, e.altKey);
+      dragState.obj.x = snapped.x;
+      dragState.obj.y = snapped.y;
+      dragState.moved = true;
+    } else if (dragState.mode === 'scale') {
+      const curDist = Math.max(10, Math.hypot(pt.x - dragState.cx, pt.y - dragState.cy));
+      const newScale = L.clamp(dragState.origScale * (curDist / dragState.startDist), 0.15, 3.0);
+      dragState.obj.scale = +newScale.toFixed(2);
+      dragState.moved = true;
+      updateInspectorLiveLabels(dragState.type, dragState.obj);
+    } else if (dragState.mode === 'rotate') {
+      const curAngle = Math.atan2(pt.y - dragState.cy, pt.x - dragState.cx);
+      let deg = dragState.origRot + ((curAngle - dragState.startAngle) * 180) / Math.PI;
+      while (deg > 180) deg -= 360;
+      while (deg < -180) deg += 360;
+      if (e.shiftKey) {
+        deg = Math.round(deg / 15) * 15;
+      } else {
+        for (const snapDeg of [-180, -90, -45, 0, 45, 90, 180]) {
+          if (Math.abs(deg - snapDeg) <= 3) { deg = snapDeg; break; }
+        }
+      }
+      dragState.obj.rot = Math.round(deg);
+      dragState.moved = true;
+      updateInspectorLiveLabels(dragState.type, dragState.obj);
+    } else if (dragState.mode === 'resize_radius') {
+      const curDist = Math.hypot(pt.x - dragState.cx, pt.y - dragState.cy);
+      dragState.obj.r = Math.round(L.clamp(curDist / Math.SQRT2, 20, 360));
+      dragState.moved = true;
+    } else if (dragState.mode === 'resize_box') {
+      const newW = Math.round(L.clamp(Math.abs(pt.x - dragState.cx) * 2, 140, L.state.width - 40));
+      const newH = Math.round(L.clamp(Math.abs(pt.y - dragState.cy) * 2, 0, L.state.height - 40));
+      dragState.obj.boxWidth = newW;
+      dragState.obj.minHeight = newH < 50 ? 0 : newH;
+      dragState.moved = true;
+      updateInspectorLiveLabels(dragState.type, dragState.obj);
+    } else if (dragState.mode === 'resize_wh') {
+      const dx = pt.x - dragState.cx;
+      const dy = pt.y - dragState.cy;
+      const rad = -(((dragState.obj.rot || 0) * Math.PI) / 180);
+      const lx = dx * Math.cos(rad) - dy * Math.sin(rad);
+      const ly = dx * Math.sin(rad) + dy * Math.cos(rad);
+      const minW = dragState.type === 'chart' ? 200 : 40;
+      const minH = dragState.type === 'chart' ? 150 : 16;
+      dragState.obj.w = Math.round(L.clamp(Math.abs(lx) * 2, minW, L.state.width - 20));
+      dragState.obj.h = Math.round(L.clamp(Math.abs(ly) * 2, minH, L.state.height - 20));
+      dragState.moved = true;
+      updateInspectorLiveLabels(dragState.type, dragState.obj);
+    } else if (dragState.mode === 'resize_fontsize') {
+      const curDist = Math.max(10, Math.hypot(pt.x - dragState.cx, pt.y - dragState.cy));
+      dragState.obj.fontSize = Math.round(L.clamp(dragState.origFontSize * (curDist / dragState.startDist), 22, 140));
+      dragState.moved = true;
+      updateInspectorLiveLabels(dragState.type, dragState.obj);
+    }
+
     L.requestRender();
   }
 
   function handlePointerUp() {
-    if (dragState && dragState.moved) L.commitHistory();
+    L.activeGuides.x = null;
+    L.activeGuides.y = null;
+    if (dragState && dragState.moved) {
+      const needInspectorSync = dragState.mode !== 'move';
+      dragState = null;
+      L.commitHistory();
+      if (needInspectorSync && L.renderInspector) L.renderInspector();
+      L.requestRender();
+      return;
+    }
     dragState = null;
+    L.requestRender();
   }
 
   L.initStage = () => {
@@ -107,7 +413,7 @@
       canvas.setPointerCapture(e.pointerId);
       handlePointerDown(canvas, e.clientX, e.clientY);
     });
-    canvas.addEventListener('pointermove', (e) => handlePointerMove(canvas, e.clientX, e.clientY));
+    canvas.addEventListener('pointermove', (e) => handlePointerMove(canvas, e));
     canvas.addEventListener('pointerup', handlePointerUp);
     canvas.addEventListener('pointercancel', handlePointerUp);
   };
