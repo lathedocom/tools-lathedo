@@ -24,6 +24,7 @@
     if (lblNow) lblNow.textContent = L.state.currentTime.toFixed(1) + 's';
     if (lblTot) lblTot.textContent = total.toFixed(1) + 's';
     if (L.syncAudioPlayhead) L.syncAudioPlayhead();
+    if (L.syncMiniTimelinePlayhead) L.syncMiniTimelinePlayhead();
 
     const btnPlay = document.getElementById('btnPlayPause');
     if (btnPlay) {
@@ -58,6 +59,7 @@
     if (playRaf) cancelAnimationFrame(playRaf);
     playRaf = null;
     if (L.stopAudioPlayback) L.stopAudioPlayback();
+    if (L.releaseTransitionCanvases) L.releaseTransitionCanvases();
     L.syncTimelineUI(true);
     L.requestRender();
   };
@@ -71,6 +73,7 @@
       L.state.playSingleScene = true;
       L.renderSceneList();
       L.renderElementList();
+      if (L.renderMiniTimeline) L.renderMiniTimeline();
     } else {
       const total = L.getTotalDuration();
       if (L.state.currentTime >= total - 0.05) L.state.currentTime = 0;
@@ -102,6 +105,7 @@
       if (info.idx !== L.state.activeSceneIdx) {
         L.state.activeSceneIdx = info.idx;
         L.renderSceneList();
+        if (L.renderMiniTimeline) L.renderMiniTimeline();
       }
       L.renderFrame(1);
       L.syncTimelineUI(false);
