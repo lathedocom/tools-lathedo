@@ -6,6 +6,17 @@ class ExportManager {
     this.app = app;
   }
 
+  sanitizeFilename(name, fallback = 'comic') {
+    const clean = String(name || fallback)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .replace(/[^a-zA-Z0-9_\-]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+    return clean || fallback;
+  }
+
   downloadBlob(blob, filename) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -21,7 +32,8 @@ class ExportManager {
     const svgStr = this.app.renderEngine.buildPageSvgString(page, {
       showSelection: false,
       transparentBg,
-      quality: 'full'
+      quality: 'full',
+      idPrefix: 'exp_'
     });
     const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -56,7 +68,7 @@ class ExportManager {
     const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
     const canvas = await this.renderPageToCanvas(page, scale, format === 'png' && transparentBg);
     const bytes = await this.canvasToUint8Array(canvas, mime, 0.95);
-    const safeName = (page.name || 'page').replace(/[^a-z0-9_\-]/gi, '_');
+    const safeName = this.sanitizeFilename(page.name, 'trang');
     this.downloadBlob(new Blob([bytes], { type: mime }), `${safeName}_${scale}x.${format}`);
   }
 
@@ -74,7 +86,7 @@ class ExportManager {
       });
     }
     const blob = PdfEngine.buildPdf(pdfPages);
-    const name = (this.app.projectManager.project.name || 'comic').replace(/[^a-z0-9_\-]/gi, '_');
+    const name = this.sanitizeFilename(this.app.projectManager.project.name, 'truyen_tranh');
     this.downloadBlob(blob, `${name}.pdf`);
   }
 
@@ -85,11 +97,11 @@ class ExportManager {
     for (let i = 0; i < pages.length; i++) {
       const canvas = await this.renderPageToCanvas(pages[i], scale, false);
       const bytes = await this.canvasToUint8Array(canvas, mime, 0.94);
-      files.push({ name: `page_${String(i + 1).padStart(2, '0')}.${format}`, data: bytes });
+      files.push({ name: `trang_${String(i + 1).padStart(2, '0')}.${format}`, data: bytes });
     }
     const zipBlob = ZipEngine.createZip(files);
-    const name = (this.app.projectManager.project.name || 'comic').replace(/[^a-z0-9_\-]/gi, '_');
-    this.downloadBlob(zipBlob, `${name}_pages.zip`);
+    const name = this.sanitizeFilename(this.app.projectManager.project.name, 'truyen_tranh');
+    this.downloadBlob(zipBlob, `${name}_tat_ca_trang.zip`);
   }
 
   async exportPanelsZip(page, scale = 2) {
@@ -112,14 +124,23 @@ class ExportManager {
         0, 0, pc.width, pc.height
       );
       const bytes = await this.canvasToUint8Array(pc, 'image/png', 0.95);
-      files.push({ name: `panel_${String(i + 1).padStart(2, '0')}.png`, data: bytes });
+      files.push({ name: `khung_${String(i + 1).padStart(2, '0')}.png`, data: bytes });
     }
     const zipBlob = ZipEngine.createZip(files);
-    this.downloadBlob(zipBlob, `${(page.name || 'page').replace(/[^a-z0-9_\-]/gi, '_')}_panels.zip`);
+    this.downloadBlob(zipBlob, `${this.sanitizeFilename(page.name, 'trang')}_khung.zip`);
+  }
+
+  _bytesToDataUrl(bytes, mime) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(new Blob([bytes], { type: mime || 'image/png' }));
+    });
   }
 
   /**
-   * Packages the entire project, used assets, and custom templates into a .comicproj ZIP archive.
+   * Packages the entire project, assets, and custom templates into a .comicproj ZIP archive.
    */
   async exportComicProj() {
     const project = this.app.projectManager.project;
@@ -132,10 +153,8 @@ class ExportManager {
         ? asset.category
         : 'objects';
       const relPath = `assets/${folder}/${asset.id}.${ext}`;
-      const base64 = asset.dataUrl.split(',')[1] || '';
-      const binStr = atob(base64);
-      const bytes = new Uint8Array(binStr.length);
-      for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+      const res = await fetch(asset.dataUrl);
+      const bytes = new Uint8Array(await res.arrayBuffer());
       files.push({ name: relPath, data: bytes });
       assetManifest.push({
         id: asset.id, name: asset.name, fileName: asset.fileName,
@@ -152,7 +171,7 @@ class ExportManager {
     });
 
     const blob = ZipEngine.createZip(files);
-    const safeName = (project.name || 'comic').replace(/[^a-z0-9_\-]/gi, '_');
+    const safeName = this.sanitizeFilename(project.name, 'truyen_tranh');
     this.downloadBlob(blob, `${safeName}.comicproj`);
   }
 
@@ -160,7 +179,7 @@ class ExportManager {
     const buffer = await file.arrayBuffer();
     const map = await ZipEngine.readZip(buffer);
     const projBytes = map.get('project.json');
-    if (!projBytes) throw new Error('Không tìm thấy project.json trong file .comicproj');
+    if (!projBytes) throw new Error('Không tìm thấy project.json trong tệp .comicproj');
 
     const projData = JSON.parse(new TextDecoder('utf-8').decode(projBytes));
     const manifest = projData.assetManifest || [];
@@ -168,9 +187,7 @@ class ExportManager {
     for (const meta of manifest) {
       const bytes = map.get(meta.path);
       if (!bytes) continue;
-      let bin = '';
-      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      const dataUrl = `data:${meta.mime};base64,${btoa(bin)}`;
+      const dataUrl = await this._bytesToDataUrl(bytes, meta.mime);
       await this.app.assetManager.addRawAsset({ ...meta, dataUrl });
     }
 
