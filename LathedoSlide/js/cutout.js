@@ -39,7 +39,6 @@
     }
   }
 
-  // Giới hạn vẽ tối đa 1 lần mỗi khung hình (60 FPS) khi di chuột/chạm tay
   function scheduleCutoutPreview() {
     if (previewRaf) return;
     previewRaf = requestAnimationFrame(() => {
@@ -68,7 +67,6 @@
       cutoutCanvas.width = Math.max(1, Math.round(img.naturalWidth * r));
       cutoutCanvas.height = Math.max(1, Math.round(img.naturalHeight * r));
 
-      // Vẽ sẵn ảnh nền đúng kích thước preview 1 lần duy nhất để kéo khoanh siêu mượt
       previewBgCanvas = document.createElement('canvas');
       previewBgCanvas.width = cutoutCanvas.width;
       previewBgCanvas.height = cutoutCanvas.height;
@@ -130,7 +128,7 @@
     document.getElementById('btnCutClear').onclick = () => { cutState.points = []; drawCutoutPreview(); };
     document.getElementById('btnCloseCutout').onclick = () => cutoutModal.classList.add('hidden');
 
-    document.getElementById('btnCutApply').onclick = () => {
+    document.getElementById('btnCutApply').onclick = async () => {
       if (!cutState.img || cutState.points.length < 6) {
         L.showToast('Hãy khoanh 1 vòng kín quanh đối tượng trước');
         return;
@@ -153,7 +151,6 @@
       const rawOutW = Math.max(32, Math.round(maxX - minX + pad * 2));
       const rawOutH = Math.max(32, Math.round(maxY - minY + pad * 2));
 
-      // Giới hạn kích thước ảnh cắt tối đa 1280px để vừa sắc nét 1080p vừa xuất nhanh, không nặng RAM
       const maxOutDim = 1280;
       const outScale = Math.max(rawOutW, rawOutH) > maxOutDim ? (maxOutDim / Math.max(rawOutW, rawOutH)) : 1;
       const outW = Math.max(32, Math.round(rawOutW * outScale));
@@ -200,25 +197,25 @@
       out.width = 0; out.height = 0;
 
       if (cutState.replaceImgId) {
-    const sc = L.getActiveScene();
-    const target = sc.images.find((i) => i.id === cutState.replaceImgId);
-    if (target) {
-      const oldRef = target.assetId || target.src;
-      const newAid = L.storeImageDataUrlAsAsset ? await L.storeImageDataUrlAsAsset(pngUrl) : null;
-      target.assetId = newAid || null;
-      target.src = newAid ? null : pngUrl;
-      target.frame = 'none';
-      L.clearImageCacheForId(target.id);
-      L.releaseRawIfUnused(oldRef);
-      L.commitHistory();
-      L.renderInspector();
-      L.requestRender();
-      L.showToast('Đã cập nhật ảnh cắt xé nền trong suốt');
-    }
-  } else {
-    L.addImageObjectToScene(pngUrl, cutState.name, 'none');
-  }
-  cutoutModal.classList.add('hidden');
-};
+        const sc = L.getActiveScene();
+        const target = sc.images.find((i) => i.id === cutState.replaceImgId);
+        if (target) {
+          const oldRef = target.assetId || target.src;
+          const newAid = L.storeImageDataUrlAsAsset ? await L.storeImageDataUrlAsAsset(pngUrl) : null;
+          target.assetId = newAid || null;
+          target.src = newAid ? null : pngUrl;
+          target.frame = 'none';
+          L.clearImageCacheForId(target.id);
+          L.releaseRawIfUnused(oldRef);
+          L.commitHistory();
+          L.renderInspector();
+          L.requestRender();
+          L.showToast('Đã cập nhật ảnh cắt xé nền trong suốt');
+        }
+      } else {
+        L.addImageObjectToScene(pngUrl, cutState.name, 'none');
+      }
+      cutoutModal.classList.add('hidden');
+    };
   };
 })();
