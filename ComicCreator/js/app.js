@@ -1,5 +1,7 @@
 /**
- * ComicCreatorApp – Bộ điều phối trung tâm (Dark Mode, 100% Tiếng Việt, Kéo & Thu phóng mượt cho Web & Mobile).
+ * ComicCreatorApp – Bộ điều phối trung tâm (Dark Mode, 100% Tiếng Việt, định dạng .lcp - Lathedo Comic Project).
+ * Tích hợp đầy đủ: Dao cắt khung, Rãnh khung đồng loạt, Bộ lọc màu ảnh, Khóa nền & Hút màu,
+ * Bong bóng đôi & Đuôi Bézier 2 điểm, Screentone & Khung cảm xúc, Đọc thử Webtoon/Lật trang, Bảng Kịch bản & Dọn tài nguyên.
  */
 class ComicCreatorApp {
   constructor() {
@@ -22,6 +24,7 @@ class ComicCreatorApp {
     this.importCategory = 'characters';
     this.replaceTargetObjId = null;
     this.autosaveTimer = null;
+    this._readerState = null;
   }
 
   async init() {
@@ -59,11 +62,85 @@ class ComicCreatorApp {
     });
   }
 
+  // ============================================================================
+  // INTERACTION MODES: PAN, KNIFE, LOCK BACKGROUNDS, EYEDROPPER
+  // ============================================================================
   togglePanMode(forceVal = null) {
     const next = forceVal !== null ? forceVal : !this.renderEngine.panMode;
     this.renderEngine.setPanMode(next);
     this.uiManager._syncMobileNavActive();
     this.uiManager.toast(next ? 'Đã bật chế độ Kéo trang' : 'Đã tắt chế độ Kéo trang');
+  }
+
+  toggleKnifeMode(forceVal = null) {
+    const next = forceVal !== null ? forceVal : !this.renderEngine.knifeMode;
+    this.renderEngine.setKnifeMode(next);
+    this.uiManager._syncMobileNavActive();
+    this.uiManager.toast(next ? 'Đã bật Dao cắt khung: kéo 1 đường qua khung để chia đôi' : 'Đã tắt Dao cắt khung');
+  }
+
+  toggleLockBackgrounds(panelId = undefined) {
+    const targetPanelId = panelId !== undefined ? panelId : this.activePanelId;
+    const res = this.projectManager.toggleLockBackgrounds(targetPanelId);
+    if (!res.count) {
+      this.uiManager.toast('Chưa có lớp Ảnh nền nào trong khung để khóa.');
+      return;
+    }
+    this.commitChange(res.locked ? 'Khóa ảnh nền' : 'Mở khóa ảnh nền');
+    this.uiManager.toast(res.locked ? `Đã khóa ${res.count} lớp ảnh nền.` : `Đã mở khóa ${res.count} lớp ảnh nền.`);
+  }
+
+  toggleEyedropper() {
+    if (this.renderEngine.eyedropperMode) {
+      this.renderEngine.stopEyedropper();
+      this.uiManager._syncMobileNavActive();
+      this.uiManager.toast('Đã tắt Bút hút màu');
+    } else {
+      this.renderEngine.startEyedropper(null);
+      this.uiManager._syncMobileNavActive();
+      this.uiManager.toast('Chạm vào bất kỳ vị trí nào trên trang để hút màu');
+    }
+  }
+
+  startEyedropperForProperty(obj, prop) {
+    this.renderEngine.startEyedropper((hex) => {
+      obj[prop] = hex;
+      if (prop === 'bgColor') obj.hasBg = true;
+      this.commitChange('Hút màu cho đối tượng');
+    });
+    this.uiManager._syncMobileNavActive();
+    this.uiManager.toast('Chạm vào ảnh/trang để lấy màu áp dụng trực tiếp');
+  }
+
+  handleSampledColor(hex, customCallback = null) {
+    this.uiManager.addSampledColor(hex);
+    this.uiManager._syncMobileNavActive();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(hex).catch(() => {});
+    }
+    if (typeof customCallback === 'function') {
+      customCallback(hex);
+      this.uiManager.toast(`Đã áp dụng màu ${hex.toUpperCase()}`);
+      return;
+    }
+    // Apply directly to selected object's primary color if one is selected
+    if (this.selectedIds.length === 1) {
+      const obj = this.projectManager.getObjectById(this.selectedIds[0]);
+      if (obj && !obj.locked) {
+        if (obj.type === 'bubble' || obj.type === 'panel') obj.fill = hex;
+        else if (obj.type === 'text') obj.textColor = hex;
+        else if (obj.type === 'sfx' || obj.type === 'gfx') obj.color = hex;
+        else if (obj.type === 'image') {
+          obj.outlineColor = hex;
+          if (!obj.outlineWidth) obj.outlineWidth = 2;
+        }
+        this.commitChange('Tô màu từ Bút hút màu');
+        this.uiManager.toast(`Đã hút & tô màu ${hex.toUpperCase()}`);
+        return;
+      }
+    }
+    this.uiManager.renderRightSidebar();
+    this.uiManager.toast(`Đã lưu màu ${hex.toUpperCase()} vào bảng màu nhanh!`);
   }
 
   syncActivePanelForCurrentPage() {
@@ -118,7 +195,7 @@ class ComicCreatorApp {
         }
       } catch (err) {
         if (status) status.textContent = 'Lỗi lưu';
-        this.uiManager.toast('Không thể tự động lưu (bộ nhớ trình duyệt đầy). Hãy bấm Đóng gói (.comicproj).');
+        this.uiManager.toast('Không thể tự động lưu (bộ nhớ trình duyệt đầy). Hãy bấm Đóng gói .lcp.');
       }
     }, 600);
   }
@@ -190,6 +267,39 @@ class ComicCreatorApp {
             this.syncActivePanelForCurrentPage();
             this.uiManager.closeModal();
             this.commitChange(`Trang mới: ${tpl.name}`, { fullStoryboard: true });
+          }
+        }
+      ]
+    );
+  }
+
+  promptCleanUnusedAssets() {
+    const unused = this.assetManager.findUnusedAssets(
+      this.projectManager.project,
+      this.templateManager.customTemplates
+    );
+    if (!unused.length) {
+      this.uiManager.toast('Tất cả hình ảnh trong thư viện đều đang được sử dụng.');
+      return;
+    }
+    const totalBytes = unused.reduce((s, a) => s + (a.size || Math.round((a.dataUrl || '').length * 0.75)), 0);
+    const mb = (totalBytes / (1024 * 1024)).toFixed(2);
+    this.uiManager.openModal(
+      'Dọn dẹp tài nguyên không dùng',
+      `<p style="color:var(--text-1);line-height:1.6;">Tìm thấy <b>${unused.length} hình ảnh</b> không xuất hiện trên bất kỳ trang nào của dự án hiện tại (giải phóng khoảng <b>${mb} MB</b> để tệp <code>.lcp</code> gọn nhẹ hơn).</p>`,
+      [
+        { label: 'Hủy', onClick: () => this.uiManager.closeModal() },
+        {
+          label: `Xóa ${unused.length} ảnh thừa`,
+          danger: true,
+          onClick: async () => {
+            const res = await this.assetManager.cleanUnusedAssets(
+              this.projectManager.project,
+              this.templateManager.customTemplates
+            );
+            this.uiManager.closeModal();
+            this.uiManager.renderLeftSidebar();
+            this.uiManager.toast(`Đã xóa ${res.removedCount} ảnh không dùng (${(res.savedBytes / (1024 * 1024)).toFixed(2)} MB).`);
           }
         }
       ]
@@ -281,6 +391,25 @@ class ComicCreatorApp {
     this.projectManager.addObject(obj);
     this.selectObjects([obj.id]);
     this.commitChange(`Thêm ${obj.name}`);
+    return obj;
+  }
+
+  addBubbleWithText(text, styleId = 'oval') {
+    const targetPanel = this.getActivePanel();
+    const px = targetPanel ? targetPanel.x + 18 : 140;
+    const py = targetPanel ? targetPanel.y + 18 : 140;
+    const obj = this.bubbleManager.createBubbleObject(styleId, px, py);
+    obj.text = text;
+    obj.panelId = targetPanel ? targetPanel.id : null;
+    obj.layerRole = 'bubble';
+    obj.overflowMode = 'clipped';
+    if (targetPanel && obj.w > targetPanel.w - 20) {
+      obj.w = Math.max(120, targetPanel.w - 24);
+    }
+    this.projectManager.addObject(obj);
+    this.selectObjects([obj.id]);
+    this.commitChange('Chèn thoại từ kịch bản');
+    this.uiManager.toast('Đã chèn bong bóng thoại vào khung!');
   }
 
   addText(presetId = 'plain', x = null, y = null, explicitPanel = null) {
@@ -294,6 +423,22 @@ class ComicCreatorApp {
     this.projectManager.addObject(obj);
     this.selectObjects([obj.id]);
     this.commitChange(`Thêm ${obj.name}`);
+    return obj;
+  }
+
+  addTextWithContent(text, presetId = 'box-light') {
+    const targetPanel = this.getActivePanel();
+    const px = targetPanel ? targetPanel.x + 14 : 140;
+    const py = targetPanel ? targetPanel.y + 14 : 140;
+    const obj = this.projectManager.createTextObject(presetId, px, py, targetPanel ? targetPanel.id : null);
+    obj.text = text;
+    if (targetPanel && obj.w > targetPanel.w - 20) {
+      obj.w = Math.max(120, targetPanel.w - 24);
+    }
+    this.projectManager.addObject(obj);
+    this.selectObjects([obj.id]);
+    this.commitChange('Chèn khung chữ từ kịch bản');
+    this.uiManager.toast('Đã chèn khung chữ vào khung!');
   }
 
   addSfx(presetId, x = null, y = null, explicitPanel = null) {
@@ -310,10 +455,20 @@ class ComicCreatorApp {
   }
 
   addGfx(effectId, x = null, y = null, explicitPanel = null) {
+    const ef = this.graphicEffectManager.effects.find(e => e.id === effectId);
     const targetPanel = explicitPanel || (x !== null ? this.projectManager.findPanelAtPoint(x, y) : this.getActivePanel());
-    const px = x !== null ? x : (targetPanel ? targetPanel.x + Math.max(8, (targetPanel.w - 200) / 2) : 150);
-    const py = y !== null ? y : (targetPanel ? targetPanel.y + Math.max(8, (targetPanel.h - 140) / 2) : 150);
+    let px = x !== null ? x : (targetPanel ? targetPanel.x + Math.max(8, (targetPanel.w - 200) / 2) : 150);
+    let py = y !== null ? y : (targetPanel ? targetPanel.y + Math.max(8, (targetPanel.h - 140) / 2) : 150);
     const obj = this.graphicEffectManager.createGfxObject(effectId, Math.round(px), Math.round(py));
+
+    // Screentone & Mood Frames automatically cover the active panel cleanly!
+    if (ef && ef.fitPanel && targetPanel) {
+      obj.x = targetPanel.x;
+      obj.y = targetPanel.y;
+      obj.w = targetPanel.w;
+      obj.h = targetPanel.h;
+    }
+
     obj.panelId = targetPanel ? targetPanel.id : null;
     obj.layerRole = 'effect';
     obj.overflowMode = 'clipped';
@@ -385,32 +540,31 @@ class ComicCreatorApp {
     this.exportManager.downloadBlob(blob, 'mau_truyen_tranh.json');
   }
 
+  // ============================================================================
+  // HƯỚNG DẪN SỬ DỤNG ĐẦY ĐỦ (ĐÃ CẬP NHẬT TOÀN BỘ TÍNH NĂNG MỚI & ĐỊNH DẠNG .LCP)
+  // ============================================================================
   openGuideModal() {
     const html = `
       <div class="guide-grid">
         <div class="guide-card">
-          <h4><span class="ms">auto_stories</span> Quy trình thiết kế theo Khung</h4>
+          <h4><span class="ms">auto_stories</span> Quy trình thiết kế &amp; Tệp dự án .lcp</h4>
           <ol>
-            <li><b>Chọn bố cục trang:</b> Vào tab <b>Mẫu trang</b> để chọn 1 trong 26 bố cục có sẵn, hoặc tự ghép từ tab <b>Khung</b>.</li>
-            <li><b>Chọn khung đang thiết kế:</b> Bấm trực tiếp vào khung hoặc chọn nhanh ở thanh <b>Khung</b> phía trên (nhấn <kbd>Tab</kbd> để chuyển nhanh).</li>
-            <li><b>Xếp lớp tự động:</b> Thêm lần lượt <b>Ảnh nền → Nhân vật → Đạo cụ → Hội thoại / Văn bản → Hiệu ứng</b>. Ảnh nền tự động phủ kín khung, nhân vật đứng gọn bên trong.</li>
-            <li><b>Sửa chữ &amp; màu nền:</b> Nhấn đúp vào Văn bản, Bong bóng hoặc Âm thanh để gõ Tiếng Việt trực tiếp; kéo chấm xanh dương để xoay đuôi bong bóng.</li>
-            <li><b>Lưu &amp; Xuất bản:</b> Bấm <b>Đóng gói</b> để tải tệp <code>.comicproj</code>, hoặc <b>Xuất bản</b> sang PNG, JPEG, PDF nhiều trang (1x: tiêu chuẩn, 2x: HD khuyên dùng, 3x: in ấn, 4x: siêu nét).</li>
+            <li><b>Bố cục &amp; Dao cắt khung:</b> Chọn 1 trong 26 mẫu ở tab <b>Mẫu trang</b>, kéo thanh trượt <b>Độ rộng rãnh khung</b> để chỉnh đều khoảng cách giữa các khung, hoặc bật <b>Cắt khung (<kbd>K</kbd>)</b> rồi kéo đường ngang/dọc/chéo để chia đôi khung kèm rãnh trắng tự động.</li>
+            <li><b>Xếp lớp &amp; Khóa nền:</b> Thêm <b>Ảnh nền → Nhân vật → Đạo cụ → Hội thoại → Hiệu ứng</b>. Bấm <b>Khóa nền (<kbd>B</kbd>)</b> để cố định lớp nền, tránh kéo nhầm khi di chuyển nhân vật.</li>
+            <li><b>Chỉnh màu &amp; Viền nhân vật:</b> Chọn ảnh để dùng <b>Bộ lọc màu nhanh</b> (Manga Đen Trắng, Sepia, Hoàng hôn, Đêm lạnh, Sáng/Tương phản/Bão hòa) và đặt <b>Viền ảnh (px)</b> cho nhân vật nền trong suốt.</li>
+            <li><b>Bong bóng đôi &amp; Kịch bản:</b> Dán kịch bản vào tab <b>Kịch bản</b> ở cột phải để chèn thoại 1 chạm; bấm <b>+ Nối bong bóng đôi</b> để nối 2 bong bóng không có đường cắt giữa; kéo <b>chấm xanh</b> (đầu đuôi) và <b>hình thoi tím</b> (uốn cong Bézier 2 điểm).</li>
+            <li><b>Đọc thử &amp; Lưu .lcp:</b> Bấm <b>Đọc thử (<kbd>P</kbd>)</b> để xem dạng <b>Lật trang</b> hoặc <b>Webtoon cuộn dọc</b>. Bấm <b>Đóng gói .lcp</b> để lưu toàn bộ dự án (Lathedo Comic Project) kèm ảnh và kịch bản.</li>
           </ol>
         </div>
 
         <div class="guide-card">
-          <h4><span class="ms">layers</span> Giải thích chế độ Hiển thị khung &amp; Thuộc tính</h4>
+          <h4><span class="ms">layers</span> Công cụ nâng cao &amp; Quản lý Tài nguyên</h4>
           <ul>
-            <li><b>Trong khung:</b> Cắt gọn và ẩn toàn bộ phần ảnh/đối tượng thừa ra ngoài viền khung (Panel).</li>
-            <li><b>Tràn cạnh trên / dưới / trái / phải:</b> Cho phép phần đầu, tay hoặc vũ khí của nhân vật nhô vượt qua cạnh đã chọn (nổi lên trên viền khung), trong khi 3 cạnh còn lại vẫn được cắt gọn.</li>
-            <li><b>Tràn 2 cạnh (Trên &amp; trái/phải, Dưới &amp; trái/phải):</b> Cho phép đối tượng tràn đồng thời 2 cạnh góc liền kề, 2 cạnh còn lại vẫn cắt gọn.</li>
-            <li><b>Tràn toàn bộ:</b> Đối tượng nổi hoàn toàn lên trên viền khung, không bị cắt ở bất kỳ cạnh nào.</li>
-            <li><b>Đè khung khác (Bật/Tắt):</b> Khi <b>Tắt</b>, đối tượng chỉ tràn ra phần lề/rãnh trắng mà không che khuất khung kế bên; khi <b>Bật</b>, đối tượng nổi đè sang cả khung khác.</li>
-            <li><b>Viền ảnh (PNG nền trong suốt):</b> Chọn ảnh nhân vật → bảng <b>Thuộc tính</b> → đặt <b>Viền ảnh (px)</b> (ví dụ <code>2</code> màu trắng) để tô viền làm nổi bật nhân vật.</li>
-            <li><b>Ngoài khung:</b> Đối tượng thuộc cấp toàn trang, không gắn cố định vào khung nào.</li>
-            <li><b>Cắt theo khung (Bật/Tắt):</b> Bật để khung tự ẩn các vùng nội dung vượt ra ngoài ranh giới khung.</li>
-            <li><b>Kéo &amp; Thu phóng trang:</b> Bật nút <b>bàn tay</b> ở góc dưới phải (hoặc kéo vùng nền tối quanh trang / giữ <kbd>Space</kbd> / chụm 2 ngón trên Mobile).</li>
+            <li><b>Hiển thị khung &amp; Đè khung khác:</b> Chọn <i>Trong khung</i>, <i>Tràn 1 cạnh</i>, <i>Tràn 2 cạnh</i> hoặc <i>Tràn toàn bộ</i>. Tắt <b>Đè khung khác</b> để chỉ tràn ra rãnh trắng, bật <b>Đè khung khác</b> để nhân vật vươn đè sang khung kế bên.</li>
+            <li><b>Bút hút màu (<kbd>I</kbd>):</b> Bấm biểu tượng hút màu ở thanh công cụ hoặc cạnh ô chọn màu để lấy màu trực tiếp từ ảnh nền/nhân vật, tô đồng bộ bảng màu cho bong bóng và chữ.</li>
+            <li><b>Screentone &amp; Khung cảm xúc:</b> Vào tab <b>Hiệu ứng</b> → nhóm <b>Screentone &amp; Cảm xúc</b> (Chấm bi Halftone, Sọc chéo, Tối góc kịch tính, Khung mờ hồi tưởng, Lung linh Shoujo) tự phủ vừa khung đang chọn.</li>
+            <li><b>Nén PNG &amp; Dọn ảnh thừa:</b> Khi nhập ảnh PNG lớn hơn <b>2MB</b>, hệ thống tự nén sang WebP sắc nét giữ trong suốt. Bấm biểu tượng <b>chổi quét</b> trong thư viện ảnh để xóa các ảnh không dùng trong dự án, giúp tệp <code>.lcp</code> luôn gọn nhẹ.</li>
+            <li><b>Co giãn thông minh:</b> Kéo <b>4 góc viền vàng</b> luôn giữ nguyên tỷ lệ gốc; kéo <b>4 cạnh viền xanh</b> để kéo giãn độc lập chiều rộng hoặc chiều cao.</li>
           </ul>
         </div>
       </div>
@@ -421,8 +575,8 @@ class ComicCreatorApp {
           <table class="shortcut-table">
             <tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd></td><td>Hoàn tác / Làm lại</td></tr>
             <tr><td><kbd>Ctrl</kbd> + <kbd>S</kbd></td><td>Lưu cục bộ (Offline)</td></tr>
-            <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></td><td>Đóng gói tệp .comicproj</td></tr>
-            <tr><td><kbd>Ctrl</kbd> + <kbd>O</kbd></td><td>Mở tệp dự án .comicproj</td></tr>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></td><td>Đóng gói tệp dự án .lcp</td></tr>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>O</kbd></td><td>Mở tệp dự án .lcp</td></tr>
             <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd></td><td>Tạo dự án mới</td></tr>
             <tr><td><kbd>Ctrl</kbd> + <kbd>E</kbd></td><td>Mở hộp thoại Xuất bản</td></tr>
             <tr><td><kbd>Ctrl</kbd> + <kbd>D</kbd></td><td>Nhân bản đối tượng</td></tr>
@@ -430,15 +584,15 @@ class ComicCreatorApp {
             <tr><td><kbd>Delete</kbd> / <kbd>Backspace</kbd></td><td>Xóa đối tượng đang chọn</td></tr>
           </table>
           <table class="shortcut-table">
+            <tr><td><kbd>K</kbd> (+ <kbd>Shift</kbd> khi kéo)</td><td>Bật/tắt Dao cắt khung (cắt thẳng 0°/45°/90°)</td></tr>
+            <tr><td><kbd>B</kbd> / <kbd>I</kbd></td><td>Khóa nhanh Ảnh nền / Bật Bút hút màu</td></tr>
             <tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></td><td>Dịch chuyển 1px (<kbd>Shift</kbd>: 10px)</td></tr>
-            <tr><td><kbd>]</kbd> / <kbd>[</kbd></td><td>Đưa lên / xuống 1 lớp</td></tr>
-            <tr><td><kbd>Ctrl</kbd> + <kbd>]</kbd> / <kbd>[</kbd></td><td>Lên trên cùng / Xuống dưới cùng</td></tr>
+            <tr><td><kbd>]</kbd> / <kbd>[</kbd></td><td>Đưa lên / xuống 1 lớp (<kbd>Ctrl</kbd>: trên/dưới cùng)</td></tr>
             <tr><td><kbd>L</kbd> / <kbd>H</kbd></td><td>Khóa / Ẩn đối tượng đang chọn</td></tr>
             <tr><td><kbd>Tab</kbd></td><td>Chuyển nhanh sang Khung kế tiếp</td></tr>
             <tr><td><kbd>M</kbd> hoặc giữ <kbd>Space</kbd></td><td>Bật/tắt chế độ Kéo trang</td></tr>
             <tr><td><kbd>+</kbd> / <kbd>-</kbd></td><td>Phóng to / Thu nhỏ trang</td></tr>
-            <tr><td><kbd>P</kbd> / <kbd>F1</kbd> hoặc <kbd>?</kbd></td><td>Xem trước / Mở Hướng dẫn</td></tr>
-            <tr><td><kbd>Esc</kbd></td><td>Bỏ chọn / Tắt kéo trang / Đóng hộp thoại</td></tr>
+            <tr><td><kbd>P</kbd> / <kbd>F1</kbd> hoặc <kbd>?</kbd></td><td>Đọc thử Webtoon &amp; Lật trang / Hướng dẫn</td></tr>
           </table>
         </div>
       </div>`;
@@ -514,15 +668,95 @@ class ComicCreatorApp {
     );
   }
 
-  openPreviewModal() {
-    const page = this.projectManager.getCurrentPage();
-    const svg = this.renderEngine.buildPageSvgString(page, { showSelection: false, transparentBg: false, quality: 'preview', idPrefix: 'pv_' });
+  // ============================================================================
+  // CHẾ ĐỘ ĐỌC THỬ: LẬT TRANG & WEBTOON CUỘN DỌC LIÊN TỤC
+  // ============================================================================
+  openPreviewModal(initialMode = 'flip') {
+    const pages = this.projectManager.project.pages || [];
+    if (!pages.length) return;
+    this._readerState = {
+      mode: initialMode, // 'flip' | 'webtoon'
+      pageIndex: this.projectManager.currentPageIndex || 0,
+      widthMode: 'desktop', // 'mobile' (420px) | 'desktop' (740px)
+      seamless: true
+    };
+    this._renderReaderModal();
+  }
+
+  _renderReaderModal() {
+    const pages = this.projectManager.project.pages || [];
+    const st = this._readerState;
+    if (!st || !pages.length) return;
+    st.pageIndex = Math.max(0, Math.min(pages.length - 1, st.pageIndex));
+
+    const maxW = st.widthMode === 'mobile' ? '420px' : '740px';
+    let stageContent = '';
+
+    if (st.mode === 'webtoon') {
+      stageContent = pages.map((p, idx) => {
+        const svg = this.renderEngine.buildPageSvgString(p, {
+          showSelection: false,
+          transparentBg: false,
+          quality: 'preview',
+          idPrefix: `wt_${idx}_`
+        });
+        return `<div class="reader-page-wrap" style="max-width:${maxW}">${svg}</div>`;
+      }).join('');
+    } else {
+      const p = pages[st.pageIndex];
+      const svg = this.renderEngine.buildPageSvgString(p, {
+        showSelection: false,
+        transparentBg: false,
+        quality: 'preview',
+        idPrefix: `pv_${st.pageIndex}_`
+      });
+      stageContent = `<div class="reader-page-wrap" style="max-width:${maxW}">${svg}</div>`;
+    }
+
+    const html = `
+      <div class="reader-toolbar">
+        <div class="btn-row" style="margin:0;">
+          <button class="mini-btn ${st.mode === 'flip' ? 'primary' : ''}" id="rd-mode-flip"><span class="ms">menu_book</span><span>Lật trang</span></button>
+          <button class="mini-btn ${st.mode === 'webtoon' ? 'primary' : ''}" id="rd-mode-webtoon"><span class="ms">view_day</span><span>Webtoon cuộn dọc</span></button>
+        </div>
+        <div class="btn-row" style="margin:0;">
+          ${st.mode === 'flip' ? `
+            <button class="icon-btn sm" id="rd-prev" ${st.pageIndex <= 0 ? 'disabled' : ''} title="Trang trước (←)"><span class="ms">chevron_left</span></button>
+            <span class="badge">${st.pageIndex + 1} / ${pages.length}</span>
+            <button class="icon-btn sm" id="rd-next" ${st.pageIndex >= pages.length - 1 ? 'disabled' : ''} title="Trang sau (→)"><span class="ms">chevron_right</span></button>
+          ` : `
+            <button class="mini-btn ${st.seamless ? 'primary' : ''}" id="rd-toggle-gap">${st.seamless ? 'Liền mạch' : 'Có khoảng cách'}</button>
+          `}
+          <button class="mini-btn" id="rd-toggle-width" title="Đổi khổ màn hình đọc thử">
+            <span class="ms">${st.widthMode === 'mobile' ? 'smartphone' : 'desktop_windows'}</span>
+            <span>${st.widthMode === 'mobile' ? '420px' : '740px'}</span>
+          </button>
+        </div>
+      </div>
+      <div class="reader-stage ${st.mode === 'webtoon' ? (st.seamless ? 'webtoon-seamless' : 'webtoon-spaced') : ''}">
+        ${stageContent}
+      </div>`;
+
     this.uiManager.openModal(
-      `Xem trước – ${page.name}`,
-      `<div style="display:flex;justify-content:center;background:#0e1015;padding:12px;border-radius:10px;max-height:70dvh;overflow:auto;">${svg}</div>`,
-      [{ label: 'Đóng', primary: true, onClick: () => this.uiManager.closeModal() }],
+      st.mode === 'webtoon'
+        ? `Đọc thử Webtoon (${pages.length} trang)`
+        : `Đọc thử Lật trang – ${pages[st.pageIndex].name}`,
+      html,
+      [{ label: 'Đóng', primary: true, onClick: () => { this._readerState = null; this.uiManager.closeModal(); } }],
       true
     );
+
+    const body = document.getElementById('modal-body');
+    body.querySelector('#rd-mode-flip').onclick = () => { st.mode = 'flip'; this._renderReaderModal(); };
+    body.querySelector('#rd-mode-webtoon').onclick = () => { st.mode = 'webtoon'; this._renderReaderModal(); };
+    body.querySelector('#rd-toggle-width').onclick = () => { st.widthMode = st.widthMode === 'mobile' ? 'desktop' : 'mobile'; this._renderReaderModal(); };
+
+    const prevBtn = body.querySelector('#rd-prev');
+    if (prevBtn) prevBtn.onclick = () => { if (st.pageIndex > 0) { st.pageIndex--; this._renderReaderModal(); } };
+    const nextBtn = body.querySelector('#rd-next');
+    if (nextBtn) nextBtn.onclick = () => { if (st.pageIndex < pages.length - 1) { st.pageIndex++; this._renderReaderModal(); } };
+    const gapBtn = body.querySelector('#rd-toggle-gap');
+    if (gapBtn) gapBtn.onclick = () => { st.seamless = !st.seamless; this._renderReaderModal(); };
   }
 
   _bindToolbar() {
@@ -567,7 +801,7 @@ class ComicCreatorApp {
       const file = e.target.files[0];
       if (!file) return;
       try {
-        const proj = await this.exportManager.importComicProj(file);
+        const proj = await this.exportManager.importLcp(file);
         this.projectManager.project = proj;
         this.projectManager.currentPageIndex = 0;
         this.syncActivePanelForCurrentPage();
@@ -575,9 +809,9 @@ class ComicCreatorApp {
         this.history.clear();
         this.commitChange('Mở dự án', { fullStoryboard: true, refreshLibrary: true });
         this.renderEngine.fitCanvas();
-        this.uiManager.toast(`Đã mở dự án "${proj.name}"`);
+        this.uiManager.toast(`Đã mở dự án "${proj.name}" (.lcp)`);
       } catch (err) {
-        alert('Không thể mở tệp dự án: ' + err.message);
+        alert('Không thể mở tệp dự án .lcp: ' + err.message);
       }
       e.target.value = '';
     };
@@ -591,15 +825,20 @@ class ComicCreatorApp {
     };
 
     document.getElementById('btn-save-as').onclick = async () => {
-      const name = prompt('Đặt tên tệp dự án (.comicproj):', this.projectManager.project.name || 'TruyenTranh');
+      const name = prompt('Đặt tên tệp dự án (.lcp - Lathedo Comic Project):', this.projectManager.project.name || 'TruyenTranh');
       if (!name) return;
       this.projectManager.project.name = name.trim();
-      await this.exportManager.exportComicProj();
-      this.uiManager.toast('Đã đóng gói dự án thành tệp .comicproj!');
+      await this.exportManager.exportLcp();
+      this.uiManager.toast('Đã đóng gói dự án thành tệp .lcp!');
     };
 
     document.getElementById('btn-undo').onclick = () => this.undo();
     document.getElementById('btn-redo').onclick = () => this.redo();
+
+    // New Pro Tools in Canvas Floating Bar
+    document.getElementById('btn-knife-mode').onclick = () => this.toggleKnifeMode();
+    document.getElementById('btn-lock-bg').onclick = () => this.toggleLockBackgrounds();
+    document.getElementById('btn-eyedropper').onclick = () => this.toggleEyedropper();
 
     // Floating Canvas Nav Dock (Pan Mode + Zoom)
     document.getElementById('btn-pan-mode').onclick = () => this.togglePanMode();
@@ -612,7 +851,7 @@ class ComicCreatorApp {
       this.renderEngine.applyViewportTransform();
     };
 
-    document.getElementById('btn-preview').onclick = () => this.openPreviewModal();
+    document.getElementById('btn-preview').onclick = () => this.openPreviewModal('flip');
     document.getElementById('btn-export').onclick = () => this.openExportModal();
 
     document.getElementById('btn-group').onclick = () => {
@@ -673,7 +912,12 @@ class ComicCreatorApp {
     document.getElementById('file-asset-input').onchange = async (e) => {
       if (!e.target.files.length) return;
       const imported = await this.assetManager.importFiles(e.target.files, this.importCategory);
-      this.uiManager.toast(`Đã nhập ${imported.length} hình ảnh.`);
+      if (imported.compressedCount > 0) {
+        const savedMb = (imported.savedBytes / (1024 * 1024)).toFixed(2);
+        this.uiManager.toast(`Đã nhập ${imported.length} ảnh (tự nén ${imported.compressedCount} ảnh PNG sang WebP, tiết kiệm ${savedMb} MB).`);
+      } else {
+        this.uiManager.toast(`Đã nhập ${imported.length} hình ảnh.`);
+      }
       this.uiManager.renderLeftSidebar();
       e.target.value = '';
     };
@@ -746,6 +990,7 @@ class ComicCreatorApp {
     window.addEventListener('keydown', (e) => {
       const tag = document.activeElement.tagName;
       const editing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement.isContentEditable;
+      const modalOpen = !document.getElementById('modal-overlay').classList.contains('hidden');
 
       if (e.key === 'F1') {
         e.preventDefault();
@@ -753,11 +998,33 @@ class ComicCreatorApp {
         return;
       }
 
+      // Reader Modal Arrow Navigation
+      if (modalOpen && this._readerState && this._readerState.mode === 'flip') {
+        if (e.key === 'ArrowLeft' && this._readerState.pageIndex > 0) {
+          e.preventDefault();
+          this._readerState.pageIndex--;
+          this._renderReaderModal();
+          return;
+        }
+        if (e.key === 'ArrowRight' && this._readerState.pageIndex < this.projectManager.project.pages.length - 1) {
+          e.preventDefault();
+          this._readerState.pageIndex++;
+          this._renderReaderModal();
+          return;
+        }
+      }
+
       if (e.key === 'Escape') {
-        if (!document.getElementById('modal-overlay').classList.contains('hidden')) {
+        if (modalOpen) {
+          this._readerState = null;
           this.uiManager.closeModal();
         } else if (this.renderEngine.editingTextObj) {
           this.renderEngine.closeInlineEditor();
+        } else if (this.renderEngine.knifeMode) {
+          this.toggleKnifeMode(false);
+        } else if (this.renderEngine.eyedropperMode) {
+          this.renderEngine.stopEyedropper();
+          this.uiManager._syncMobileNavActive();
         } else if (this.renderEngine.panMode) {
           this.togglePanMode(false);
         } else {
@@ -768,7 +1035,7 @@ class ComicCreatorApp {
       }
 
       if (e.code === 'Space' && !editing) { this.spacePressed = true; return; }
-      if (editing) return;
+      if (editing || modalOpen) return;
 
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
@@ -845,6 +1112,12 @@ class ComicCreatorApp {
         }
       } else if (!mod && key === 'm') {
         this.togglePanMode();
+      } else if (!mod && key === 'k') {
+        this.toggleKnifeMode();
+      } else if (!mod && key === 'b') {
+        this.toggleLockBackgrounds();
+      } else if (!mod && key === 'i') {
+        this.toggleEyedropper();
       } else if (e.key === 'Tab') {
         e.preventDefault();
         this.cycleActivePanel();
@@ -855,7 +1128,7 @@ class ComicCreatorApp {
         e.preventDefault();
         document.getElementById('btn-zoom-out').click();
       } else if (!mod && key === 'p') {
-        this.openPreviewModal();
+        this.openPreviewModal('flip');
       } else if (e.key === '?') {
         this.openGuideModal();
       }
