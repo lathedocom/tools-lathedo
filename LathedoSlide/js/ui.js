@@ -20,6 +20,22 @@
     return L.FONTS.map((f) => `<option value='${L.escapeHtml(f.id)}' ${val === f.id ? 'selected' : ''}>${L.escapeHtml(f.label)}</option>`).join('');
   }
 
+  // Cập nhật nhãn phần tử cụ thể trên DOM mà không cần vẽ lại toàn bộ danh sách
+  L.updateElementRowLabel = (id, newText) => {
+    const row = document.querySelector(`.el-row[data-id="${id}"]`);
+    if (!row) return;
+    const titleSpan = row.querySelector('.truncate');
+    if (!titleSpan) return;
+    const icon = titleSpan.querySelector('.material-symbols-rounded');
+    if (icon) {
+      titleSpan.innerHTML = '';
+      titleSpan.appendChild(icon);
+      titleSpan.appendChild(document.createTextNode(' ' + newText));
+    } else {
+      titleSpan.textContent = newText;
+    }
+  };
+
   L.selectElement = (type, id, tab = null) => {
     L.state.selectedType = type;
     L.state.selectedId = id;
@@ -151,7 +167,8 @@
     });
     L.state.width = w;
     L.state.height = h;
-    L.bgCacheMap.clear();
+    if (L.clearAllBgCache) L.clearAllBgCache();
+    else L.bgCacheMap.clear();
     L.commitHistory();
     L.syncRatioButtonsUI();
     L.renderInspector();
@@ -203,7 +220,7 @@
     L.showToast('Đã xếp kịch bản xuất hiện lần lượt');
   };
 
-  // Nén ảnh đầu vào (giữ nét tối đa 1920px & tự phát hiện ảnh PNG/WebP tách nền trong suốt)
+  // Nén ảnh đầu vào: lưu thẳng thành Blob sang IDB để giải phóng bộ nhớ RAM
   L.compressUploadedImage = (file, maxDim = 1920) => new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -240,9 +257,27 @@
           } catch (_) {}
         }
 
-        const dataUrl = isPng ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.92);
-        c.width = 0; c.height = 0;
-        resolve({ src: dataUrl, name: file.name.replace(/\.[^.]+$/, ''), hasTransparency });
+        const mime = isPng ? 'image/png' : 'image/jpeg';
+        const quality = isPng ? undefined : 0.92;
+
+        c.toBlob(async (blob) => {
+          c.width = 0; c.height = 0;
+          if (!blob) {
+            reject(new Error('Canvas toBlob failed'));
+            return;
+          }
+          let assetId = null;
+          if (L.storeImageBlobAsAsset) {
+            assetId = await L.storeImageBlobAsAsset(blob);
+          }
+          const src = assetId && L.imageAssetUrls ? L.imageAssetUrls.get(assetId) : URL.createObjectURL(blob);
+          resolve({
+            assetId,
+            src,
+            name: file.name.replace(/\.[^.]+$/, ''),
+            hasTransparency
+          });
+        }, mime, quality);
       };
       img.onerror = reject;
       img.src = reader.result;
@@ -251,13 +286,25 @@
     reader.readAsDataURL(file);
   });
 
-  L.addImageObjectToScene = (src, name, frame = 'torn') => {
+  L.addImageObjectToScene = (source, name, frame = 'torn') => {
     const sc = L.getActiveScene();
     const offset = (sc.images.length % 5) * 28;
+    let assetId = null;
+    let src = null;
+
+    if (typeof source === 'object' && source !== null) {
+      assetId = source.assetId || null;
+      src = source.src || null;
+    } else if (typeof source === 'string') {
+      if (source.startsWith('ast_')) assetId = source;
+      else src = source;
+    }
+
     const im = {
       id: L.uid('img'),
       name: name || 'Ảnh',
-      src,
+      assetId: assetId || null,
+      src: assetId ? null : src,
       x: Math.round(L.state.width / 2 - 40 + offset),
       y: Math.round(L.state.height / 2 + offset * 0.6),
       scale: 0.85,
@@ -278,6 +325,19 @@
       exitEffect: 'none',
       exitTime: sc.duration
     };
+
+    if (src && src.startsWith('data:') && L.storeImageDataUrlAsAsset) {
+      L.storeImageDataUrlAsAsset(src).then((aid) => {
+        if (aid) {
+          const target = sc.images.find((i) => i.id === im.id);
+          if (target) {
+            target.assetId = aid;
+            target.src = null;
+          }
+        }
+      });
+    }
+
     sc.images.push(im);
     L.commitHistory();
     L.selectElement('image', im.id, 'image');
@@ -487,7 +547,11 @@
         } else if (act === 'del') {
           if (L.state.scenes.length <= 1) { L.showToast('Cần giữ lại ít nhất 1 cảnh'); return; }
           const removed = L.state.scenes.splice(idx, 1)[0];
-          (removed.images || []).forEach((im) => { L.clearImageCacheForId(im.id); L.releaseRawIfUnused(im.src); });
+          (removed.images || []).forEach((im) => {
+            L.clearImageCacheForId(im.id);
+            L.releaseRawIfUnused(im.assetId || im.src);
+          });
+          L.releaseRawIfUnused(removed.bgAssetId || removed.bgImage);
           L.state.activeSceneIdx = L.clamp(L.state.activeSceneIdx, 0, L.state.scenes.length - 1);
           L.commitHistory(); L.renderAllUI(); L.requestRender();
           L.showToast('Đã xóa cảnh');
@@ -617,7 +681,7 @@
               </select>
               ${sc.atmosphere === 'custom_image' ? `
                 <button id="btnPickBgImg" class="w-full py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-[11px] font-bold flex items-center justify-center gap-1.5">
-                  ${L.ico('add_photo_alternate', 'ic-sm')} ${sc.bgImage ? 'Đổi ảnh nền từ máy' : 'Chọn ảnh từ bộ nhớ'}
+                  ${L.ico('add_photo_alternate', 'ic-sm')} ${(sc.bgAssetId || sc.bgImage) ? 'Đổi ảnh nền từ máy' : 'Chọn ảnh từ bộ nhớ'}
                 </button>
               ` : ''}
             </div>
@@ -676,7 +740,7 @@
         L.commitHistory();
         L.renderInspector();
         L.requestRender();
-        if (sc.atmosphere === 'custom_image' && !sc.bgImage) {
+        if (sc.atmosphere === 'custom_image' && !sc.bgAssetId && !sc.bgImage) {
           const inpBg = document.getElementById('inpBgFile');
           if (inpBg) inpBg.click();
         }
@@ -727,7 +791,6 @@
         if (btnExp) btnExp.onclick = () => L.exportImagePack && L.exportImagePack(false);
       };
 
-      // Nếu đang chọn 1 Sticker -> Hiện bảng chỉnh sửa Sticker
       const selStk = L.state.selectedType === 'sticker'
         ? sc.stickers.find((st) => st.id === L.state.selectedId) || null
         : null;
@@ -829,7 +892,11 @@
           L.commitHistory(); L.renderElementList(); L.renderInspector(); L.requestRender();
         };
         if (document.getElementById('inpStkText')) {
-          document.getElementById('inpStkText').oninput = (e) => { selStk.text = e.target.value; L.renderElementList(); L.requestRender(); };
+          document.getElementById('inpStkText').oninput = (e) => {
+            selStk.text = e.target.value;
+            L.updateElementRowLabel(selStk.id, `[${selStk.text}]`);
+            L.requestRender();
+          };
           document.getElementById('inpStkText').onchange = () => L.commitHistory();
           document.getElementById('inpStkColor').oninput = (e) => { selStk.color = e.target.value; L.requestRender(); };
           document.getElementById('inpStkColor').onchange = () => L.commitHistory();
@@ -1083,7 +1150,11 @@
 
       document.getElementById('btnInspAddImg').onclick = () => document.getElementById('inpImgFiles').click();
       document.getElementById('btnInspAddCut2').onclick = () => document.getElementById('inpCutoutFile').click();
-      document.getElementById('btnCutThisImg').onclick = () => L.openCutoutStudio(selImg.src, selImg.id);
+      document.getElementById('btnCutThisImg').onclick = () => {
+        const rawRef = selImg.assetId || selImg.src;
+        const realSrc = L.resolveImageSource ? L.resolveImageSource(rawRef) : rawRef;
+        L.openCutoutStudio(realSrc, selImg.id);
+      };
       bindStickerAndPack();
 
       const btnExpPng = document.getElementById('btnExportImgPng');
@@ -1092,7 +1163,7 @@
       document.getElementById('btnDelImg').onclick = () => {
         sc.images = sc.images.filter((i) => i.id !== selImg.id);
         L.clearImageCacheForId(selImg.id);
-        L.releaseRawIfUnused(selImg.src);
+        L.releaseRawIfUnused(selImg.assetId || selImg.src);
         L.state.selectedType = 'scene'; L.state.selectedId = null;
         L.commitHistory(); L.renderElementList(); L.renderInspector(); L.requestRender();
       };
@@ -1410,7 +1481,11 @@
           L.state.selectedType = 'scene'; L.state.selectedId = null;
           L.commitHistory(); L.renderElementList(); L.renderInspector(); L.requestRender();
         };
-        document.getElementById('inpNodeLabel').oninput = (e) => { selNode.label = e.target.value; L.renderElementList(); L.requestRender(); };
+        document.getElementById('inpNodeLabel').oninput = (e) => {
+          selNode.label = e.target.value;
+          L.updateElementRowLabel(selNode.id, selNode.label || 'Điểm ghim');
+          L.requestRender();
+        };
         document.getElementById('inpNodeLabel').onchange = () => L.commitHistory();
         document.getElementById('rngNodeStart').oninput = (e) => { selNode.startTime = parseFloat(e.target.value); document.getElementById('valNodeStart').textContent = selNode.startTime.toFixed(1) + 's'; L.requestRender(); };
         document.getElementById('rngNodeStart').onchange = () => L.commitHistory();
@@ -1564,7 +1639,7 @@
               </div>
             </div>
             <select id="selHlExit" class="w-full px-2 py-1 rounded bg-zinc-900 border border-zinc-700 text-[11px]">
-              ${exitEffectOptionsHtml(hl.exitEffect || 'none')}
+              ${exitEffectOptionsHtml(selHlExitVal => exitEffectOptionsHtml(hl.exitEffect || 'none'))}
             </select>
           </div>
 
@@ -1701,7 +1776,12 @@
         </div>
       `;
 
-      document.getElementById('txtHeadline').oninput = (e) => { hl.text = e.target.value; L.renderSceneList(); L.requestRender(); };
+      document.getElementById('txtHeadline').oninput = (e) => {
+        hl.text = e.target.value;
+        const cardTitle = document.querySelector(`.scene-card[data-idx="${L.state.activeSceneIdx}"] .truncate`);
+        if (cardTitle) cardTitle.textContent = hl.text || `Cảnh ${L.state.activeSceneIdx + 1}`;
+        L.requestRender();
+      };
       document.getElementById('txtHeadline').onchange = () => L.commitHistory();
       document.getElementById('selHlStyle').onchange = (e) => { hl.style = e.target.value; L.commitHistory(); L.requestRender(); };
       document.getElementById('selHlAnim').onchange = (e) => { hl.anim = e.target.value; L.commitHistory(); L.requestRender(); };
@@ -1724,7 +1804,11 @@
           L.state.selectedType = 'scene'; L.state.selectedId = null;
           L.commitHistory(); L.renderElementList(); L.renderInspector(); L.requestRender();
         };
-        document.getElementById('txtSubText').oninput = (e) => { selSub.text = e.target.value; L.renderElementList(); L.requestRender(); };
+        document.getElementById('txtSubText').oninput = (e) => {
+          selSub.text = e.target.value;
+          L.updateElementRowLabel(selSub.id, selSub.text || 'Phụ đề');
+          L.requestRender();
+        };
         document.getElementById('txtSubText').onchange = () => L.commitHistory();
         body.querySelectorAll('.sub-pos').forEach((b) => {
           b.onclick = () => {
