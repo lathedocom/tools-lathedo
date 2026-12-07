@@ -55,6 +55,27 @@
     document.getElementById('btnMobileMenu').onclick = () => document.getElementById('mobileMenuModal').classList.remove('hidden');
     document.getElementById('btnCloseMobMenu').onclick = () => document.getElementById('mobileMenuModal').classList.add('hidden');
 
+    // Bảng Hướng dẫn & Phím tắt
+    const helpModal = document.getElementById('helpModal');
+    const openHelp = () => helpModal && helpModal.classList.remove('hidden');
+    const closeHelp = () => helpModal && helpModal.classList.add('hidden');
+    const btnOpenHelp = document.getElementById('btnOpenHelp');
+    const btnCloseHelp = document.getElementById('btnCloseHelp');
+    const btnOkHelp = document.getElementById('btnOkHelp');
+    if (btnOpenHelp) btnOpenHelp.onclick = openHelp;
+    if (btnCloseHelp) btnCloseHelp.onclick = closeHelp;
+    if (btnOkHelp) btnOkHelp.onclick = closeHelp;
+    if (helpModal) {
+      helpModal.onclick = (e) => {
+        if (e.target === helpModal) closeHelp();
+      };
+    }
+    const tplModal = document.getElementById('templatesModal');
+        if (tplModal && !tplModal.classList.contains('hidden')) {
+          if (L.closeTemplatesModal) L.closeTemplatesModal();
+          return;
+        }
+
     // Thanh bên trái
     document.getElementById('btnAddScene').onclick = () => {
       const sc = L.createDefaultScene(L.state.scenes.length + 1);
@@ -91,6 +112,7 @@
         L.renderSceneList();
         L.renderElementList();
         L.renderInspector();
+        if (L.renderMiniTimeline) L.renderMiniTimeline();
       }
       L.syncTimelineUI(true);
       L.requestRender();
@@ -161,6 +183,19 @@
 
     // Phím tắt toàn cục
     window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (helpModal && !helpModal.classList.contains('hidden')) {
+          closeHelp();
+          return;
+        }
+        if (L.state.pickingFocus) {
+          L.state.pickingFocus = false;
+          L.renderInspector();
+          L.requestRender();
+          return;
+        }
+      }
+
       const tag = (e.target && e.target.tagName) || '';
       const isInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 
@@ -183,8 +218,13 @@
         if (L.state.isPlaying) L.stopPlayback(); else L.startPlayback(null);
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         const sc = L.getActiveScene();
+        const selObj = L.getSelectedObject ? L.getSelectedObject() : null;
+        if (selObj && selObj.locked) {
+          L.showToast('Lớp đang bị khóa, hãy mở khóa trước khi xóa');
+          return;
+        }
         if (L.state.selectedType === 'image') {
-          const im = sc.images.find((i) => i.id === L.state.selectedId);
+          const im = (sc.images || []).find((i) => i.id === L.state.selectedId);
           if (im) {
             sc.images = sc.images.filter((i) => i.id !== im.id);
             L.clearImageCacheForId(im.id);
@@ -192,57 +232,67 @@
           }
         } else if (L.state.selectedType === 'sticker') {
           sc.stickers = (sc.stickers || []).filter((st) => st.id !== L.state.selectedId);
+        } else if (L.state.selectedType === 'quote') {
+          sc.quotes = (sc.quotes || []).filter((q) => q.id !== L.state.selectedId);
+        } else if (L.state.selectedType === 'highlighter') {
+          sc.highlighters = (sc.highlighters || []).filter((h) => h.id !== L.state.selectedId);
+        } else if (L.state.selectedType === 'counter') {
+          sc.counters = (sc.counters || []).filter((c) => c.id !== L.state.selectedId);
+        } else if (L.state.selectedType === 'chart') {
+          sc.charts = (sc.charts || []).filter((c) => c.id !== L.state.selectedId);
         } else if (L.state.selectedType === 'node') {
-          sc.nodes = sc.nodes.filter((n) => n.id !== L.state.selectedId);
-          sc.connections = sc.connections.filter((c) => c.from !== L.state.selectedId && c.to !== L.state.selectedId);
+          sc.nodes = (sc.nodes || []).filter((n) => n.id !== L.state.selectedId);
+          sc.connections = (sc.connections || []).filter((c) => c.from !== L.state.selectedId && c.to !== L.state.selectedId);
         } else if (L.state.selectedType === 'circle') {
-          sc.circles = sc.circles.filter((c) => c.id !== L.state.selectedId);
+          sc.circles = (sc.circles || []).filter((c) => c.id !== L.state.selectedId);
         } else if (L.state.selectedType === 'subtitle') {
-          sc.subtitles = sc.subtitles.filter((s) => s.id !== L.state.selectedId);
+          sc.subtitles = (sc.subtitles || []).filter((s) => s.id !== L.state.selectedId);
+          } else if (L.state.selectedType === 'callout') {
+          sc.callouts = (sc.callouts || []).filter((c) => c.id !== L.state.selectedId);
+        } else if (L.state.selectedType === 'route') {
+          sc.routes = (sc.routes || []).filter((r) => r.id !== L.state.selectedId);
         } else return;
         L.state.selectedType = 'scene';
         L.state.selectedId = null;
         L.commitHistory();
         L.renderElementList();
         L.renderInspector();
+        if (L.renderMiniTimeline) L.renderMiniTimeline();
         L.requestRender();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && L.state.selectedType === 'image') {
-        e.preventDefault();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
         const sc = L.getActiveScene();
-        const im = sc.images.find((i) => i.id === L.state.selectedId);
-        if (im) {
-          const copy = JSON.parse(JSON.stringify(im));
-          copy.id = L.uid('img');
-          copy.x += 28;
-          copy.y += 28;
-          sc.images.push(copy);
-          L.commitHistory();
-          L.selectElement('image', copy.id, 'image');
-          L.showToast('Đã nhân bản ảnh');
-        }
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && L.state.selectedType === 'sticker') {
+        const type = L.state.selectedType;
+        const dupMap = {
+          image: { arrKey: 'images', prefix: 'img', tab: 'image', dx: 28, dy: 28, msg: 'Đã nhân bản ảnh' },
+          sticker: { arrKey: 'stickers', prefix: 'stk', tab: 'image', dx: 26, dy: 26, msg: 'Đã nhân bản sticker' },
+          quote: { arrKey: 'quotes', prefix: 'qt', tab: 'text', dx: 24, dy: 28, msg: 'Đã nhân bản trích dẫn' },
+          highlighter: { arrKey: 'highlighters', prefix: 'hl', tab: 'red', dx: 0, dy: 32, msg: 'Đã nhân bản bút nhớ' },
+          counter: { arrKey: 'counters', prefix: 'cnt', tab: 'red', dx: 28, dy: 28, msg: 'Đã nhân bản số đếm' },
+          chart: { arrKey: 'charts', prefix: 'cht', tab: 'red', dx: 24, dy: 24, msg: 'Đã nhân bản biểu đồ' }
+        };
+        const cfg = dupMap[type];
+        if (!cfg) return;
+        const list = sc[cfg.arrKey] || [];
+        const srcObj = list.find((x) => x.id === L.state.selectedId);
+        if (!srcObj) return;
         e.preventDefault();
-        const sc = L.getActiveScene();
-        const st = (sc.stickers || []).find((x) => x.id === L.state.selectedId);
-        if (st) {
-          const copy = JSON.parse(JSON.stringify(st));
-          copy.id = L.uid('stk');
-          copy.x += 26;
-          copy.y += 26;
-          sc.stickers.push(copy);
-          L.commitHistory();
-          L.selectElement('sticker', copy.id, 'image');
-          L.showToast('Đã nhân bản sticker');
-        }
+        const copy = JSON.parse(JSON.stringify(srcObj));
+        copy.id = L.uid(cfg.prefix);
+        copy.locked = false;
+        copy.x = Math.round((copy.x || 0) + cfg.dx);
+        copy.y = Math.round((copy.y || 0) + cfg.dy);
+        sc[cfg.arrKey] = list;
+        sc[cfg.arrKey].push(copy);
+        L.commitHistory();
+        L.selectElement(type, copy.id, cfg.tab);
+        L.showToast(cfg.msg);
       } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
-        const sc = L.getActiveScene();
-        let target = null;
-        if (L.state.selectedType === 'image') target = sc.images.find((i) => i.id === L.state.selectedId);
-        else if (L.state.selectedType === 'sticker') target = (sc.stickers || []).find((x) => x.id === L.state.selectedId);
-        else if (L.state.selectedType === 'node') target = sc.nodes.find((n) => n.id === L.state.selectedId);
-        else if (L.state.selectedType === 'circle') target = sc.circles.find((c) => c.id === L.state.selectedId);
-        else if (L.state.selectedType === 'subtitle') target = sc.subtitles.find((s) => s.id === L.state.selectedId);
-        if (!target) return;
+        const target = L.getSelectedObject ? L.getSelectedObject() : null;
+        if (!target || target.locked || target.hidden) return;
+        if (L.state.selectedType === 'headline') {
+          if (typeof target.x !== 'number') target.x = Math.round(L.state.width / 2);
+          if (typeof target.y !== 'number') target.y = 62;
+        }
         e.preventDefault();
         const step = e.shiftKey ? 15 : 4;
         if (e.key === 'ArrowUp') target.y -= step;
@@ -262,7 +312,7 @@
       }
     });
 
-    // Chỉ đổi bố cục khi chuyển giữa chế độ Máy tính <-> Điện thoại (tránh vẽ lại DOM làm tụt bàn phím ảo)
+    // Chỉ đổi bố cục khi chuyển giữa chế độ Máy tính <-> Điện thoại
     let lastIsDesktop = window.innerWidth >= 1024;
     window.addEventListener('resize', () => {
       const isDesktop = window.innerWidth >= 1024;
@@ -286,7 +336,11 @@
     L.initStage();
     L.initCutout();
     L.initExporter();
+    if (L.initZipPackaging) L.initZipPackaging();
     if (L.initAudio) L.initAudio();
+    if (L.initMiniTimeline) L.initMiniTimeline();
+    if (L.initTemplates) L.initTemplates();
+    if (L.initWebCodecsExport) L.initWebCodecsExport();
     bindGlobalEvents();
 
     const saved = await L.loadAutoSavedDraft();
@@ -308,6 +362,7 @@
     }
     L.renderAllUI();
     if (L.renderAudioDock) L.renderAudioDock();
+    if (L.renderMiniTimeline) L.renderMiniTimeline();
     L.requestRender();
     L.preloadFonts();
   }
