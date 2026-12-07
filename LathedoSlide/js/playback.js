@@ -3,7 +3,8 @@
   const L = (window.Lathedo = window.Lathedo || {});
 
   let playRaf = null;
-  let playLastTs = 0;
+  let playStartWall = 0;
+  let playStartOffset = 0;
   let playRangeEnd = 0;
   let lastDomSyncTs = 0;
 
@@ -79,21 +80,24 @@
 
     L.state.isPlaying = true;
     L.state.scrubPreview = true;
-    playLastTs = performance.now();
+    playStartOffset = L.state.currentTime;
+    playStartWall = performance.now();
+
     if (L.startAudioPlayback) L.startAudioPlayback(L.state.currentTime, playRangeEnd);
     L.syncTimelineUI(true);
 
     const step = (ts) => {
       if (!L.state.isPlaying) return;
-      const dt = Math.min(0.1, (ts - playLastTs) / 1000);
-      playLastTs = ts;
-      L.state.currentTime += dt;
+      const elapsed = Math.max(0, (ts - playStartWall) / 1000);
+      L.state.currentTime = playStartOffset + elapsed;
+
       if (L.state.currentTime >= playRangeEnd) {
         L.state.currentTime = playRangeEnd;
         L.renderFrame(1);
         L.stopPlayback();
         return;
       }
+
       const info = L.getSceneAtTime(L.state.currentTime);
       if (info.idx !== L.state.activeSceneIdx) {
         L.state.activeSceneIdx = info.idx;
