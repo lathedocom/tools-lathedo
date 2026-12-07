@@ -204,6 +204,161 @@ canvas {
 }
 
 /* ==========================================================================
+   Mini-Timeline (Scene Element Timing Tracks)
+   ========================================================================== */
+.mtl-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.mtl-rows {
+  max-height: 152px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-right: 2px;
+}
+
+.mtl-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mtl-head {
+  width: 108px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #09090b;
+  border: 1px solid #27272a;
+  font-size: 10px;
+  font-weight: 600;
+  color: #d4d4d8;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.mtl-head.selected {
+  border-color: rgba(245, 158, 11, 0.75);
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.mtl-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  background: #09090b;
+  border: 1px solid #27272a;
+  border-radius: 6px;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.mtl-bar {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  min-width: 14px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  font-size: 9px;
+  font-weight: 700;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  border: 1px solid transparent;
+  overflow: hidden;
+}
+
+.mtl-bar:active {
+  cursor: grabbing;
+}
+
+.mtl-bar.selected {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.85);
+  z-index: 2;
+}
+
+.mtl-bar-img {
+  background: rgba(245, 158, 11, 0.3);
+  border-color: rgba(245, 158, 11, 0.7);
+  color: #fef3c7;
+}
+
+.mtl-bar-txt {
+  background: rgba(14, 165, 233, 0.3);
+  border-color: rgba(14, 165, 233, 0.7);
+  color: #e0f2fe;
+}
+
+.mtl-bar-vox {
+  background: rgba(16, 185, 129, 0.3);
+  border-color: rgba(16, 185, 129, 0.7);
+  color: #d1fae5;
+}
+
+.mtl-bar-red {
+  background: rgba(239, 68, 68, 0.3);
+  border-color: rgba(239, 68, 68, 0.7);
+  color: #fee2e2;
+}
+
+.mtl-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+  z-index: 3;
+  touch-action: none;
+}
+
+.mtl-handle-l {
+  left: 0;
+  border-left: 2px solid rgba(255, 255, 255, 0.55);
+}
+
+.mtl-handle-r {
+  right: 0;
+  border-right: 2px solid rgba(255, 255, 255, 0.55);
+}
+
+.mtl-mid-dot {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  background: #ef4444;
+  border: 1px solid #ffffff;
+  transform: translate(-50%, -50%) rotate(45deg);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.mtl-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #f59e0b;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* ==========================================================================
    Audio Dock (3-Track Timeline & Track List)
    ========================================================================== */
 .audio-toolbar {
@@ -499,14 +654,12 @@ canvas {
     overflow: hidden;
   }
 
-  /* Khung xem chiếm trọn màn hình để tỷ lệ 9:16 hiển thị to, rõ chữ */
   #centerStageCol {
     flex: 1 1 auto;
     min-height: 0;
     width: 100%;
   }
 
-  /* Bảng công cụ dạng ngăn trượt nổi (Bottom Sheet) từ đáy lên */
   #leftSidebar,
   #rightInspector {
     position: absolute;
@@ -539,6 +692,14 @@ canvas {
 
   .audio-lane-head {
     width: 72px;
+  }
+
+  .mtl-head {
+    width: 84px;
+  }
+
+  .mtl-rows {
+    max-height: 26dvh;
   }
 
   #audioDockPanel {
