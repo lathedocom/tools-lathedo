@@ -4,6 +4,16 @@
 
   let exportModal = null;
 
+  function clearProcessedCacheSafe() {
+    if (L.clearAllProcessedImgCache) L.clearAllProcessedImgCache();
+    else L.processedImgCache.clear();
+  }
+
+  function clearBgCacheSafe() {
+    if (L.clearAllBgCache) L.clearAllBgCache();
+    else L.bgCacheMap.clear();
+  }
+
   // =========================================================================
   // 1. BỘ VÁ CHỈ MỤC TUA & THỜI LƯỢNG WEBM THUẦN JS (SEEKHEAD + DURATION + CUES)
   // Giúp video WebM từ MediaRecorder tua mượt tức thì, không nhòe/vỡ trên VLC & WMP
@@ -134,6 +144,47 @@
     return 0;
   }
 
+  // Đọc đúng TrackNumber của Video Track (TrackType === 1) từ Tracks Element
+  function extractVideoTrackNumber(tracksElem) {
+    try {
+      const idInfo = readVintId(tracksElem, 0);
+      if (!idInfo) return 1;
+      const szInfo = readVintSize(tracksElem, idInfo.len);
+      if (!szInfo) return 1;
+      let pos = idInfo.len + szInfo.len;
+      const end = szInfo.unknown ? tracksElem.length : Math.min(tracksElem.length, pos + szInfo.size);
+
+      while (pos < end) {
+        const eid = readVintId(tracksElem, pos);
+        if (!eid) break;
+        const esz = readVintSize(tracksElem, pos + eid.len);
+        if (!esz || esz.unknown) break;
+        const eData = pos + eid.len + esz.len;
+        const eEnd = Math.min(end, eData + esz.size);
+
+        if (eid.id === 0xae) {
+          let tNum = null;
+          let tType = null;
+          let tp = eData;
+          while (tp < eEnd) {
+            const fid = readVintId(tracksElem, tp);
+            if (!fid) break;
+            const fsz = readVintSize(tracksElem, tp + fid.len);
+            if (!fsz || fsz.unknown) break;
+            const fData = tp + fid.len + fsz.len;
+            const fEnd = Math.min(eEnd, fData + fsz.size);
+            if (fid.id === 0xd7 && fsz.size <= 8) tNum = readUintBE(tracksElem, fData, fsz.size);
+            else if (fid.id === 0x83 && fsz.size <= 8) tType = readUintBE(tracksElem, fData, fsz.size);
+            tp = fEnd;
+          }
+          if (tType === 1 && tNum) return tNum;
+        }
+        pos = eEnd;
+      }
+    } catch (_) {}
+    return 1;
+  }
+
   async function makeWebmSeekable(blob, durationMs) {
     try {
       const buf = new Uint8Array(await blob.arrayBuffer());
@@ -170,18 +221,14 @@
         if (nextPos <= pos) break;
 
         if (cid.id === 0x1549a966) {
-          // Info
           infoPayload = buf.subarray(dataPos, nextPos);
         } else if (cid.id === 0x1654ae6b) {
-          // Tracks
           tracksElem = buf.subarray(pos, nextPos);
         } else if (cid.id === 0x1f43b675) {
-          // Cluster
           const rawCluster = buf.subarray(pos, nextPos);
           const tc = extractClusterTimecode(rawCluster);
           clusters.push({ bytes: rawCluster, timecode: tc });
         } else if (cid.id !== 0x114d9b74 && cid.id !== 0x1c53bb6b && cid.id !== 0xec) {
-          // Giữ lại các thẻ phụ khác (bỏ SeekHead / Cues / Void cũ)
           otherMeta.push(buf.subarray(pos, nextPos));
         }
         pos = nextPos;
@@ -215,17 +262,19 @@
       const newInfoElem = encodeElement([0x15, 0x49, 0xa9, 0x66], concatUint8(keptInfoParts));
 
       // 5. Tính toán vị trí chính xác (SeekHead 3 mục cố định 56 byte)
-      const seekHeadTotalLen = 56; // 4 (ID) + 1 (VINT 51) + 3 * 17
+      const seekHeadTotalLen = 56;
       const infoOffset = seekHeadTotalLen;
       const tracksOffset = infoOffset + newInfoElem.length;
       let cursor = tracksOffset + tracksElem.length;
       for (const m of otherMeta) cursor += m.length;
 
-      // 6. Tạo bảng Cues trỏ tới từng Cluster
+      // 6. Tạo bảng Cues trỏ tới từng Cluster theo đúng Video TrackNumber
+      const videoTrackNum = extractVideoTrackNumber(tracksElem);
+      const cueTrackBytes = encodeUint(videoTrackNum);
       const cuePoints = [];
       for (const cl of clusters) {
         const cueTime = encodeElement([0xb3], encodeUint(cl.timecode));
-        const cueTrack = encodeElement([0xf7], new Uint8Array([1]));
+        const cueTrack = encodeElement([0xf7], cueTrackBytes);
         const cueClusterPos = encodeElement([0xf1], encodeUint(cursor));
         const cueTrackPos = encodeElement([0xb7], concatUint8([cueTrack, cueClusterPos]));
         cuePoints.push(encodeElement([0xbb], concatUint8([cueTime, cueTrackPos])));
@@ -308,10 +357,13 @@
     exportModal.classList.remove('hidden');
   };
 
-  L.saveProjectFile = () => {
+  L.saveProjectFile = async () => {
     const base = L.sanitizeFilename(document.getElementById('inpExportName')?.value || L.state.exportFilename);
     L.state.exportFilename = base;
-    const blob = new Blob([L.exportProjectSnapshot()], { type: 'application/json' });
+    const jsonStr = L.exportPortableProjectSnapshot
+      ? await L.exportPortableProjectSnapshot()
+      : L.exportProjectSnapshot();
+    const blob = new Blob([jsonStr], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     L.triggerDownload(url, `${base}.json`);
     setTimeout(() => URL.revokeObjectURL(url), 1500);
@@ -320,13 +372,16 @@
 
   L.openProjectFile = (file) => {
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         L.rawImageCache.clear();
-        L.processedImgCache.clear();
-        L.bgCacheMap.clear();
-        L.applyProjectSnapshot(reader.result, false);
+        clearProcessedCacheSafe();
+        clearBgCacheSafe();
+        await L.applyProjectSnapshot(reader.result, false);
+        if (L.restoreAudioAssets) await L.restoreAudioAssets();
         L.commitHistory();
+        if (L.renderAudioDock) L.renderAudioDock();
+        L.requestRender();
         L.showToast('Đã mở dự án thành công');
       } catch (_) {
         L.showToast('Tệp dự án không hợp lệ');
@@ -337,7 +392,7 @@
 
   // Xuất riêng 1 ảnh đã cắt xé / chỉnh bộ lọc ra tệp PNG nền trong suốt để tái sử dụng
   L.exportSingleImagePng = async (im) => {
-    if (!im || !im.src) return;
+    if (!im || !(im.assetId || im.src)) return;
     await L.preloadAllImages();
     const prevExp = L.state.isExporting;
     L.state.isExporting = true;
@@ -350,23 +405,33 @@
     const safeName = L.sanitizeFilename(im.name || 'anh_cat_xe', 'anh_cat_xe');
     const url = off.toDataURL('image/png');
     L.triggerDownload(url, `${safeName}.png`);
-    L.processedImgCache.clear();
+    clearProcessedCacheSafe();
     L.showToast(`Đã tải ảnh trong suốt: ${safeName}.png`);
   };
 
   // Xuất gói toàn bộ ảnh (đã cắt xé, khung, bộ lọc, vòng đời) thành 1 tệp JSON để nhập lại ở slide khác
-  L.exportImagePack = (onlyActiveScene = false) => {
+  L.exportImagePack = async (onlyActiveScene = false) => {
     const targetScenes = onlyActiveScene ? [L.getActiveScene()] : L.state.scenes;
     const list = [];
     const seenKeys = new Set();
-    targetScenes.forEach((sc) => {
-      (sc.images || []).forEach((im) => {
-        const sig = `${im.name}|${im.frame}|${im.src ? im.src.slice(0, 64) : ''}|${im.src ? im.src.length : 0}`;
-        if (seenKeys.has(sig)) return;
+
+    for (const sc of targetScenes) {
+      for (const im of (sc.images || [])) {
+        const ref = im.assetId || im.src || '';
+        const sig = `${im.name}|${im.frame}|${ref.slice(0, 64)}|${ref.length}`;
+        if (seenKeys.has(sig)) continue;
         seenKeys.add(sig);
-        list.push(JSON.parse(JSON.stringify(im)));
-      });
-    });
+        const copy = JSON.parse(JSON.stringify(im));
+        if (copy.assetId && L.resolveImageAssetToDataUrl) {
+          const dataUrl = await L.resolveImageAssetToDataUrl(copy.assetId);
+          if (dataUrl) {
+            copy.src = dataUrl;
+            delete copy.assetId;
+          }
+        }
+        if (copy.src) list.push(copy);
+      }
+    }
 
     if (!list.length) {
       L.showToast('Chưa có ảnh nào để xuất gói thư viện');
@@ -390,18 +455,18 @@
   L.importImagePack = (file) => {
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const data = JSON.parse(reader.result);
         let imgs = [];
         if (data && data.type === 'lathedo-image-pack' && Array.isArray(data.images)) {
           imgs = data.images;
         } else if (data && Array.isArray(data.scenes)) {
-          // Cho phép lấy trực tiếp tất cả ảnh từ 1 tệp dự án .json khác!
           const seen = new Set();
           data.scenes.forEach((s) => {
             (s.images || []).forEach((im) => {
-              const sig = `${im.name}|${im.src ? im.src.length : 0}|${im.src ? im.src.slice(0, 48) : ''}`;
+              const ref = im.assetId || im.src || '';
+              const sig = `${im.name}|${ref.length}|${ref.slice(0, 48)}`;
               if (!seen.has(sig)) { seen.add(sig); imgs.push(im); }
             });
           });
@@ -415,10 +480,18 @@
         const sc = L.getActiveScene();
         const dur = Number(sc.duration) || 6;
         let lastId = null;
-        imgs.forEach((rawIm, idx) => {
-          if (!rawIm || !rawIm.src) return;
+        for (let idx = 0; idx < imgs.length; idx++) {
+          const rawIm = imgs[idx];
+          if (!rawIm || !(rawIm.assetId || rawIm.src)) continue;
           const copy = JSON.parse(JSON.stringify(rawIm));
           copy.id = L.uid('img');
+          if (copy.src && copy.src.startsWith('data:') && L.storeImageDataUrlAsAsset) {
+            const aid = await L.storeImageDataUrlAsAsset(copy.src);
+            if (aid) {
+              copy.assetId = aid;
+              delete copy.src;
+            }
+          }
           copy.x = L.clamp(Math.round(copy.x ?? (L.state.width / 2 + (idx % 5) * 24)), 40, L.state.width - 40);
           copy.y = L.clamp(Math.round(copy.y ?? (L.state.height / 2 + (idx % 4) * 20)), 40, L.state.height - 40);
           if (typeof copy.startTime === 'number') copy.startTime = Math.min(copy.startTime, dur);
@@ -426,7 +499,7 @@
           if (typeof copy.exitTime === 'number') copy.exitTime = Math.min(copy.exitTime, dur);
           sc.images.push(copy);
           lastId = copy.id;
-        });
+        }
 
         L.commitHistory();
         if (lastId) L.selectElement('image', lastId, 'image');
@@ -446,10 +519,10 @@
     const rScale = L.state.exportRes === 1080 ? 1.5 : 1;
     L.state.isExporting = true;
     await L.preloadAllImages();
-    L.renderFrame(rScale);
+    L.renderFrame(rScale, { staticPng: true });
     const url = L.stageCanvas.toDataURL('image/png');
     L.state.isExporting = false;
-    L.processedImgCache.clear();
+    clearProcessedCacheSafe();
     L.renderFrame(1);
     L.triggerDownload(url, `${base}_slide${L.state.activeSceneIdx + 1}.png`);
     exportModal.classList.add('hidden');
@@ -482,6 +555,7 @@
     const savedTime = L.state.currentTime;
     const savedScrub = L.state.scrubPreview;
     let exportStream = null;
+    let videoStream = null;
 
     try {
       await L.preloadFonts();
@@ -507,9 +581,16 @@
       await new Promise((r) => requestAnimationFrame(r));
       await new Promise((r) => requestAnimationFrame(r));
 
-      // Dùng captureStream(0) + requestFrame() nếu trình duyệt hỗ trợ để đẩy từng khung đúng nhịp 30fps (giảm nhòe)
-      const videoStream = L.stageCanvas.captureStream(30);
-      const vTrack = videoStream.getVideoTracks()[0];
+      // Ưu tiên captureStream(0) + requestFrame() nếu trình duyệt hỗ trợ; tránh xung đột với captureStream(30)
+      videoStream = L.stageCanvas.captureStream(0);
+      let vTrack = videoStream.getVideoTracks()[0];
+      const useManualFrame = !!(vTrack && typeof vTrack.requestFrame === 'function');
+      if (!useManualFrame) {
+        videoStream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
+        videoStream = L.stageCanvas.captureStream(30);
+        vTrack = videoStream.getVideoTracks()[0];
+      }
+
       exportStream = hasAudio
         ? new MediaStream([...videoStream.getVideoTracks(), ...audioExport.stream.getAudioTracks()])
         : videoStream;
@@ -524,14 +605,13 @@
       recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
 
       const stopPromise = new Promise((resolve) => { recorder.onstop = resolve; });
-      // Timeslice 500ms tạo nhiều Cluster ngắn giúp tua seekbar chính xác và mượt hơn
       recorder.start(500);
       if (hasAudio && L.startAudioPlayback) {
         L.startAudioPlayback(0, totalDur, audioExport.dest);
       }
       statusEl.textContent = `Đang ghi video ${L.state.exportRes}p${hasAudio ? ' (có âm thanh)' : ''} (${ext.toUpperCase()})... Giữ tab mở!`;
 
-      // Vòng lặp giữ nhịp chuẩn 30 FPS theo đồng hồ thực (tránh vẽ thừa 60/120Hz gây quá tải encoder)
+      // Vòng lặp giữ nhịp chuẩn 30 FPS theo đồng hồ thực
       const t0 = performance.now();
       let lastFrameTs = -100;
       const frameInterval = 1000 / 30;
@@ -544,7 +624,7 @@
           lastFrameTs = now;
           L.state.currentTime = elapsed;
           L.renderFrame(rScale);
-          if (vTrack && typeof vTrack.requestFrame === 'function') {
+          if (useManualFrame && vTrack) {
             try { vTrack.requestFrame(); } catch (_) {}
           }
           const pct = Math.min(99, Math.round((elapsed / totalDur) * 100));
@@ -557,7 +637,7 @@
       if (!L.state.cancelExportFlag) {
         L.state.currentTime = Math.max(0, totalDur - 0.001);
         L.renderFrame(rScale);
-        if (vTrack && typeof vTrack.requestFrame === 'function') {
+        if (useManualFrame && vTrack) {
           try { vTrack.requestFrame(); } catch (_) {}
         }
         pctEl.textContent = '100%';
@@ -589,11 +669,14 @@
       if (exportStream) {
         exportStream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
       }
+      if (videoStream && videoStream !== exportStream) {
+        videoStream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
+      }
       L.state.isExporting = false;
       L.state.cancelExportFlag = false;
       L.state.currentTime = savedTime;
       L.state.scrubPreview = savedScrub;
-      L.processedImgCache.clear();
+      clearProcessedCacheSafe();
       L.renderFrame(1);
       L.syncTimelineUI(true);
       exportModal.classList.add('hidden');
