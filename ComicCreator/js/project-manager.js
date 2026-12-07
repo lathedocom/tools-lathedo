@@ -1,15 +1,17 @@
 /**
- * ProjectManager – Quản lý dự án nhiều trang, khung Panel, Dao cắt khung (Panel Knife),
- * Rãnh khung đồng loạt (Gutter Spacing), Bong bóng đôi, Khóa nền & Kịch bản.
+ * ProjectManager – Quản lý dự án nhiều trang, khung Panel (gồm Tròn/Elip/Oval),
+ * Dao cắt khung (Panel Knife), Rãnh khung đồng loạt (Gutter Spacing),
+ * Phân lớp chuẩn (Screentone dưới nhân vật), Sắp xếp/Kéo-thả lớp, Bong bóng đôi, Khóa nền & Kịch bản.
  */
 class ProjectManager {
   static ROLE_ORDER = {
     background: 10,
+    'bg-effect': 15, // Screentone & Khung cảm xúc (nằm trên nền, dưới nhân vật)
     character: 20,
     object: 25,
     bubble: 30,
     text: 35,
-    effect: 40
+    effect: 40       // Hiệu ứng hành động, chỉ dẫn & chữ tượng thanh (trên nhân vật)
   };
 
   static TEXT_PRESETS = [
@@ -51,10 +53,19 @@ class ProjectManager {
     return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   }
 
+  isEllipsePanel(panel) {
+    return !!(
+      panel &&
+      panel.type === 'panel' &&
+      ['circle', 'ellipse', 'oval'].includes(panel.shape) &&
+      !(panel.points && panel.points.length >= 3)
+    );
+  }
+
   createNewProject(name = 'Truyện Chưa Đặt Tên', presetKey = 'A4') {
     const preset = this.templateManager.pagePresets[presetKey] || this.templateManager.pagePresets.A4;
     this.project = {
-      version: '1.3',
+      version: '1.4',
       id: this.uid('proj'),
       name,
       pagePreset: presetKey,
@@ -124,6 +135,7 @@ class ProjectManager {
     clone.name = cur.name + ' (Bản sao)';
     const idMap = new Map();
     const chainMap = new Map();
+    const groupMap = new Map();
     clone.objects.forEach(o => {
       const nid = this.uid(o.type);
       idMap.set(o.id, nid);
@@ -131,6 +143,10 @@ class ProjectManager {
       if (o.bubbleChainId) {
         if (!chainMap.has(o.bubbleChainId)) chainMap.set(o.bubbleChainId, this.uid('bchain'));
         o.bubbleChainId = chainMap.get(o.bubbleChainId);
+      }
+      if (o.groupId) {
+        if (!groupMap.has(o.groupId)) groupMap.set(o.groupId, this.uid('grp'));
+        o.groupId = groupMap.get(o.groupId);
       }
     });
     clone.objects.forEach(o => {
@@ -153,6 +169,7 @@ class ProjectManager {
     clone.name = clone.name + ' (Đã dán)';
     const idMap = new Map();
     const chainMap = new Map();
+    const groupMap = new Map();
     clone.objects.forEach(o => {
       const nid = this.uid(o.type);
       idMap.set(o.id, nid);
@@ -160,6 +177,10 @@ class ProjectManager {
       if (o.bubbleChainId) {
         if (!chainMap.has(o.bubbleChainId)) chainMap.set(o.bubbleChainId, this.uid('bchain'));
         o.bubbleChainId = chainMap.get(o.bubbleChainId);
+      }
+      if (o.groupId) {
+        if (!groupMap.has(o.groupId)) groupMap.set(o.groupId, this.uid('grp'));
+        o.groupId = groupMap.get(o.groupId);
       }
     });
     clone.objects.forEach(o => {
@@ -212,6 +233,15 @@ class ProjectManager {
       points: p.points ? JSON.parse(JSON.stringify(p.points)) : null,
       clipping: true
     }));
+
+    if (options.replace) {
+      const validIds = new Set(newPanels.map(p => p.id));
+      page.objects.forEach(o => {
+        if (o.panelId && !validIds.has(o.panelId)) {
+          o.panelId = null;
+        }
+      });
+    }
     page.objects = [...newPanels, ...page.objects];
   }
 
@@ -243,14 +273,28 @@ class ProjectManager {
   // PANEL KNIFE / GUTTER SPLIT (Sutherland-Hodgman Half-Plane Polygon Clipping)
   // ============================================================================
   _getPanelPolygonWorld(panel) {
-    const rawPts = (panel.points && panel.points.length >= 3)
-      ? panel.points.map(([px, py]) => [panel.x + px * panel.w, panel.y + py * panel.h])
-      : [
-          [panel.x, panel.y],
-          [panel.x + panel.w, panel.y],
-          [panel.x + panel.w, panel.y + panel.h],
-          [panel.x, panel.y + panel.h]
-        ];
+    let rawPts;
+    if (panel.points && panel.points.length >= 3) {
+      rawPts = panel.points.map(([px, py]) => [panel.x + px * panel.w, panel.y + py * panel.h]);
+    } else if (this.isEllipsePanel(panel)) {
+      const steps = 32;
+      const cx = panel.x + panel.w / 2;
+      const cy = panel.y + panel.h / 2;
+      const rx = panel.w / 2;
+      const ry = panel.h / 2;
+      rawPts = [];
+      for (let i = 0; i < steps; i++) {
+        const a = (i / steps) * Math.PI * 2;
+        rawPts.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]);
+      }
+    } else {
+      rawPts = [
+        [panel.x, panel.y],
+        [panel.x + panel.w, panel.y],
+        [panel.x + panel.w, panel.y + panel.h],
+        [panel.x, panel.y + panel.h]
+      ];
+    }
 
     if (!panel.rotation) return rawPts;
     const cx = panel.x + panel.w / 2;
@@ -592,6 +636,9 @@ class ProjectManager {
     };
   }
 
+  /**
+   * Inserts object at the right role slot inside its panel without overwriting manual z-order edits.
+   */
   addObject(obj) {
     const page = this.getCurrentPage();
     if (!page) return;
@@ -604,23 +651,43 @@ class ProjectManager {
           : 'character';
       }
     }
-    page.objects.push(obj);
-    if (obj.panelId) {
-      this.sortPanelChildrenByRole(obj.panelId);
+
+    if (obj.type !== 'panel' && obj.panelId) {
+      const newRank = ProjectManager.ROLE_ORDER[obj.layerRole] || 20;
+      let lastLeqIdx = -1;
+      let firstSiblingIdx = -1;
+      for (let i = 0; i < page.objects.length; i++) {
+        const o = page.objects[i];
+        if (o.type !== 'panel' && o.panelId === obj.panelId) {
+          if (firstSiblingIdx === -1) firstSiblingIdx = i;
+          const r = ProjectManager.ROLE_ORDER[o.layerRole] || 20;
+          if (r <= newRank) lastLeqIdx = i;
+        }
+      }
+      if (lastLeqIdx !== -1) {
+        page.objects.splice(lastLeqIdx + 1, 0, obj);
+        return;
+      }
+      if (firstSiblingIdx !== -1) {
+        page.objects.splice(firstSiblingIdx, 0, obj);
+        return;
+      }
     }
+
+    page.objects.push(obj);
   }
 
   sortPanelChildrenByRole(panelId) {
     const page = this.getCurrentPage();
     if (!page) return;
-    const children = page.objects.filter(o => o.type !== 'panel' && o.panelId === panelId);
-    const others = page.objects.filter(o => !(o.type !== 'panel' && o.panelId === panelId));
+    const predicate = o => o.type !== 'panel' && o.panelId === panelId;
+    const children = page.objects.filter(predicate);
     children.sort((a, b) => {
       const ra = ProjectManager.ROLE_ORDER[a.layerRole] || 20;
       const rb = ProjectManager.ROLE_ORDER[b.layerRole] || 20;
       return ra - rb;
     });
-    page.objects = [...others, ...children];
+    this._replaceGroupOrder(page, predicate, children);
   }
 
   getObjectById(id) {
@@ -630,9 +697,40 @@ class ProjectManager {
 
   deleteObjects(ids) {
     const page = this.getCurrentPage();
-    if (!page) return;
+    if (!page || !ids.length) return;
     const set = new Set(ids);
+
+    // Dọn chuỗi bong bóng đôi và nhóm trước khi xóa
+    const affectedGroups = new Set();
+    const deletedPanels = new Set();
+    page.objects.forEach(o => {
+      if (set.has(o.id)) {
+        if (o.type === 'bubble' && o.bubbleChainId) this.disconnectBubble(o.id);
+        if (o.groupId) affectedGroups.add(o.groupId);
+        if (o.type === 'panel') deletedPanels.add(o.id);
+      }
+    });
+
     page.objects = page.objects.filter(o => !set.has(o.id));
+
+    // Giải phóng đối tượng con nếu khung cha bị xóa
+    if (deletedPanels.size) {
+      page.objects.forEach(o => {
+        if (o.panelId && deletedPanels.has(o.panelId)) {
+          o.panelId = null;
+        }
+      });
+    }
+
+    // Dọn nhóm chỉ còn 1 đối tượng
+    if (affectedGroups.size) {
+      affectedGroups.forEach(gid => {
+        const members = page.objects.filter(o => o.groupId === gid);
+        if (members.length <= 1) {
+          members.forEach(m => { delete m.groupId; });
+        }
+      });
+    }
   }
 
   duplicateObjects(ids) {
@@ -648,39 +746,107 @@ class ProjectManager {
       copy.x += 20;
       copy.y += 20;
       if (copy.bubbleChainId) copy.bubbleChainId = null;
-      page.objects.push(copy);
+      if (copy.groupId) delete copy.groupId;
+      const idx = page.objects.indexOf(orig);
+      if (idx !== -1) page.objects.splice(idx + 1, 0, copy);
+      else page.objects.push(copy);
       created.push(copy.id);
     });
     return created;
   }
 
+  _replaceGroupOrder(page, predicate, orderedGroup) {
+    let cursor = 0;
+    for (let i = 0; i < page.objects.length; i++) {
+      if (predicate(page.objects[i])) {
+        page.objects[i] = orderedGroup[cursor++];
+      }
+    }
+  }
+
   reorderLayer(id, action) {
     const page = this.getCurrentPage();
-    if (!page) return;
+    if (!page) return false;
     const obj = this.getObjectById(id);
-    if (!obj) return;
+    if (!obj) return false;
 
-    if (obj.type !== 'panel' && obj.panelId) {
-      const siblings = page.objects.filter(o => o.type !== 'panel' && o.panelId === obj.panelId);
-      const others = page.objects.filter(o => !(o.type !== 'panel' && o.panelId === obj.panelId));
-      const idx = siblings.findIndex(o => o.id === id);
-      if (idx === -1) return;
-      const [item] = siblings.splice(idx, 1);
-      if (action === 'front') siblings.push(item);
-      else if (action === 'back') siblings.unshift(item);
-      else if (action === 'forward') siblings.splice(Math.min(siblings.length, idx + 1), 0, item);
-      else if (action === 'backward') siblings.splice(Math.max(0, idx - 1), 0, item);
-      page.objects = [...others, ...siblings];
-      return;
+    const panelIds = new Set(page.objects.filter(o => o.type === 'panel').map(o => o.id));
+    let predicate;
+    if (obj.type === 'panel') {
+      predicate = o => o.type === 'panel';
+    } else if (obj.panelId && panelIds.has(obj.panelId)) {
+      const pid = obj.panelId;
+      predicate = o => o.type !== 'panel' && o.panelId === pid;
+    } else {
+      predicate = o => o.type !== 'panel' && (!o.panelId || !panelIds.has(o.panelId));
     }
 
-    const idx = page.objects.findIndex(o => o.id === id);
-    if (idx === -1) return;
-    const [item] = page.objects.splice(idx, 1);
-    if (action === 'front') page.objects.push(item);
-    else if (action === 'back') page.objects.unshift(item);
-    else if (action === 'forward') page.objects.splice(Math.min(page.objects.length, idx + 1), 0, item);
-    else if (action === 'backward') page.objects.splice(Math.max(0, idx - 1), 0, item);
+    const group = page.objects.filter(predicate);
+    const idx = group.findIndex(o => o.id === id);
+    if (idx === -1) return false;
+
+    let nextIdx = idx;
+    if (action === 'front') nextIdx = group.length - 1;
+    else if (action === 'back') nextIdx = 0;
+    else if (action === 'forward') nextIdx = Math.min(group.length - 1, idx + 1);
+    else if (action === 'backward') nextIdx = Math.max(0, idx - 1);
+
+    if (nextIdx === idx) return false;
+    const [item] = group.splice(idx, 1);
+    group.splice(nextIdx, 0, item);
+    this._replaceGroupOrder(page, predicate, group);
+    return true;
+  }
+
+  /**
+   * Moves dragId immediately before or after targetId in render z-order.
+   * For non-panel objects, also updates panelId to match targetId's panel (cross-panel drag & drop).
+   */
+  moveLayerRelative(dragId, targetId, insertAfter = true) {
+    if (!dragId || !targetId || dragId === targetId) return false;
+    const page = this.getCurrentPage();
+    if (!page) return false;
+
+    const dragObj = this.getObjectById(dragId);
+    const targetObj = this.getObjectById(targetId);
+    if (!dragObj || !targetObj) return false;
+
+    // Không kéo khung vào đối tượng con hoặc ngược lại bằng hàm này
+    if ((dragObj.type === 'panel') !== (targetObj.type === 'panel')) return false;
+
+    if (dragObj.type !== 'panel') {
+      dragObj.panelId = targetObj.panelId || null;
+    }
+
+    const fromIdx = page.objects.indexOf(dragObj);
+    if (fromIdx === -1) return false;
+    page.objects.splice(fromIdx, 1);
+
+    const targetIdx = page.objects.indexOf(targetObj);
+    if (targetIdx === -1) {
+      page.objects.push(dragObj);
+    } else {
+      page.objects.splice(insertAfter ? targetIdx + 1 : targetIdx, 0, dragObj);
+    }
+    return true;
+  }
+
+  /**
+   * Reassigns a non-panel layer into another panel (or null for free page level) on top of that container.
+   */
+  moveLayerToPanel(dragId, targetPanelId = null) {
+    const page = this.getCurrentPage();
+    if (!page) return false;
+    const dragObj = this.getObjectById(dragId);
+    if (!dragObj || dragObj.type === 'panel') return false;
+
+    dragObj.panelId = targetPanelId || null;
+    const idx = page.objects.indexOf(dragObj);
+    if (idx !== -1) {
+      page.objects.splice(idx, 1);
+      page.objects.push(dragObj);
+    }
+    return true;
   }
 
   groupObjects(ids) {
@@ -705,7 +871,31 @@ class ProjectManager {
     if (!page) return null;
     for (let i = page.objects.length - 1; i >= 0; i--) {
       const o = page.objects[i];
-      if (o.type === 'panel' && o.visible && x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h) {
+      if (o.type !== 'panel' || o.visible === false) continue;
+
+      if (this.isEllipsePanel(o)) {
+        const cx = o.x + o.w / 2;
+        const cy = o.y + o.h / 2;
+        let lx = x - cx;
+        let ly = y - cy;
+        if (o.rotation) {
+          const rad = (-o.rotation * Math.PI) / 180;
+          const cos = Math.cos(rad), sin = Math.sin(rad);
+          const rx = lx * cos - ly * sin;
+          const ry = lx * sin + ly * cos;
+          lx = rx;
+          ly = ry;
+        }
+        const rx = Math.max(1, o.w / 2);
+        const ry = Math.max(1, o.h / 2);
+        if ((lx * lx) / (rx * rx) + (ly * ly) / (ry * ry) <= 1) {
+          return o;
+        }
+      } else if ((o.points && o.points.length >= 3) || o.rotation) {
+        if (this._pointInPolygon(x, y, this._getPanelPolygonWorld(o))) {
+          return o;
+        }
+      } else if (x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h) {
         return o;
       }
     }
