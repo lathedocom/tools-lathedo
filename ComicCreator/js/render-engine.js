@@ -1,10 +1,10 @@
 /**
- * RenderEngine – Panel-Centric Two-Pass SVG Renderer + Pop-Out Clipping Engine + Pro Tools:
+ * RenderEngine – Panel-Centric Two-Pass SVG Renderer + Pop-Out Clipping Engine (Rect, Polygon, Circle/Ellipse/Oval) + Pro Tools:
  *   - Panel Knife live cut line (horizontal, vertical, diagonal + Shift 45° snap)
- *   - Eyedropper pixel sampler with floating color loupe
+ *   - Eyedropper pixel sampler with floating color loupe & clean canvas disposal
  *   - SVG Image Color Grading filters (Manga B&W, Sepia, High Contrast, Brightness/Contrast/Saturate) + Outline
  *   - Connected Bubbles seamless two-pass union rendering + 2-point Bézier tail handle
- *   - Split #svg-scene-layer & #svg-overlay-layer for zero-lag selection and 60fps drag/resize/rotate
+ *   - On-demand <clipPath> generation & split scene/overlay layers for smooth 60fps interaction
  */
 class RenderEngine {
   static POP_MODES = [
@@ -55,6 +55,15 @@ class RenderEngine {
       .replace(/"/g, '&quot;');
   }
 
+  _isEllipsePanel(obj) {
+    return !!(
+      obj &&
+      obj.type === 'panel' &&
+      ['circle', 'ellipse', 'oval'].includes(obj.shape) &&
+      !(obj.points && obj.points.length >= 3)
+    );
+  }
+
   _isTouchDevice() {
     return (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
            ('ontouchstart' in window) ||
@@ -103,6 +112,13 @@ class RenderEngine {
       ).join(' ');
       return `<polygon points="${pts}"${extraAttrs} />`;
     }
+    if (this._isEllipsePanel(obj)) {
+      const rx = (obj.w / 2).toFixed(2);
+      const ry = (obj.h / 2).toFixed(2);
+      const cx = (ox + obj.w / 2).toFixed(2);
+      const cy = (oy + obj.h / 2).toFixed(2);
+      return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"${extraAttrs} />`;
+    }
     const r = obj.cornerRadius || 0;
     return `<rect x="${ox}" y="${oy}" width="${obj.w}" height="${obj.h}" rx="${r}" ry="${r}"${extraAttrs} />`;
   }
@@ -126,6 +142,31 @@ class RenderEngine {
       }).join(' ');
       return `<polygon points="${pts}"${extraAttrs} />`;
     }
+
+    if (this._isEllipsePanel(panel)) {
+      const x = panel.x, y = panel.y, w = panel.w, h = panel.h;
+      const rx = w / 2, ry = h / 2, cx = x + rx, cy = y + ry;
+      let d = '';
+      if (openTop && openLeft) {
+        d = `M ${x + w} ${cy} A ${rx} ${ry} 0 0 1 ${cx} ${y + h} L ${x - pad} ${y + h} L ${x - pad} ${y - pad} L ${x + w} ${y - pad} Z`;
+      } else if (openTop && openRight) {
+        d = `M ${cx} ${y + h} A ${rx} ${ry} 0 0 1 ${x} ${cy} L ${x} ${y - pad} L ${x + w + pad} ${y - pad} L ${x + w + pad} ${y + h} Z`;
+      } else if (openBottom && openLeft) {
+        d = `M ${cx} ${y} A ${rx} ${ry} 0 0 1 ${x + w} ${cy} L ${x + w} ${y + h + pad} L ${x - pad} ${y + h + pad} L ${x - pad} ${y} Z`;
+      } else if (openBottom && openRight) {
+        d = `M ${x} ${cy} A ${rx} ${ry} 0 0 1 ${cx} ${y} L ${x + w + pad} ${y} L ${x + w + pad} ${y + h + pad} L ${x} ${y + h + pad} Z`;
+      } else if (openTop) {
+        d = `M ${x + w} ${cy} A ${rx} ${ry} 0 0 1 ${x} ${cy} L ${x} ${y - pad} L ${x + w} ${y - pad} Z`;
+      } else if (openBottom) {
+        d = `M ${x} ${cy} A ${rx} ${ry} 0 0 1 ${x + w} ${cy} L ${x + w} ${y + h + pad} L ${x} ${y + h + pad} Z`;
+      } else if (openLeft) {
+        d = `M ${cx} ${y} A ${rx} ${ry} 0 0 1 ${cx} ${y + h} L ${x - pad} ${y + h} L ${x - pad} ${y} Z`;
+      } else if (openRight) {
+        d = `M ${cx} ${y + h} A ${rx} ${ry} 0 0 1 ${cx} ${y} L ${x + w + pad} ${y} L ${x + w + pad} ${y + h} Z`;
+      }
+      return d ? `<path d="${d}"${extraAttrs} />` : this.panelShapePath(panel, true, extraAttrs);
+    }
+
     let x = panel.x, y = panel.y, w = panel.w, h = panel.h;
     if (openTop) { y -= pad; h += pad; }
     if (openBottom) { h += pad; }
@@ -251,7 +292,6 @@ class RenderEngine {
     let pass2 = '';
     let pass3 = '';
 
-    // Bridges between consecutive bubbles in the chain
     for (let i = 0; i < chainBubbles.length - 1; i++) {
       const b1 = chainBubbles[i];
       const b2 = chainBubbles[i + 1];
@@ -379,7 +419,11 @@ class RenderEngine {
 
     let inner = '';
     if (!obj.locked && obj.type !== 'panel') {
-      inner += `<rect data-sel-hit="1" data-id="${obj.id}" x="0" y="0" width="${obj.w}" height="${obj.h}" fill="none" stroke="transparent" stroke-width="${hitStrokeW}" style="cursor:move"/>`;
+      // Với nhân vật/đạo cụ/thoại/chữ/hiệu ứng trên nhân vật: cho phép kéo bằng toàn bộ thân đối tượng
+      // kể cả khi phần lớn nhân vật bị khung cắt che khuất. Với nền & tone nền: chỉ bắt viền để không chắn nhân vật phía trên.
+      const isBackdropRole = obj.layerRole === 'background' || obj.layerRole === 'bg-effect';
+      const fillAttr = isBackdropRole ? 'fill="none"' : 'fill="transparent" pointer-events="all"';
+      inner += `<rect data-sel-hit="1" data-id="${obj.id}" x="0" y="0" width="${obj.w}" height="${obj.h}" ${fillAttr} stroke="transparent" stroke-width="${hitStrokeW}" style="cursor:move"/>`;
     }
     inner += `<rect data-sel-box="1" x="0" y="0" width="${obj.w}" height="${obj.h}" fill="none" stroke="${lockStroke}" stroke-width="${strokeW}" stroke-dasharray="${obj.locked ? '4 4' : 'none'}" pointer-events="none"/>`;
 
@@ -401,7 +445,7 @@ class RenderEngine {
       ];
       handles.forEach(([dir, hx, hy, visible]) => {
         const isCorner = dir.length === 2;
-        const rHit = isCorner ? (isTouch ? 28 : 14) : (isTouch ? 20 : 12);
+        const rHit = isCorner ? (isTouch ? 22 : 13) : (isTouch ? 18 : 11);
         const disp = visible ? '' : ' style="display:none"';
         inner += `<g data-zoom-fixed="1" data-hdir="${dir}" data-hx="${hx}" data-hy="${hy}" data-handle="${dir}" data-target="${obj.id}" transform="translate(${hx} ${hy}) scale(${inv.toFixed(3)})"${disp} cursor="${dir}-resize">` +
           `<circle cx="0" cy="0" r="${rHit}" fill="transparent"/>` +
@@ -450,10 +494,13 @@ class RenderEngine {
       const ap = panels.find(p => p.id === this.app.activePanelId && p.visible !== false);
       if (ap) {
         const transform = this._getObjTransform(ap);
+        const haloShape = this._isEllipsePanel(ap)
+          ? `<ellipse cx="${(ap.w / 2).toFixed(1)}" cy="${(ap.h / 2).toFixed(1)}" rx="${(ap.w / 2 + 4).toFixed(1)}" ry="${(ap.h / 2 + 4).toFixed(1)}" fill="none" stroke="#f5c518" stroke-width="2" stroke-dasharray="6 4" opacity="0.85"/>`
+          : `<rect x="-4" y="-4" width="${ap.w + 8}" height="${ap.h + 8}" rx="${(ap.cornerRadius || 0) + 3}" fill="none" stroke="#f5c518" stroke-width="2" stroke-dasharray="6 4" opacity="0.85"/>`;
         overlay += `<g data-active-halo="${ap.id}" transform="${transform}" pointer-events="none">` +
-          `<rect x="-4" y="-4" width="${ap.w + 8}" height="${ap.h + 8}" rx="${(ap.cornerRadius || 0) + 3}" fill="none" stroke="#f5c518" stroke-width="2" stroke-dasharray="6 4" opacity="0.85"/>` +
-          `<rect x="0" y="-22" width="84" height="18" rx="4" fill="#f5c518"/>` +
-          `<text x="42" y="-9" text-anchor="middle" font-size="10.5" font-weight="800" fill="#111">${this.escapeXml(ap.name)}</text>` +
+          haloShape +
+          `<rect x="0" y="-22" width="90" height="18" rx="4" fill="#f5c518"/>` +
+          `<text x="45" y="-9" text-anchor="middle" font-size="10.5" font-weight="800" fill="#111">${this.escapeXml(ap.name)}</text>` +
           `</g>`;
       }
     }
@@ -479,14 +526,26 @@ class RenderEngine {
     const panels = page.objects.filter(o => o.type === 'panel');
     const panelIds = new Set(panels.map(p => p.id));
 
+    // Chỉ sinh clipPath tràn viền cho những mode thực sự đang sử dụng trên từng khung
+    const usedPopModesByPanel = new Map();
+    page.objects.forEach(o => {
+      if (o.type !== 'panel' && o.panelId && o.visible !== false && o.overflowMode && o.overflowMode !== 'clipped' && o.overflowMode !== 'break-all') {
+        if (!usedPopModesByPanel.has(o.panelId)) usedPopModesByPanel.set(o.panelId, new Set());
+        usedPopModesByPanel.get(o.panelId).add(o.overflowMode);
+      }
+    });
+
     panels.forEach(panel => {
       const cx = panel.x + panel.w / 2;
       const cy = panel.y + panel.h / 2;
       const tf = panel.rotation ? ` transform="rotate(${panel.rotation} ${cx} ${cy})"` : '';
       defs.push(`<clipPath id="${idPrefix}clip_${panel.id}">${this.panelShapePath(panel, true, tf)}</clipPath>`);
-      RenderEngine.POP_MODES.forEach(mode => {
-        defs.push(`<clipPath id="${idPrefix}clip_${panel.id}_${mode}">${this.panelExtendedClipPath(panel, mode, tf)}</clipPath>`);
-      });
+      const usedModes = usedPopModesByPanel.get(panel.id);
+      if (usedModes) {
+        usedModes.forEach(mode => {
+          defs.push(`<clipPath id="${idPrefix}clip_${panel.id}_${mode}">${this.panelExtendedClipPath(panel, mode, tf)}</clipPath>`);
+        });
+      }
     });
 
     page.objects.forEach(obj => {
@@ -546,6 +605,11 @@ class RenderEngine {
           const pts = panel.points.map(([px, py]) => `${(px * panel.w).toFixed(1)},${(py * panel.h).toFixed(1)}`).join(' ');
           return `<polygon points="${pts}" fill="${fillVal}" stroke="${strokeVal}" stroke-width="${swVal}" ${dash}/>`;
         }
+        if (this._isEllipsePanel(panel)) {
+          const rx = (panel.w / 2).toFixed(2);
+          const ry = (panel.h / 2).toFixed(2);
+          return `<ellipse cx="${rx}" cy="${ry}" rx="${rx}" ry="${ry}" fill="${fillVal}" stroke="${strokeVal}" stroke-width="${swVal}" ${dash}/>`;
+        }
         return `<rect x="0" y="0" width="${panel.w}" height="${panel.h}" rx="${panel.cornerRadius || 0}" fill="${fillVal}" stroke="${strokeVal}" stroke-width="${swVal}" ${dash}/>`;
       };
 
@@ -591,7 +655,7 @@ class RenderEngine {
       );
     });
 
-    // Stage 2: Global Pop-Out Pass (grouped to keep connected bubble chains merged!)
+    // Stage 2: Global Pop-Out Pass
     const renderedPopChains = new Set();
     globalPopOuts.forEach(({ panel, child }) => {
       if (child.type === 'bubble' && child.bubbleChainId) {
@@ -924,9 +988,19 @@ class RenderEngine {
     this._updateModeBanner();
   }
 
+  _releaseEyedropperCanvas() {
+    if (this._eyedropperCanvas) {
+      this._eyedropperCanvas.width = 0;
+      this._eyedropperCanvas.height = 0;
+    }
+    this._eyedropperCanvas = null;
+    this._eyedropperCtx = null;
+  }
+
   async startEyedropper(onPickedCallback = null) {
     this.panMode = false;
     this.knifeMode = false;
+    this._releaseEyedropperCanvas();
     this.eyedropperMode = true;
     this._eyedropperCallback = onPickedCallback;
     this.viewport.classList.remove('pan-mode', 'knife-mode');
@@ -936,20 +1010,24 @@ class RenderEngine {
     try {
       const page = this.app.projectManager.getCurrentPage();
       if (page) {
-        this._eyedropperCanvas = await this.app.exportManager.renderPageToCanvas(page, 1, false, 'preview');
-        this._eyedropperCtx = this._eyedropperCanvas.getContext('2d', { willReadFrequently: true });
+        const canvas = await this.app.exportManager.renderPageToCanvas(page, 1, false, 'preview');
+        if (!this.eyedropperMode) {
+          canvas.width = 0;
+          canvas.height = 0;
+          return;
+        }
+        this._eyedropperCanvas = canvas;
+        this._eyedropperCtx = canvas.getContext('2d', { willReadFrequently: true });
       }
     } catch (_) {
-      this._eyedropperCanvas = null;
-      this._eyedropperCtx = null;
+      this._releaseEyedropperCanvas();
     }
   }
 
   stopEyedropper() {
     this.eyedropperMode = false;
     this._eyedropperCallback = null;
-    this._eyedropperCanvas = null;
-    this._eyedropperCtx = null;
+    this._releaseEyedropperCanvas();
     this.viewport.classList.remove('eyedropper-mode');
     if (this.loupeEl) this.loupeEl.classList.add('hidden');
     this._updateModeBanner();
@@ -1073,31 +1151,50 @@ class RenderEngine {
 
     const isTouch = this._isTouchDevice();
     const inv = this._getInvZoom();
-    const cornerRadiusPage = (isTouch ? 32 : 15) * inv;
-    const edgeRadiusPage = (isTouch ? 20 : 12) * inv;
+    const minSide = Math.max(16, Math.min(obj.w, obj.h));
+    const insideBox = lx >= 0 && lx <= obj.w && ly >= 0 && ly <= obj.h;
+
+    // Khi chạm ở bên trong đối tượng nhỏ/khung bị cắt, giới hạn vùng bắt góc resize để chừa vùng giữa cho kéo di chuyển
+    const baseCornerR = (isTouch ? 28 : 15) * inv;
+    const baseEdgeR = (isTouch ? 18 : 12) * inv;
+    const cornerRadiusPage = insideBox ? Math.min(baseCornerR, minSide * 0.28) : baseCornerR;
+    const edgeRadiusPage = insideBox ? Math.min(baseEdgeR, minSide * 0.22) : baseEdgeR;
     const rotStemDist = (isTouch ? 34 : 26) * inv;
 
-    const priorityCandidates = [
-      { mode: 'resize', handle: 'nw', x: 0, y: 0 },
-      { mode: 'resize', handle: 'ne', x: obj.w, y: 0 },
-      { mode: 'resize', handle: 'se', x: obj.w, y: obj.h },
-      { mode: 'resize', handle: 'sw', x: 0, y: obj.h },
+    // Ưu tiên riêng cho núm xoay, đuôi bong bóng và đỉnh đa giác (không bị bóp nhỏ theo thân)
+    const externalHandles = [
       { mode: 'rotate', handle: 'rotate', x: obj.w / 2, y: -rotStemDist }
     ];
     if (obj.type === 'bubble' && obj.hasTail) {
       const { tx, ty, cx: tcx, cy: tcy } = this.app.bubbleManager.getTailControlPoint(obj);
-      priorityCandidates.push({ mode: 'tail', handle: 'tail', x: tx, y: ty });
-      priorityCandidates.push({ mode: 'tail-ctrl', handle: 'tail-ctrl', x: tcx, y: tcy });
+      externalHandles.push({ mode: 'tail', handle: 'tail', x: tx, y: ty });
+      externalHandles.push({ mode: 'tail-ctrl', handle: 'tail-ctrl', x: tcx, y: tcy });
     }
     if (obj.type === 'panel' && this.editingPolygonId === obj.id && obj.points) {
       obj.points.forEach(([px, py], idx) => {
-        priorityCandidates.push({ mode: 'vertex', handle: 'vertex', vertexIdx: idx, x: px * obj.w, y: py * obj.h });
+        externalHandles.push({ mode: 'vertex', handle: 'vertex', vertexIdx: idx, x: px * obj.w, y: py * obj.h });
       });
     }
 
     let best = null;
-    let bestDist = cornerRadiusPage;
-    for (const c of priorityCandidates) {
+    let bestDist = baseCornerR;
+    for (const c of externalHandles) {
+      const d = Math.hypot(lx - c.x, ly - c.y);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = c;
+      }
+    }
+    if (best) return { ...best, obj };
+
+    const cornerCandidates = [
+      { mode: 'resize', handle: 'nw', x: 0, y: 0 },
+      { mode: 'resize', handle: 'ne', x: obj.w, y: 0 },
+      { mode: 'resize', handle: 'se', x: obj.w, y: obj.h },
+      { mode: 'resize', handle: 'sw', x: 0, y: obj.h }
+    ];
+    bestDist = cornerRadiusPage;
+    for (const c of cornerCandidates) {
       const d = Math.hypot(lx - c.x, ly - c.y);
       if (d <= bestDist) {
         bestDist = d;
@@ -1200,7 +1297,7 @@ class RenderEngine {
     if (st.mode === 'move') {
       if (!st.dragUnlocked) {
         const screenDist = Math.hypot(clientX - st.startClientX, clientY - st.startClientY);
-        const deadzone = this._isTouchDevice() ? 9 : 4;
+        const deadzone = this._isTouchDevice() ? 8 : 4;
         if (screenDist < deadzone) return;
         st.dragUnlocked = true;
       }
