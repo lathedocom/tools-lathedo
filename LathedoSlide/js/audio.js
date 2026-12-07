@@ -126,8 +126,29 @@
     const ab = await blob.arrayBuffer();
     return await ctx.decodeAudioData(ab.slice(0));
   }
+L.getAudioAssetBlob = async (assetId) => {
+    if (!assetId) return null;
+    let blob = audioBlobCache.get(assetId);
+    if (!blob) {
+      blob = await getAudioBlobFromDB(assetId);
+      if (blob) audioBlobCache.set(assetId, blob);
+    }
+    return blob || null;
+  };
 
+  L.storeAudioBlobAsAsset = async (blob, customId = null) => {
+    if (!blob) return null;
+    const assetId = customId || L.uid('aud');
+    audioBlobCache.set(assetId, blob);
+    await saveAudioBlobToDB(assetId, blob);
+    try {
+      const buf = await decodeBlobToBuffer(blob);
+      audioBufferCache.set(assetId, buf);
+    } catch (_) {}
+    return assetId;
+  };
   L.restoreAudioAssets = async () => {
+    if (!L.state) return;
     const tracks = L.state.audioTracks || [];
     const assetIds = [...new Set(tracks.map((t) => t.assetId).filter(Boolean))];
     for (const id of assetIds) {
@@ -144,6 +165,7 @@
 
   // Dọn tài nguyên âm thanh không còn dùng trong dự án (gọi 1 lần khi khởi động app)
   L.gcUnusedAudioAssets = async () => {
+    if (!L.state) return;
     const usedIds = new Set((L.state.audioTracks || []).map((t) => t.assetId).filter(Boolean));
     for (const id of [...audioBufferCache.keys()]) {
       if (!usedIds.has(id)) {
@@ -429,8 +451,85 @@
   }
 
   // =========================================================================
-  // 3. BỘ PHÁT, NGHE THỬ ĐOẠN & TRỘN ÂM THANH (PLAYBACK & EXPORT MIXER)
+  // 3. AUTO-DUCKING & BỘ PHÁT / TRỘN ÂM THANH (PLAYBACK & EXPORT MIXER)
   // =========================================================================
+  function getMergedVoiceIntervals(tracks, muteMap) {
+    if (muteMap.voice) return [];
+    const raw = [];
+    for (const c of tracks) {
+      if (c.lane !== 'voice' || c.muted) continue;
+      const buf = audioBufferCache.get(c.assetId);
+      if (!buf) continue;
+      const s = Math.max(0, Number(c.startTime) || 0);
+      const trimS = Math.max(0, Number(c.trimStart) || 0);
+      const maxD = Math.max(0, buf.duration - trimS);
+      const d = Math.min(Math.max(0.05, Number(c.duration) || buf.duration), maxD);
+      if (d > 0.02) raw.push({ start: s, end: s + d });
+    }
+    if (!raw.length) return [];
+    raw.sort((a, b) => a.start - b.start);
+
+    // Gộp các đoạn giọng đọc cách nhau <= 0.6s để nhạc nền không lên xuống giật cục
+    const merged = [{ ...raw[0] }];
+    for (let i = 1; i < raw.length; i++) {
+      const prev = merged[merged.length - 1];
+      if (raw[i].start <= prev.end + 0.6) {
+        prev.end = Math.max(prev.end, raw[i].end);
+      } else {
+        merged.push({ ...raw[i] });
+      }
+    }
+    return merged;
+  }
+
+  function scheduleDuckingGain(duckGain, voiceIntervals, fromTime, toTime, baseNow, duckRatio) {
+    const attack = 0.22;
+    const release = 0.35;
+    const pts = [];
+
+    for (const iv of voiceIntervals) {
+      const t1 = Math.max(0, iv.start - attack);
+      const t2 = iv.start;
+      const t3 = iv.end;
+      const t4 = iv.end + release;
+      if (t2 > t1 + 0.005) pts.push({ t: t1, v: 1 });
+      pts.push({ t: t2, v: duckRatio });
+      pts.push({ t: t3, v: duckRatio });
+      pts.push({ t: t4, v: 1 });
+    }
+
+    if (!pts.length) {
+      duckGain.gain.setValueAtTime(1, baseNow);
+      return;
+    }
+
+    // Tính nội suy giá trị gain chính xác tại thời điểm bắt đầu phát fromTime
+    let initVal = 1;
+    if (fromTime <= pts[0].t) {
+      initVal = pts[0].t === 0 ? pts[0].v : 1;
+    } else if (fromTime >= pts[pts.length - 1].t) {
+      initVal = pts[pts.length - 1].v;
+    } else {
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        if (fromTime >= a.t && fromTime <= b.t) {
+          const span = Math.max(0.0001, b.t - a.t);
+          const ratio = (fromTime - a.t) / span;
+          initVal = a.v + (b.v - a.v) * ratio;
+          break;
+        }
+      }
+    }
+
+    duckGain.gain.setValueAtTime(Math.max(0.0001, initVal), baseNow);
+    for (const p of pts) {
+      if (p.t > fromTime && p.t <= toTime + 0.05) {
+        duckGain.gain.linearRampToValueAtTime(Math.max(0.0001, p.v), baseNow + (p.t - fromTime));
+      }
+    }
+  }
+
   L.stopAudioPlayback = () => {
     if (previewStopTimer) {
       clearTimeout(previewStopTimer);
@@ -442,6 +541,9 @@
       try { item.src.stop(); } catch (_) {}
       try { item.src.disconnect(); } catch (_) {}
       try { item.gain.disconnect(); } catch (_) {}
+      if (item.duckGain) {
+        try { item.duckGain.disconnect(); } catch (_) {}
+      }
     }
     activeSources = [];
     if (wasPreviewing) L.renderAudioDock();
@@ -536,7 +638,7 @@
     return { dest, stream: dest.stream };
   };
 
-  // Phát đồng bộ tất cả các clip nằm trong khoảng [fromTime, toTime]
+  // Phát đồng bộ tất cả các clip nằm trong khoảng [fromTime, toTime] (có hỗ trợ Auto-Ducking BGM)
   L.startAudioPlayback = (fromTime = 0, toTime = L.getTotalDuration(), destNode = null) => {
     L.stopAudioPlayback();
     const tracks = L.state.audioTracks || [];
@@ -548,6 +650,10 @@
     const muteMap = L.state.audioLaneMute || {};
     const targetDest = destNode || ctx.destination;
     const baseNow = ctx.currentTime + 0.025;
+
+    const duckEnabled = !!L.state.audioDucking;
+    const duckRatio = L.clamp((Number(L.state.audioDuckLevel) || 25) / 100, 0.05, 0.8);
+    const voiceIntervals = duckEnabled ? getMergedVoiceIntervals(tracks, muteMap) : [];
 
     for (const clip of tracks) {
       if (clip.muted || muteMap[clip.lane]) continue;
@@ -609,18 +715,27 @@
         gain.gain.linearRampToValueAtTime(Math.max(0.0001, endFadeVal), fadeOutEndAt);
       }
 
-      src.connect(gain);
-      gain.connect(targetDest);
+      let duckGain = null;
+      if (clip.lane === 'bgm' && voiceIntervals.length > 0) {
+        duckGain = ctx.createGain();
+        scheduleDuckingGain(duckGain, voiceIntervals, fromTime, toTime, baseNow, duckRatio);
+        src.connect(gain);
+        gain.connect(duckGain);
+        duckGain.connect(targetDest);
+      } else {
+        src.connect(gain);
+        gain.connect(targetDest);
+      }
 
       try {
         src.start(when, offset, playDur);
-        activeSources.push({ src, gain });
+        activeSources.push({ src, gain, duckGain });
       } catch (_) {}
     }
   };
 
   // =========================================================================
-  // 4. GIAO DIỆN BẢNG ÂM THANH 3 HÀNG + DANH SÁCH BẢN NHẠC
+  // 4. GIAO DIỆN BẢNG ÂM THANH 3 HÀNG + AUTO-DUCKING + DANH SÁCH BẢN NHẠC
   // =========================================================================
   L.syncAudioPlayhead = () => {
     const total = Math.max(0.1, L.getTotalDuration());
@@ -658,8 +773,10 @@
     const muteMap = L.state.audioLaneMute || {};
     const selClip = tracks.find((c) => c.id === L.state.selectedAudioId) || null;
     const playPct = L.clamp((L.state.currentTime / total) * 100, 0, 100);
+    const duckOn = !!L.state.audioDucking;
+    const duckLvl = Number(L.state.audioDuckLevel) || 25;
 
-    // Thanh công cụ trên cùng của bảng âm thanh (gọn nhẹ)
+    // Thanh công cụ trên cùng của bảng âm thanh (kèm Auto-Ducking)
     const toolbarHtml = `
       <div class="audio-toolbar">
         <div class="seg-group">
@@ -670,12 +787,25 @@
             ${L.ico('queue_music', 'ic-xs')} <span>Danh sách (${tracks.length})</span>
           </button>
         </div>
-        ${audioClipboard && !selClip ? `
-          <button id="btnAudPasteTop" title="Dán đoạn âm thanh tại kim phát (${(L.state.currentTime || 0).toFixed(1)}s)"
-            class="ml-auto px-2 h-6 rounded-md bg-amber-500 hover:bg-amber-400 text-zinc-950 text-[10px] font-extrabold flex items-center gap-0.5">
-            ${L.ico('content_paste', 'ic-xs')} Dán
+        <div class="flex items-center gap-1.5 ml-auto">
+          <button id="btnAudDuckToggle" title="Tự động hạ nhỏ Nhạc nền mỗi khi có Giọng đọc (Auto-Ducking)"
+            class="px-2 h-6 rounded-md border text-[10px] font-bold flex items-center gap-1 transition ${duckOn ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300' : 'bg-zinc-900 border-zinc-700 text-zinc-400 hover:text-zinc-200'}">
+            ${L.ico('volume_down', 'ic-xs')}
+            <span>Ducking${duckOn ? ': Bật' : ''}</span>
           </button>
-        ` : ''}
+          ${duckOn ? `
+            <select id="selAudDuckLvl" title="Mức âm lượng nhạc nền giữ lại khi có giọng đọc"
+              class="h-6 px-1 rounded-md bg-zinc-900 border border-emerald-500/40 text-[10px] font-mono text-emerald-300">
+              ${[15, 25, 35, 50].map((v) => `<option value="${v}" ${duckLvl === v ? 'selected' : ''}>${v}%</option>`).join('')}
+            </select>
+          ` : ''}
+          ${audioClipboard && !selClip ? `
+            <button id="btnAudPasteTop" title="Dán đoạn âm thanh tại kim phát (${(L.state.currentTime || 0).toFixed(1)}s)"
+              class="px-2 h-6 rounded-md bg-amber-500 hover:bg-amber-400 text-zinc-950 text-[10px] font-extrabold flex items-center gap-0.5">
+              ${L.ico('content_paste', 'ic-xs')} Dán
+            </button>
+          ` : ''}
+        </div>
       </div>
     `;
 
@@ -837,6 +967,28 @@
     if (btnTl) btnTl.onclick = () => { audioViewMode = 'timeline'; L.renderAudioDock(); };
     if (btnLs) btnLs.onclick = () => { audioViewMode = 'list'; L.renderAudioDock(); };
 
+    // Bật/tắt Auto-Ducking
+    const btnDuck = document.getElementById('btnAudDuckToggle');
+    if (btnDuck) {
+      btnDuck.onclick = () => {
+        L.state.audioDucking = !L.state.audioDucking;
+        if (typeof L.state.audioDuckLevel !== 'number') L.state.audioDuckLevel = 25;
+        L.commitHistory();
+        L.renderAudioDock();
+        L.showToast(L.state.audioDucking
+          ? `Đã bật Auto-Ducking (hạ nhạc nền còn ${L.state.audioDuckLevel}% khi có giọng đọc)`
+          : 'Đã tắt Auto-Ducking');
+      };
+    }
+    const selDuckLvl = document.getElementById('selAudDuckLvl');
+    if (selDuckLvl) {
+      selDuckLvl.onchange = (e) => {
+        L.state.audioDuckLevel = parseInt(e.target.value, 10) || 25;
+        L.commitHistory();
+        L.showToast(`Mức nhạc nền khi có giọng đọc: ${L.state.audioDuckLevel}%`);
+      };
+    }
+
     const btnPasteTop = document.getElementById('btnAudPasteTop');
     if (btnPasteTop) btnPasteTop.onclick = () => L.pasteAudioClip();
 
@@ -944,7 +1096,6 @@
         L.state.audioTracks = tracks.filter((c) => c.id !== cid);
         if (L.state.selectedAudioId === cid) L.state.selectedAudioId = null;
         if (previewingClipId === cid) L.stopAudioPlayback();
-        // Không xóa asset ngay để người dùng vẫn khôi phục được bằng Undo (Ctrl+Z)
         L.commitHistory();
         L.renderAudioDock();
         L.showToast('Đã xóa đoạn âm thanh');
@@ -974,7 +1125,6 @@
         L.state.audioTracks = L.state.audioTracks.filter((c) => c.id !== selClip.id);
         L.state.selectedAudioId = null;
         if (previewingClipId === selClip.id) L.stopAudioPlayback();
-        // Không xóa asset ngay để người dùng vẫn khôi phục được bằng Undo (Ctrl+Z)
         L.commitHistory();
         L.renderAudioDock();
         L.showToast('Đã xóa đoạn âm thanh');
