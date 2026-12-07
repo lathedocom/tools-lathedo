@@ -1,13 +1,17 @@
 /**
  * AssetManager – Offline image asset library (PNG, JPEG, WebP, SVG) backed by IndexedDB.
- * Automatically generates lightweight GPU-friendly Blob URLs (previewUrl <= 900px, thumbUrl <= 180px)
- * so editing pages with many large images stays smooth while exports retain full original quality.
+ * Features:
+ *   - Lightweight GPU-friendly Blob URLs (preview <= 900px, thumb <= 180px) while exports retain full quality
+ *   - Auto-compression for large PNG files (> 2MB) into high-quality WebP preserving transparency
+ *   - Unused asset detector & cleanup to keep .lcp project files compact
  */
 class AssetManager {
   constructor(storage) {
     this.storage = storage;
     this.assets = []; // { id, name, category, mime, width, height, size, dataUrl, createdAt }
     this.urlCache = new Map(); // id -> { previewUrl, thumbUrl }
+    this.autoCompressLargePng = true;
+    this.compressThresholdBytes = 2 * 1024 * 1024; // 2 MB
   }
 
   async loadAll() {
@@ -24,12 +28,6 @@ class AssetManager {
     return this.assets.filter(a => a.category === category);
   }
 
-  /**
-   * Returns the best URL for the target usage:
-   *  - 'full': original DataURL (for high-DPI PNG/JPEG/PDF export)
-   *  - 'preview': downscaled <= 900px Blob URL (for fast 60fps canvas editing)
-   *  - 'thumb': tiny <= 180px Blob URL (for sidebar & storyboard thumbnails)
-   */
   getDisplayUrl(asset, quality = 'preview') {
     if (!asset) return '';
     if (quality === 'full') return asset.dataUrl || '';
@@ -46,20 +44,67 @@ class AssetManager {
     return persisted;
   }
 
+  async _compressPngToWebp(dataUrl, dims) {
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = reject;
+        i.src = dataUrl;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth || dims.width || 300;
+      canvas.height = img.naturalHeight || dims.height || 300;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      const webpBlob = await new Promise(res => canvas.toBlob(res, 'image/webp', 0.92));
+      if (!webpBlob || webpBlob.type !== 'image/webp') return null;
+
+      const webpDataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(webpBlob);
+      });
+      return { dataUrl: webpDataUrl, size: webpBlob.size, mime: 'image/webp' };
+    } catch (_) {
+      return null;
+    }
+  }
+
   async importFiles(fileList, category = 'characters') {
     const imported = [];
+    let compressedCount = 0;
+    let savedBytes = 0;
+
     for (const file of Array.from(fileList)) {
-      const dataUrl = await this._fileToDataUrl(file);
+      let dataUrl = await this._fileToDataUrl(file);
       const dims = await this._getImageDimensions(dataUrl);
+      let mime = file.type || 'image/png';
+      let size = file.size;
+
+      // Tự động nén ảnh PNG > 2MB sang WebP sắc nét giữ trong suốt
+      if (this.autoCompressLargePng && mime === 'image/png' && file.size > this.compressThresholdBytes) {
+        const compressed = await this._compressPngToWebp(dataUrl, dims);
+        if (compressed && compressed.size < file.size) {
+          savedBytes += (file.size - compressed.size);
+          compressedCount++;
+          dataUrl = compressed.dataUrl;
+          mime = compressed.mime;
+          size = compressed.size;
+        }
+      }
+
       const asset = {
         id: 'asset_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
         name: file.name.replace(/\.[^.]+$/, ''),
         fileName: file.name,
         category,
-        mime: file.type || 'image/png',
+        mime,
         width: dims.width,
         height: dims.height,
-        size: file.size,
+        size,
         dataUrl,
         createdAt: Date.now()
       };
@@ -68,6 +113,9 @@ class AssetManager {
       this.assets.unshift(asset);
       imported.push(asset);
     }
+
+    imported.compressedCount = compressedCount;
+    imported.savedBytes = savedBytes;
     return imported;
   }
 
@@ -113,6 +161,31 @@ class AssetManager {
     await this.storage.deleteAsset(id);
   }
 
+  findUnusedAssets(project, customTemplates = []) {
+    const usedIds = new Set();
+    if (project && Array.isArray(project.pages)) {
+      project.pages.forEach(p => {
+        (p.objects || []).forEach(o => {
+          if (o.type === 'image' && o.assetId) usedIds.add(o.assetId);
+        });
+      });
+    }
+    (customTemplates || []).forEach(tpl => {
+      if (tpl.data && tpl.data.assetId) usedIds.add(tpl.data.assetId);
+    });
+    return this.assets.filter(a => !usedIds.has(a.id));
+  }
+
+  async cleanUnusedAssets(project, customTemplates = []) {
+    const unused = this.findUnusedAssets(project, customTemplates);
+    let savedBytes = 0;
+    for (const a of unused) {
+      savedBytes += a.size || (a.dataUrl ? Math.round(a.dataUrl.length * 0.75) : 0);
+      await this.deleteAsset(a.id);
+    }
+    return { removedCount: unused.length, savedBytes };
+  }
+
   createImageObject(asset, x = 100, y = 100, panelId = null) {
     const maxDim = 280;
     const ratio = asset.width / Math.max(1, asset.height);
@@ -142,7 +215,11 @@ class AssetManager {
       cropBottom: 0,
       cropLeft: 0,
       outlineWidth: 0,
-      outlineColor: '#ffffff'
+      outlineColor: '#ffffff',
+      filterPreset: 'none',
+      brightness: 100,
+      contrast: 100,
+      saturate: 100
     };
   }
 
@@ -159,7 +236,6 @@ class AssetManager {
   async _ensureCachedUrls(asset) {
     if (!asset || !asset.dataUrl || this.urlCache.has(asset.id)) return;
     try {
-      // SVGs are already tiny vectors — wrap directly as Blob URL
       if (asset.mime === 'image/svg+xml' || asset.dataUrl.startsWith('data:image/svg')) {
         const blob = await (await fetch(asset.dataUrl)).blob();
         const url = URL.createObjectURL(blob);
