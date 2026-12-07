@@ -7,6 +7,10 @@
   let renderScheduled = false;
   let supportsCtxFilter = null;
 
+  // 2 Canvas đệm tái sử dụng cho chuyển cảnh giữa các Slide
+  let transCanvasA = null;
+  let transCanvasB = null;
+
   function checkCtxFilterSupport(g) {
     if (supportsCtxFilter === null) {
       supportsCtxFilter = typeof g.filter === 'string';
@@ -24,6 +28,130 @@
       }
       map.delete(oldestKey);
     }
+  }
+
+  function easeInOutCubic(t) {
+    const x = L.clamp(t, 0, 1);
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  }
+
+  function formatCounterNumber(val, decimals = 0) {
+    const d = L.clamp(Math.round(Number(decimals) || 0), 0, 4);
+    try {
+      return new Intl.NumberFormat('vi-VN', {
+        minimumFractionDigits: d,
+        maximumFractionDigits: d
+      }).format(val);
+    } catch (_) {
+      return Number(val).toFixed(d);
+    }
+  }
+
+  function ensureTransitionCanvas(existing, targetW, targetH) {
+    const c = existing || document.createElement('canvas');
+    if (c.width !== targetW || c.height !== targetH) {
+      c.width = targetW;
+      c.height = targetH;
+    }
+    return c;
+  }
+  L.releaseTransitionCanvases = () => {
+    if (transCanvasA) {
+      transCanvasA.width = 0;
+      transCanvasA.height = 0;
+      transCanvasA = null;
+    }
+    if (transCanvasB) {
+      transCanvasB.width = 0;
+      transCanvasB.height = 0;
+      transCanvasB = null;
+    }
+  };
+
+  // Vẽ đường gióng nam châm (Smart Guides) & Khung điều khiển (Transform Handles)
+  function drawSelectionOverlay(g, W, H) {
+    const state = L.state;
+    if (state.isPlaying || state.isExporting || state.scrubPreview) return;
+
+    // 1. Đường gióng nam châm khi đang kéo thả
+    if (L.activeGuides && (L.activeGuides.x !== null || L.activeGuides.y !== null)) {
+      g.save();
+      g.strokeStyle = '#38bdf8';
+      g.lineWidth = 1.5;
+      g.setLineDash([6, 4]);
+      if (L.activeGuides.x !== null) {
+        g.beginPath();
+        g.moveTo(L.activeGuides.x, 0);
+        g.lineTo(L.activeGuides.x, H);
+        g.stroke();
+      }
+      if (L.activeGuides.y !== null) {
+        g.beginPath();
+        g.moveTo(0, L.activeGuides.y);
+        g.lineTo(W, L.activeGuides.y);
+        g.stroke();
+      }
+      g.restore();
+    }
+
+    // 2. Khung chọn & tay nắm cho đối tượng đang chọn
+    const type = state.selectedType;
+    if (!type || type === 'scene' || type === 'node') return;
+    const obj = L.getSelectedObject ? L.getSelectedObject() : null;
+    if (!obj || obj.hidden) return;
+    if (type === 'headline' && (!obj.text || !obj.text.trim())) return;
+
+    const box = L.getElementBox ? L.getElementBox(type, obj) : null;
+    if (!box) return;
+
+    g.save();
+    g.translate(box.x, box.y);
+    g.rotate(box.rot || 0);
+    g.strokeStyle = obj.locked ? '#a1a1aa' : '#f59e0b';
+    g.lineWidth = 2;
+    g.setLineDash(obj.locked ? [4, 4] : [6, 4]);
+    g.strokeRect(-box.w / 2, -box.h / 2, box.w, box.h);
+    g.restore();
+
+    if (obj.locked) return;
+
+    const handles = L.getHandlePoints ? L.getHandlePoints(box) : null;
+    if (!handles) return;
+
+    g.save();
+    if (handles.rotate) {
+      const r = handles.rotate;
+      g.strokeStyle = '#f59e0b';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(r.anchor.x, r.anchor.y);
+      g.lineTo(r.x, r.y);
+      g.stroke();
+
+      g.fillStyle = '#ffffff';
+      g.strokeStyle = '#f59e0b';
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.arc(r.x, r.y, 8, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+
+      g.fillStyle = '#f59e0b';
+      g.beginPath();
+      g.arc(r.x, r.y, 2.5, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    for (const c of handles.corners) {
+      g.fillStyle = '#ffffff';
+      g.strokeStyle = '#f59e0b';
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.rect(c.x - 6, c.y - 6, 12, 12);
+      g.fill();
+      g.stroke();
+    }
+    g.restore();
   }
 
   L.initRenderer = () => {
@@ -50,7 +178,6 @@
       imgW = Math.round(imgH * ratio);
     }
 
-    // Hệ số siêu nét (supersampling): giữ nguyên kích thước hiển thị nhưng tăng mật độ pixel khi xuất
     const desiredScale = L.state.isExporting ? (L.state.exportRes === 1080 ? 2.2 : 1.5) : 1.25;
     const maxRawScale = Math.max(1, raw.naturalWidth / Math.max(1, imgW));
     const texScale = +L.clamp(Math.min(desiredScale, maxRawScale), 1, 2.5).toFixed(2);
@@ -77,7 +204,6 @@
     imgCanvas.width = pixW;
     imgCanvas.height = pixH;
 
-    // Chỉ bật willReadFrequently khi thực sự cần đọc pixel CPU (tránh vô hiệu hóa GPU trên Chromium)
     const probeGpu = supportsCtxFilter !== false && !needPixelFilter;
     const ig = imgCanvas.getContext('2d', probeGpu ? undefined : { willReadFrequently: true });
     ig.imageSmoothingEnabled = true;
@@ -202,7 +328,6 @@
       g.drawImage(imgCanvas, pad, pad, imgW, imgH);
       g.restore();
     } else if (frame === 'contour_torn') {
-      // Viền xé giấy bám sát theo hình dáng đối tượng nền trong suốt
       const paperCol = f.stained && cColor === '#f7f4ec' ? '#efe3c8' : cColor;
 
       const silCanvas = document.createElement('canvas');
@@ -324,7 +449,7 @@
     return out;
   };
 
-  // Sinh nền không khí đa ô nhớ đệm (sắc nét cho 1080p, có giải phóng VRAM)
+  // Sinh nền không khí đa ô nhớ đệm
   L.getBackgroundCanvas = (atmosphere, W, H, s = 1) => {
     const key = `${atmosphere}|${W}|${H}|${s}`;
     if (L.bgCacheMap.has(key)) return L.bgCacheMap.get(key);
@@ -486,53 +611,24 @@
     return { visible: true, alpha: 1, dx: 0, dy: 0, dScale: 1, dRot: 0 };
   };
 
-  L.requestRender = () => {
-    if (renderScheduled || L.state.isExporting) return;
-    renderScheduled = true;
-    requestAnimationFrame(() => {
-      renderScheduled = false;
-      L.renderFrame(1);
-    });
-  };
-
-  L.renderFrame = (renderScale = 1, opts = {}) => {
-    if (!stageCanvas || !ctx) return;
+  // =========================================================================
+  // VẼ NỘI DUNG 1 CẢNH LÊN CONTEXT BẤT KỲ (DÙNG CHUNG CHO RENDER & CHUYỂN CẢNH)
+  // =========================================================================
+  function drawSceneContent(g, scene, localT, animating, renderScale, showEditHelpers) {
     const state = L.state;
     const W = state.width;
     const H = state.height;
-    const targetW = Math.round(W * renderScale);
-    const targetH = Math.round(H * renderScale);
-    if (stageCanvas.width !== targetW || stageCanvas.height !== targetH) {
-      stageCanvas.width = targetW;
-      stageCanvas.height = targetH;
-    }
-
-    // Khi xuất PNG tĩnh: giữ nguyên chế độ scrubPreview hiện tại để xuất đúng cảnh & trạng thái đang xem
-    const animating = opts.staticPng
-      ? state.scrubPreview
-      : (state.isPlaying || state.isExporting || state.scrubPreview);
-
-    let scene, localT;
-    if (animating) {
-      const info = L.getSceneAtTime(state.currentTime);
-      scene = info.scene;
-      localT = info.localT;
-    } else {
-      scene = L.getActiveScene();
-      localT = Math.min(scene.duration * 0.85, Math.max(0, scene.duration - 0.1));
-    }
-
     const dur = Math.max(1, Number(scene.duration) || 5);
     const prog = L.clamp(localT / dur, 0, 1);
 
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.scale(renderScale, renderScale);
-    ctx.clearRect(0, 0, W, H);
+    g.save();
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    g.scale(renderScale, renderScale);
+    g.clearRect(0, 0, W, H);
 
     // Chuyển động Camera Ken Burns
-    ctx.save();
+    g.save();
     let camScale = 1, camX = 0, camY = 0;
     if (animating) {
       if (scene.camera === 'zoom-in') camScale = 1 + prog * 0.08;
@@ -540,11 +636,11 @@
       else if (scene.camera === 'pan-left') { camScale = 1.06; camX = (0.5 - prog) * 45; }
       else if (scene.camera === 'pan-right') { camScale = 1.06; camX = (prog - 0.5) * 45; }
     }
-    ctx.translate(W / 2 + camX, H / 2 + camY);
-    ctx.scale(camScale, camScale);
-    ctx.translate(-W / 2, -H / 2);
+    g.translate(W / 2 + camX, H / 2 + camY);
+    g.scale(camScale, camScale);
+    g.translate(-W / 2, -H / 2);
 
-    // 1. Ảnh nền (Preset hoặc Ảnh từ bộ nhớ máy)
+    // 1. Ảnh nền
     const bgRef = scene.bgAssetId || scene.bgImage;
     if (scene.atmosphere === 'custom_image' && bgRef) {
       const rawBg = L.loadRawImage(bgRef, () => L.requestRender());
@@ -554,18 +650,19 @@
         const scCover = Math.max(W / iw, H / ih);
         const dw = iw * scCover;
         const dh = ih * scCover;
-        ctx.drawImage(rawBg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+        g.drawImage(rawBg, (W - dw) / 2, (H - dh) / 2, dw, dh);
       } else {
-        ctx.fillStyle = '#111114';
-        ctx.fillRect(0, 0, W, H);
+        g.fillStyle = '#111114';
+        g.fillRect(0, 0, W, H);
       }
     } else {
       const bg = L.getBackgroundCanvas(scene.atmosphere === 'custom_image' ? 'minimal' : (scene.atmosphere || 'voxgrid'), W, H, renderScale);
-      ctx.drawImage(bg, 0, 0, W, H);
+      g.drawImage(bg, 0, 0, W, H);
     }
 
     // 2. Lớp Ảnh & Nhân vật cắt xé
     for (const im of (scene.images || [])) {
+      if (im.hidden) continue;
       const startT = im.startTime ?? 0;
       if (animating && localT < startT) continue;
 
@@ -675,24 +772,24 @@
       const totalScaleY = baseScale * enterScaleY;
       const totalRot = ((im.rot || 0) * Math.PI / 180) + enterRot + motRot + exitTf.dRot;
 
-      ctx.save();
-      ctx.translate(im.x + enterX + motX + exitTf.dx, im.y + enterY + motY + exitTf.dy);
-      ctx.rotate(totalRot);
-      if (enterSkewX !== 0) ctx.transform(1, 0, enterSkewX, 1, 0, 0);
-      ctx.scale(totalScaleX, totalScaleY);
-      ctx.globalAlpha = L.clamp(baseAlpha, 0, 1);
+      g.save();
+      g.translate(im.x + enterX + motX + exitTf.dx, im.y + enterY + motY + exitTf.dy);
+      g.rotate(totalRot);
+      if (enterSkewX !== 0) g.transform(1, 0, enterSkewX, 1, 0, 0);
+      g.scale(totalScaleX, totalScaleY);
+      g.globalAlpha = L.clamp(baseAlpha, 0, 1);
 
       if (clipProgress < 0.999) {
-        ctx.beginPath();
+        g.beginPath();
         if (animType === 'unroll') {
-          ctx.rect(-lw / 2, -lh / 2, lw, lh * clipProgress);
+          g.rect(-lw / 2, -lh / 2, lw, lh * clipProgress);
         } else {
-          ctx.rect(-lw / 2, -lh / 2, lw * clipProgress, lh);
+          g.rect(-lw / 2, -lh / 2, lw * clipProgress, lh);
         }
-        ctx.clip();
+        g.clip();
       }
 
-      ctx.drawImage(off, -lw / 2, -lh / 2, lw, lh);
+      g.drawImage(off, -lw / 2, -lh / 2, lw, lh);
 
       if (bwBlend > 0.01 && !(im.filters && im.filters.bw)) {
         const bwOff = L.getProcessedImageCache({
@@ -701,54 +798,83 @@
           filters: { ...(im.filters || {}), bw: true }
         });
         if (bwOff) {
-          const prevA = ctx.globalAlpha;
-          ctx.globalAlpha = prevA * bwBlend;
-          ctx.drawImage(bwOff, -lw / 2, -lh / 2, lw, lh);
-          ctx.globalAlpha = prevA;
+          const prevA = g.globalAlpha;
+          g.globalAlpha = prevA * bwBlend;
+          g.drawImage(bwOff, -lw / 2, -lh / 2, lw, lh);
+          g.globalAlpha = prevA;
         }
       }
 
       if (showRedX > 0.01) {
         const rx = (lw - 84) * 0.34;
         const ry = (lh - 84) * 0.34;
-        ctx.save();
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 14;
-        ctx.lineCap = 'round';
-        ctx.globalAlpha = L.clamp(showRedX, 0, 1);
-        ctx.beginPath();
-        ctx.moveTo(-rx, -ry); ctx.lineTo(rx, ry);
-        ctx.moveTo(rx, -ry); ctx.lineTo(-rx, ry);
-        ctx.stroke();
-        ctx.restore();
+        g.save();
+        g.strokeStyle = '#ef4444';
+        g.lineWidth = 14;
+        g.lineCap = 'round';
+        g.globalAlpha = L.clamp(showRedX, 0, 1);
+        g.beginPath();
+        g.moveTo(-rx, -ry); g.lineTo(rx, ry);
+        g.moveTo(rx, -ry); g.lineTo(-rx, ry);
+        g.stroke();
+        g.restore();
       }
+      g.restore();
 
-      if (!state.isPlaying && !state.isExporting && state.selectedType === 'image' && state.selectedId === im.id) {
-        ctx.save();
-        ctx.globalAlpha = 1;
-        ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 2.5 / Math.max(0.2, baseScale);
-        ctx.setLineDash([7 / Math.max(0.2, baseScale), 5 / Math.max(0.2, baseScale)]);
-        ctx.strokeRect(-lw / 2 + 42, -lh / 2 + 42, lw - 84, lh - 84);
-        ctx.restore();
+      if (showEditHelpers && state.selectedType === 'image' && state.selectedId === im.id && (mot.type === 'move' || mot.type === 'move_stopmotion')) {
+        g.save();
+        g.strokeStyle = 'rgba(245, 158, 11, 0.8)';
+        g.lineWidth = 2;
+        g.setLineDash([6, 4]);
+        g.beginPath();
+        g.moveTo(im.x, im.y);
+        g.lineTo(im.x + (mot.dx || 0), im.y + (mot.dy || 0));
+        g.stroke();
+        g.fillStyle = '#f59e0b';
+        g.beginPath();
+        g.arc(im.x + (mot.dx || 0), im.y + (mot.dy || 0), 5, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
       }
-      ctx.restore();
+    }
 
-      if (!animating && !state.isExporting && state.selectedType === 'image' && state.selectedId === im.id && (mot.type === 'move' || mot.type === 'move_stopmotion')) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(245, 158, 11, 0.8)';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([6, 4]);
-        ctx.beginPath();
-        ctx.moveTo(im.x, im.y);
-        ctx.lineTo(im.x + (mot.dx || 0), im.y + (mot.dy || 0));
-        ctx.stroke();
-        ctx.fillStyle = '#f59e0b';
-        ctx.beginPath();
-        ctx.arc(im.x + (mot.dx || 0), im.y + (mot.dy || 0), 5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
+    // 2.5. Bút nhớ dòng VOX (Highlighter Marker) — vẽ dần từ trái sang phải
+    for (const h of (scene.highlighters || [])) {
+      if (h.hidden) continue;
+      const startT = h.startTime ?? 0;
+      if (animating && localT < startT) continue;
+      const exitTf = animating ? L.computeExitTransform(h, localT, dur, W, H) : { visible: true, alpha: 1, dx: 0, dy: 0, dScale: 1, dRot: 0 };
+      if (!exitTf.visible) continue;
+
+      const drawDur = Math.max(0.1, Number(h.drawDuration) || 0.55);
+      const drawP = animating ? L.easeOutCubic(L.clamp((localT - startT) / drawDur, 0, 1)) : 1;
+      const hw = Math.max(40, h.w || 280);
+      const hh = Math.max(16, h.h || 40);
+      const curW = Math.max(2, hw * drawP);
+      const opa = ((h.opacity ?? 62) / 100) * exitTf.alpha;
+
+      g.save();
+      g.translate(h.x + (exitTf.dx || 0), h.y + (exitTf.dy || 0));
+      g.rotate(((h.rot || 0) * Math.PI) / 180 + (exitTf.dRot || 0));
+      g.scale(exitTf.dScale || 1, exitTf.dScale || 1);
+      g.globalAlpha = L.clamp(opa, 0, 1);
+
+      // Tạo dáng đầu bút dạ nghiêng nhẹ tự nhiên
+      const skew = Math.min(10, hh * 0.22);
+      const x0 = -hw / 2;
+      const x1 = x0 + curW;
+      const y0 = -hh / 2;
+      const y1 = hh / 2;
+
+      g.fillStyle = h.color || '#facc15';
+      g.beginPath();
+      g.moveTo(x0 + skew, y0);
+      g.lineTo(x1 + skew * 0.4, y0);
+      g.lineTo(x1 - skew * 0.4, y1);
+      g.lineTo(x0 - skew * 0.2, y1);
+      g.closePath();
+      g.fill();
+      g.restore();
     }
 
     // 3. Đường Chỉ Đỏ nối điểm
@@ -756,7 +882,7 @@
     for (const conn of (scene.connections || [])) {
       const nA = nodeMap.get(conn.from);
       const nB = nodeMap.get(conn.to);
-      if (!nA || !nB) continue;
+      if (!nA || !nB || nA.hidden || nB.hidden) continue;
 
       const startT = conn.startTime ?? 0;
       if (animating && localT < startT) continue;
@@ -780,98 +906,100 @@
         });
       }
 
-      ctx.save();
-      ctx.globalAlpha = exitTf.alpha;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
+      g.save();
+      g.globalAlpha = exitTf.alpha;
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
 
       const applyDash = () => {
-        if (conn.style === 'dashed') ctx.setLineDash([14, 10]);
-        else if (conn.style === 'dotted') ctx.setLineDash([4, 9]);
-        else ctx.setLineDash([]);
+        if (conn.style === 'dashed') g.setLineDash([14, 10]);
+        else if (conn.style === 'dotted') g.setLineDash([4, 9]);
+        else g.setLineDash([]);
       };
 
-      ctx.strokeStyle = 'rgba(0,0,0,0.32)';
-      ctx.lineWidth = (conn.width || 4) + 2;
+      g.strokeStyle = 'rgba(0,0,0,0.32)';
+      g.lineWidth = (conn.width || 4) + 2;
       applyDash();
-      ctx.beginPath();
-      pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x + 2, p.y + 4) : ctx.lineTo(p.x + 2, p.y + 4)));
-      ctx.stroke();
+      g.beginPath();
+      pts.forEach((p, idx) => (idx === 0 ? g.moveTo(p.x + 2, p.y + 4) : g.lineTo(p.x + 2, p.y + 4)));
+      g.stroke();
 
-      ctx.strokeStyle = conn.color || '#ef4444';
-      ctx.lineWidth = conn.width || 4;
+      g.strokeStyle = conn.color || '#ef4444';
+      g.lineWidth = conn.width || 4;
       applyDash();
-      ctx.beginPath();
-      pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-      ctx.stroke();
+      g.beginPath();
+      pts.forEach((p, idx) => (idx === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)));
+      g.stroke();
 
       if (conn.arrow && pts.length >= 2) {
         const pLast = pts[pts.length - 1];
         const pPrev = pts[pts.length - 2];
         const ang = Math.atan2(pLast.y - pPrev.y, pLast.x - pPrev.x);
         const aLen = 14 + (conn.width || 4);
-        ctx.setLineDash([]);
-        ctx.fillStyle = conn.color || '#ef4444';
-        ctx.beginPath();
-        ctx.moveTo(pLast.x, pLast.y);
-        ctx.lineTo(pLast.x - aLen * Math.cos(ang - 0.45), pLast.y - aLen * Math.sin(ang - 0.45));
-        ctx.lineTo(pLast.x - aLen * Math.cos(ang + 0.45), pLast.y - aLen * Math.sin(ang + 0.45));
-        ctx.closePath();
-        ctx.fill();
+        g.setLineDash([]);
+        g.fillStyle = conn.color || '#ef4444';
+        g.beginPath();
+        g.moveTo(pLast.x, pLast.y);
+        g.lineTo(pLast.x - aLen * Math.cos(ang - 0.45), pLast.y - aLen * Math.sin(ang - 0.45));
+        g.lineTo(pLast.x - aLen * Math.cos(ang + 0.45), pLast.y - aLen * Math.sin(ang + 0.45));
+        g.closePath();
+        g.fill();
       }
-      ctx.restore();
+      g.restore();
     }
 
     // 4. Điểm ghim
     for (const n of (scene.nodes || [])) {
+      if (n.hidden) continue;
       const startT = n.startTime ?? 0;
       if (animating && localT < startT) continue;
       const exitTf = animating ? L.computeExitTransform(n, localT, dur, W, H) : { visible: true, alpha: 1, dScale: 1 };
       if (!exitTf.visible) continue;
 
       const popS = animating ? L.easeOutBack(L.clamp((localT - startT) / 0.35, 0, 1)) : 1;
-      ctx.save();
-      ctx.translate(n.x, n.y);
-      ctx.scale(popS * (exitTf.dScale || 1), popS * (exitTf.dScale || 1));
-      ctx.globalAlpha = exitTf.alpha;
+      g.save();
+      g.translate(n.x, n.y);
+      g.scale(popS * (exitTf.dScale || 1), popS * (exitTf.dScale || 1));
+      g.globalAlpha = exitTf.alpha;
 
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      ctx.beginPath();
-      ctx.arc(2, 4, 11, 0, Math.PI * 2);
-      ctx.fill();
+      g.fillStyle = 'rgba(0,0,0,0.35)';
+      g.beginPath();
+      g.arc(2, 4, 11, 0, Math.PI * 2);
+      g.fill();
 
-      ctx.fillStyle = '#dc2626';
-      ctx.beginPath();
-      ctx.arc(0, 0, 10, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
+      g.fillStyle = '#dc2626';
+      g.beginPath();
+      g.arc(0, 0, 10, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 2.5;
+      g.stroke();
 
       if (n.label) {
-        ctx.font = '700 15px "Be Vietnam Pro", sans-serif';
-        const tw = ctx.measureText(n.label).width;
-        ctx.fillStyle = 'rgba(9,9,11,0.86)';
-        L.drawRoundRectPath(ctx, -tw / 2 - 10, 16, tw + 20, 26, 6);
-        ctx.fill();
-        ctx.fillStyle = '#fafafa';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(n.label, 0, 29);
+        g.font = '700 15px "Be Vietnam Pro", sans-serif';
+        const tw = g.measureText(n.label).width;
+        g.fillStyle = 'rgba(9,9,11,0.86)';
+        L.drawRoundRectPath(g, -tw / 2 - 10, 16, tw + 20, 26, 6);
+        g.fill();
+        g.fillStyle = '#fafafa';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(n.label, 0, 29);
       }
 
-      if (!state.isPlaying && !state.isExporting && state.selectedType === 'node' && state.selectedId === n.id) {
-        ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, 16, 0, Math.PI * 2);
-        ctx.stroke();
+      if (showEditHelpers && state.selectedType === 'node' && state.selectedId === n.id) {
+        g.strokeStyle = n.locked ? '#a1a1aa' : '#f59e0b';
+        g.lineWidth = 2.5;
+        g.beginPath();
+        g.arc(0, 0, 16, 0, Math.PI * 2);
+        g.stroke();
       }
-      ctx.restore();
+      g.restore();
     }
 
     // 5. Khoanh tròn bút dạ đỏ
     for (const c of (scene.circles || [])) {
+      if (c.hidden) continue;
       const startT = c.startTime ?? 0;
       if (animating && localT < startT) continue;
       const exitTf = animating ? L.computeExitTransform(c, localT, dur, W, H) : { visible: true, alpha: 1 };
@@ -880,16 +1008,16 @@
       const drawDur = Math.max(0.1, Number(c.drawDuration) || 0.55);
       const drawP = animating ? L.easeOutCubic(L.clamp((localT - startT) / drawDur, 0, 1)) : 1;
       const style = c.style || 'hand';
-      ctx.save();
-      ctx.translate(c.x, c.y);
-      ctx.globalAlpha = exitTf.alpha;
-      ctx.strokeStyle = c.color || '#ef4444';
-      ctx.lineWidth = c.width || 5;
-      ctx.lineCap = 'round';
-      if (style === 'dashed') ctx.setLineDash([14, 10]);
-      else if (style === 'dotted') ctx.setLineDash([4, 9]);
+      g.save();
+      g.translate(c.x, c.y);
+      g.globalAlpha = exitTf.alpha;
+      g.strokeStyle = c.color || '#ef4444';
+      g.lineWidth = c.width || 5;
+      g.lineCap = 'round';
+      if (style === 'dashed') g.setLineDash([14, 10]);
+      else if (style === 'dotted') g.setLineDash([4, 9]);
 
-      ctx.beginPath();
+      g.beginPath();
       const totalAngle = (style === 'hand' ? Math.PI * 2.18 : Math.PI * 2) * drawP;
       const steps = 48;
       for (let i = 0; i <= steps; i++) {
@@ -898,24 +1026,16 @@
         const rr = (c.r || 90) + wobble;
         const px = Math.cos(a) * rr;
         const py = Math.sin(a) * rr * (style === 'hand' ? 0.92 : 1);
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+        if (i === 0) g.moveTo(px, py);
+        else g.lineTo(px, py);
       }
-      ctx.stroke();
-
-      if (!state.isPlaying && !state.isExporting && state.selectedType === 'circle' && state.selectedId === c.id) {
-        ctx.setLineDash([5, 5]);
-        ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(0, 0, (c.r || 90) + 10, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.restore();
+      g.stroke();
+      g.restore();
     }
 
     // 5.5. Sticker Con dấu (Stamp) & Cảm xúc (Emotion)
     for (const st of (scene.stickers || [])) {
+      if (st.hidden) continue;
       const startT = st.startTime ?? 0;
       if (animating && localT < startT) continue;
       const exitTf = animating ? L.computeExitTransform(st, localT, dur, W, H) : { visible: true, alpha: 1, dx: 0, dy: 0, dScale: 1, dRot: 0 };
@@ -951,74 +1071,250 @@
       const rot = ((st.rot ?? (st.kind === 'stamp' ? -12 : 0)) * Math.PI / 180) + (exitTf.dRot || 0);
       const alpha = ((st.opacity ?? 100) / 100) * eAlpha * exitTf.alpha;
 
-      ctx.save();
-      ctx.translate(st.x + eX + (exitTf.dx || 0), st.y + eY + (exitTf.dy || 0));
-      ctx.rotate(rot);
-      ctx.scale(scale, scale);
-      ctx.globalAlpha = L.clamp(alpha, 0, 1);
+      g.save();
+      g.translate(st.x + eX + (exitTf.dx || 0), st.y + eY + (exitTf.dy || 0));
+      g.rotate(rot);
+      g.scale(scale, scale);
+      g.globalAlpha = L.clamp(alpha, 0, 1);
 
       let boxW = 120, boxH = 72;
       if (st.kind === 'stamp') {
         const label = String(st.text || 'FAIL').toUpperCase();
         const col = st.color || '#ef4444';
-        ctx.font = '800 40px "Oswald", "Be Vietnam Pro", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        const tw = Math.max(70, ctx.measureText(label).width);
+        g.font = '800 40px "Oswald", "Be Vietnam Pro", sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        const tw = Math.max(70, g.measureText(label).width);
         boxW = tw + 44;
         boxH = 66;
 
-        ctx.fillStyle = 'rgba(9, 9, 11, 0.22)';
-        L.drawRoundRectPath(ctx, -boxW / 2, -boxH / 2, boxW, boxH, 8);
-        ctx.fill();
+        g.fillStyle = 'rgba(9, 9, 11, 0.22)';
+        L.drawRoundRectPath(g, -boxW / 2, -boxH / 2, boxW, boxH, 8);
+        g.fill();
 
-        ctx.strokeStyle = col;
-        ctx.lineWidth = 6;
-        L.drawRoundRectPath(ctx, -boxW / 2, -boxH / 2, boxW, boxH, 8);
-        ctx.stroke();
+        g.strokeStyle = col;
+        g.lineWidth = 6;
+        L.drawRoundRectPath(g, -boxW / 2, -boxH / 2, boxW, boxH, 8);
+        g.stroke();
 
-        ctx.lineWidth = 2;
-        L.drawRoundRectPath(ctx, -boxW / 2 + 6, -boxH / 2 + 6, boxW - 12, boxH - 12, 4);
-        ctx.stroke();
+        g.lineWidth = 2;
+        L.drawRoundRectPath(g, -boxW / 2 + 6, -boxH / 2 + 6, boxW - 12, boxH - 12, 4);
+        g.stroke();
 
-        ctx.fillStyle = col;
-        ctx.fillText(label, 0, 2);
+        g.fillStyle = col;
+        g.fillText(label, 0, 2);
       } else {
         const emoji = st.text || '🔥';
         const sz = 78;
         boxW = sz + 16;
         boxH = sz + 16;
-        ctx.shadowColor = 'rgba(0,0,0,0.45)';
-        ctx.shadowBlur = 10;
-        ctx.shadowOffsetY = 4;
-        ctx.font = `${sz}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(emoji, 0, 4);
-        ctx.shadowColor = 'transparent';
-        ctx.shadowBlur = 0;
-        ctx.shadowOffsetY = 0;
+        g.shadowColor = 'rgba(0,0,0,0.45)';
+        g.shadowBlur = 10;
+        g.shadowOffsetY = 4;
+        g.font = `${sz}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(emoji, 0, 4);
+        g.shadowColor = 'transparent';
+        g.shadowBlur = 0;
+        g.shadowOffsetY = 0;
       }
 
       L.subBoundsMap.set(st, { w: boxW * (st.scale || 1), h: boxH * (st.scale || 1) });
-
-      if (!state.isPlaying && !state.isExporting && state.selectedType === 'sticker' && state.selectedId === st.id) {
-        ctx.save();
-        ctx.globalAlpha = 1;
-        ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 2.5 / Math.max(0.2, scale);
-        ctx.setLineDash([6 / Math.max(0.2, scale), 4 / Math.max(0.2, scale)]);
-        ctx.strokeRect(-boxW / 2 - 6, -boxH / 2 - 6, boxW + 12, boxH + 12);
-        ctx.restore();
-      }
-      ctx.restore();
+      g.restore();
     }
 
-    ctx.restore(); // Kết thúc Camera Ken Burns
+    // 5.6. Biểu đồ cột tăng dần (Bar Charts)
+    for (const ch of (scene.charts || [])) {
+      if (ch.hidden) continue;
+      const startT = ch.startTime ?? 0;
+      if (animating && localT < startT) continue;
+      const exitTf = animating ? L.computeExitTransform(ch, localT, dur, W, H) : { visible: true, alpha: 1, dx: 0, dy: 0, dScale: 1, dRot: 0 };
+      if (!exitTf.visible) continue;
 
-    // 6. Tiêu đề chính (Headline)
+      const enterP = animating ? L.clamp((localT - startT) / 0.35, 0, 1) : 1;
+      const cw = Math.max(180, ch.w || 480);
+      const chH = Math.max(140, ch.h || 290);
+      const items = Array.isArray(ch.items) && ch.items.length ? ch.items : [];
+      const maxVal = Math.max(1, ...items.map((it) => Math.abs(Number(it.value) || 0)));
+      const growDur = Math.max(0.2, Number(ch.growDuration) || 1.2);
+      const isLight = ch.bgStyle === 'light';
+      const txtCol = ch.textColor || (isLight ? '#18181b' : '#fafafa');
+
+      g.save();
+      g.translate(ch.x + (exitTf.dx || 0), ch.y + (exitTf.dy || 0));
+      g.scale(exitTf.dScale || 1, exitTf.dScale || 1);
+      g.globalAlpha = L.clamp(enterP * exitTf.alpha, 0, 1);
+
+      if (ch.bgStyle !== 'none') {
+        g.save();
+        g.shadowColor = 'rgba(0,0,0,0.35)';
+        g.shadowBlur = 16;
+        g.shadowOffsetY = 6;
+        g.fillStyle = isLight ? 'rgba(248, 247, 243, 0.95)' : (ch.bgColor || 'rgba(9, 9, 11, 0.88)');
+        L.drawRoundRectPath(g, -cw / 2, -chH / 2, cw, chH, 12);
+        g.fill();
+        g.restore();
+
+        g.strokeStyle = isLight ? 'rgba(24, 24, 27, 0.14)' : 'rgba(255, 255, 255, 0.12)';
+        g.lineWidth = 1.5;
+        L.drawRoundRectPath(g, -cw / 2, -chH / 2, cw, chH, 12);
+        g.stroke();
+      }
+
+      const padX = 28;
+      const topPad = ch.title ? 46 : 26;
+      const botPad = 42;
+      const plotW = Math.max(60, cw - padX * 2);
+      const plotH = Math.max(40, chH - topPad - botPad);
+      const baseY = chH / 2 - botPad;
+
+      if (ch.title) {
+        g.font = '800 18px "Oswald", "Be Vietnam Pro", sans-serif';
+        g.fillStyle = txtCol;
+        g.textAlign = 'left';
+        g.textBaseline = 'middle';
+        g.fillText(ch.title, -cw / 2 + padX, -chH / 2 + 24);
+      }
+
+      // Lưới ngang nhẹ & đường trục đáy
+      g.strokeStyle = isLight ? 'rgba(24, 24, 27, 0.12)' : 'rgba(255, 255, 255, 0.14)';
+      g.lineWidth = 1;
+      for (let k = 1; k <= 3; k++) {
+        const gy = baseY - (plotH * k) / 3;
+        g.beginPath();
+        g.moveTo(-cw / 2 + padX, gy);
+        g.lineTo(cw / 2 - padX, gy);
+        g.stroke();
+      }
+      g.strokeStyle = isLight ? 'rgba(24, 24, 27, 0.4)' : 'rgba(255, 255, 255, 0.35)';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(-cw / 2 + padX, baseY);
+      g.lineTo(cw / 2 - padX, baseY);
+      g.stroke();
+
+      // Vẽ từng cột
+      const n = items.length;
+      if (n > 0) {
+        const slotW = plotW / n;
+        const barW = Math.max(16, Math.min(72, slotW * 0.58));
+        items.forEach((it, idx) => {
+          const val = Math.max(0, Number(it.value) || 0);
+          const barDelay = idx * 0.09;
+          const barP = animating
+            ? L.easeOutCubic(L.clamp((localT - startT - barDelay) / growDur, 0, 1))
+            : 1;
+          const bh = Math.max(2, (val / maxVal) * (plotH - 22) * barP);
+          const bx = -cw / 2 + padX + slotW * idx + (slotW - barW) / 2;
+          const by = baseY - bh;
+
+          g.fillStyle = it.color || '#f59e0b';
+          L.drawRoundRectPath(g, bx, by, barW, bh, 5);
+          g.fill();
+
+          if (ch.showValues !== false) {
+            const dispVal = formatCounterNumber(val * barP, Number.isInteger(val) ? 0 : 1) + (ch.unit || '');
+            g.font = '700 13px "Be Vietnam Pro", sans-serif';
+            g.fillStyle = txtCol;
+            g.textAlign = 'center';
+            g.textBaseline = 'bottom';
+            g.fillText(dispVal, bx + barW / 2, by - 5);
+          }
+
+          g.font = '700 13px "Be Vietnam Pro", sans-serif';
+          g.fillStyle = txtCol;
+          g.textAlign = 'center';
+          g.textBaseline = 'top';
+          g.fillText(String(it.label || ''), bx + barW / 2, baseY + 10);
+        });
+      }
+      g.restore();
+    }
+
+    // 5.7. Số đếm tăng dần (Animated Counters)
+    for (const cnt of (scene.counters || [])) {
+      if (cnt.hidden) continue;
+      const startT = cnt.startTime ?? 0;
+      if (animating && localT < startT) continue;
+      const exitTf = animating ? L.computeExitTransform(cnt, localT, dur, W, H) : { visible: true, alpha: 1, dx: 0, dy: 0, dScale: 1, dRot: 0 };
+      if (!exitTf.visible) continue;
+
+      const enterP = animating ? L.clamp((localT - startT) / 0.35, 0, 1) : 1;
+      const cDur = Math.max(0.15, Number(cnt.countDuration) || 1.8);
+      const countP = animating ? L.easeOutCubic(L.clamp((localT - startT) / cDur, 0, 1)) : 1;
+      const sVal = Number(cnt.startVal) || 0;
+      const eVal = Number(cnt.endVal) ?? 1000;
+      const curVal = sVal + (eVal - sVal) * countP;
+      const numStr = `${cnt.prefix || ''}${formatCounterNumber(curVal, cnt.decimals || 0)}${cnt.suffix || ''}`;
+      const fSize = Math.max(22, Number(cnt.fontSize) || 64);
+      const fFam = (cnt.font && cnt.font !== 'auto') ? cnt.font : '"Oswald", sans-serif';
+
+      g.save();
+      g.translate(cnt.x + (exitTf.dx || 0), cnt.y + (exitTf.dy || 0));
+      const popS = animating ? L.easeOutBack(enterP) : 1;
+      g.scale(popS * (exitTf.dScale || 1), popS * (exitTf.dScale || 1));
+      g.globalAlpha = L.clamp(enterP * exitTf.alpha, 0, 1);
+
+      g.font = `800 ${fSize}px ${fFam}`;
+      const numW = g.measureText(numStr).width;
+      const hasLabel = !!(cnt.label && cnt.label.trim());
+      let lblW = 0;
+      if (hasLabel) {
+        g.font = `700 ${Math.max(13, Math.round(fSize * 0.28))}px "Be Vietnam Pro", sans-serif`;
+        lblW = g.measureText(cnt.label).width;
+      }
+
+      const padX = 26;
+      const padY = 16;
+      const lblH = hasLabel ? Math.max(20, Math.round(fSize * 0.36)) : 0;
+      const boxW = Math.max(120, Math.max(numW, lblW) + padX * 2);
+      const boxH = fSize * 1.12 + lblH + padY * 2;
+      L.subBoundsMap.set(cnt, { w: boxW, h: boxH });
+
+      const bgStyle = cnt.bgStyle || 'dark';
+      if (bgStyle !== 'none') {
+        g.save();
+        g.shadowColor = 'rgba(0,0,0,0.4)';
+        g.shadowBlur = 14;
+        g.shadowOffsetY = 6;
+        if (bgStyle === 'light') g.fillStyle = 'rgba(248, 247, 243, 0.95)';
+        else if (bgStyle === 'vox') g.fillStyle = '#f59e0b';
+        else g.fillStyle = cnt.bgColor || 'rgba(9, 9, 11, 0.88)';
+        L.drawRoundRectPath(g, -boxW / 2, -boxH / 2, boxW, boxH, 12);
+        g.fill();
+        g.restore();
+      }
+
+      const numY = hasLabel ? -lblH / 2 : 0;
+      g.font = `800 ${fSize}px ${fFam}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = bgStyle === 'vox' ? '#09090b' : (cnt.color || '#f59e0b');
+      if (bgStyle === 'none') {
+        g.shadowColor = 'rgba(0,0,0,0.65)';
+        g.shadowBlur = 8;
+        g.shadowOffsetY = 3;
+      }
+      g.fillText(numStr, 0, numY);
+      g.shadowColor = 'transparent';
+      g.shadowBlur = 0;
+      g.shadowOffsetY = 0;
+
+      if (hasLabel) {
+        const lblSize = Math.max(13, Math.round(fSize * 0.28));
+        g.font = `700 ${lblSize}px "Be Vietnam Pro", sans-serif`;
+        g.fillStyle = bgStyle === 'vox' ? '#18181b' : (bgStyle === 'light' ? '#3f3f46' : '#e4e4e7');
+        g.fillText(cnt.label, 0, boxH / 2 - padY - lblH * 0.35);
+      }
+      g.restore();
+    }
+
+    g.restore(); // Kết thúc Camera Ken Burns
+
+    // 6. Tiêu đề chính (Headline — hỗ trợ kéo thả vị trí tự do)
     const hl = scene.headline;
-    if (hl && hl.text && hl.text.trim()) {
+    if (hl && hl.text && hl.text.trim() && !hl.hidden) {
       const startT = hl.startTime ?? 0;
       const exitTf = animating ? L.computeExitTransform(hl, localT, dur, W, H) : { visible: true, alpha: 1, dy: 0, dScale: 1 };
       if ((!animating || localT >= startT) && exitTf.visible) {
@@ -1045,45 +1341,48 @@
         const isLightBg = ['archive', 'voxgrid', 'editorial', 'dayatlas', 'dotcream'].includes(scene.atmosphere);
         const fFam = (hl.font && hl.font !== 'auto') ? hl.font : '"Oswald", sans-serif';
         const fSize = W >= 1000 ? 44 : 34;
+        const hx = typeof hl.x === 'number' ? hl.x : Math.round(W / 2);
+        const hy = typeof hl.y === 'number' ? hl.y : 62;
 
-        ctx.save();
-        ctx.globalAlpha = L.clamp(hAlpha, 0, 1);
-        ctx.translate(W / 2, 62 + hY);
-        ctx.scale(hScale, hScale);
-        ctx.font = `800 ${fSize}px ${fFam}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
+        g.save();
+        g.globalAlpha = L.clamp(hAlpha, 0, 1);
+        g.translate(hx, hy + hY);
+        g.scale(hScale, hScale);
+        g.font = `800 ${fSize}px ${fFam}`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
 
-        const lines = L.getWrappedLines(ctx, disp, W - 90);
+        const lines = L.getWrappedLines(g, disp, W - 90);
         const lh = fSize * 1.18;
-        const maxLineW = Math.max(...lines.map((l) => ctx.measureText(l).width), 80);
+        const maxLineW = Math.max(...lines.map((l) => g.measureText(l).width), 80);
         const boxW = Math.min(W - 48, maxLineW + 40);
         const boxH = lines.length * lh + 22;
+        L.subBoundsMap.set(hl, { w: boxW, h: boxH });
 
         if (hl.style === 'vox-bar') {
-          ctx.fillStyle = hl.highlightColor || '#f59e0b';
-          ctx.fillRect(-boxW / 2, -boxH / 2, boxW, boxH);
-          ctx.fillStyle = '#09090b';
+          g.fillStyle = hl.highlightColor || '#f59e0b';
+          g.fillRect(-boxW / 2, -boxH / 2, boxW, boxH);
+          g.fillStyle = '#09090b';
         } else if (hl.style === 'dark-box') {
-          ctx.fillStyle = 'rgba(9,9,11,0.88)';
-          L.drawRoundRectPath(ctx, -boxW / 2, -boxH / 2, boxW, boxH, 8);
-          ctx.fill();
-          ctx.fillStyle = '#fafafa';
+          g.fillStyle = 'rgba(9,9,11,0.88)';
+          L.drawRoundRectPath(g, -boxW / 2, -boxH / 2, boxW, boxH, 8);
+          g.fill();
+          g.fillStyle = '#fafafa';
         } else {
-          ctx.fillStyle = isLightBg ? '#18181b' : '#fafafa';
+          g.fillStyle = isLightBg ? '#18181b' : '#fafafa';
         }
 
         lines.forEach((ln, i) => {
           const ly = -((lines.length - 1) * lh) / 2 + i * lh;
-          ctx.fillText(ln, 0, ly);
+          g.fillText(ln, 0, ly);
         });
-        ctx.restore();
+        g.restore();
       }
     }
 
     // 7. Phụ đề (Subtitles)
     for (const s of (scene.subtitles || [])) {
-      if (!s.text || !s.text.trim()) continue;
+      if (!s.text || !s.text.trim() || s.hidden) continue;
       const startT = s.startTime ?? 0;
       if (animating && localT < startT) continue;
       const exitTf = animating ? L.computeExitTransform(s, localT, dur, W, H) : { visible: true, alpha: 1, dy: 0, dScale: 1 };
@@ -1116,22 +1415,22 @@
       const padX = 18;
       const padY = 14;
 
-      ctx.save();
-      ctx.globalAlpha = L.clamp(sAlpha, 0, 1);
-      ctx.translate(s.x, s.y + syOff);
-      ctx.scale(sScale, sScale);
-      ctx.font = `600 ${fSize}px ${fFam}`;
-      ctx.textAlign = align;
-      ctx.textBaseline = 'middle';
+      g.save();
+      g.globalAlpha = L.clamp(sAlpha, 0, 1);
+      g.translate(s.x, s.y + syOff);
+      g.scale(sScale, sScale);
+      g.font = `600 ${fSize}px ${fFam}`;
+      g.textAlign = align;
+      g.textBaseline = 'middle';
 
       const maxAllowedW = W - 40;
       const hasFixedW = typeof s.boxWidth === 'number' && s.boxWidth > 0;
       const wrapLimit = hasFixedW
         ? Math.max(60, Math.min(maxAllowedW, s.boxWidth) - padX * 2)
         : Math.min(W - 80, 760) - padX * 2;
-      const lines = L.getWrappedLines(ctx, disp, wrapLimit);
+      const lines = L.getWrappedLines(g, disp, wrapLimit);
       const lh = fSize * 1.32;
-      const measuredW = Math.max(...lines.map((l) => ctx.measureText(l).width), 40);
+      const measuredW = Math.max(...lines.map((l) => g.measureText(l).width), 40);
       const boxW = hasFixedW
         ? Math.min(maxAllowedW, s.boxWidth)
         : Math.min(maxAllowedW, measuredW + padX * 2);
@@ -1145,21 +1444,21 @@
       const bgOpacity = bgStyle === 'none' ? 0 : (typeof s.bgOpacity === 'number' ? s.bgOpacity : 84);
 
       if (bgOpacity > 0) {
-        ctx.save();
-        ctx.globalAlpha = L.clamp(sAlpha * (bgOpacity / 100), 0, 1);
-        ctx.fillStyle = bgColor;
-        L.drawRoundRectPath(ctx, -boxW / 2, -boxH / 2, boxW, boxH, 10);
-        ctx.fill();
-        ctx.restore();
+        g.save();
+        g.globalAlpha = L.clamp(sAlpha * (bgOpacity / 100), 0, 1);
+        g.fillStyle = bgColor;
+        L.drawRoundRectPath(g, -boxW / 2, -boxH / 2, boxW, boxH, 10);
+        g.fill();
+        g.restore();
       }
       if (bgStyle === 'outline' || bgStyle === 'light') {
-        ctx.save();
-        ctx.globalAlpha = L.clamp(sAlpha, 0, 1);
-        ctx.strokeStyle = bgStyle === 'outline' ? textColor : 'rgba(24, 24, 27, 0.22)';
-        ctx.lineWidth = bgStyle === 'outline' ? 2.5 : 1.5;
-        L.drawRoundRectPath(ctx, -boxW / 2, -boxH / 2, boxW, boxH, 10);
-        ctx.stroke();
-        ctx.restore();
+        g.save();
+        g.globalAlpha = L.clamp(sAlpha, 0, 1);
+        g.strokeStyle = bgStyle === 'outline' ? textColor : 'rgba(24, 24, 27, 0.22)';
+        g.lineWidth = bgStyle === 'outline' ? 2.5 : 1.5;
+        L.drawRoundRectPath(g, -boxW / 2, -boxH / 2, boxW, boxH, 10);
+        g.stroke();
+        g.restore();
       }
 
       const textX = align === 'left' ? (-boxW / 2 + padX) : align === 'right' ? (boxW / 2 - padX) : 0;
@@ -1167,31 +1466,154 @@
       if (vAlign === 'top') startY = -boxH / 2 + padY;
       else if (vAlign === 'bottom') startY = boxH / 2 - padY - textBlockH;
 
-      ctx.fillStyle = textColor;
+      g.fillStyle = textColor;
       if (bgOpacity < 25) {
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.78)';
-        ctx.shadowBlur = 6;
-        ctx.shadowOffsetX = 1;
-        ctx.shadowOffsetY = 2;
+        g.shadowColor = 'rgba(0, 0, 0, 0.78)';
+        g.shadowBlur = 6;
+        g.shadowOffsetX = 1;
+        g.shadowOffsetY = 2;
       }
       lines.forEach((ln, i) => {
         const ly = startY + lh * (i + 0.5);
-        ctx.fillText(ln, textX, ly);
+        g.fillText(ln, textX, ly);
       });
-      ctx.shadowColor = 'transparent';
-      ctx.shadowBlur = 0;
-      ctx.shadowOffsetX = 0;
-      ctx.shadowOffsetY = 0;
-
-      if (!state.isPlaying && !state.isExporting && state.selectedType === 'subtitle' && state.selectedId === s.id) {
-        ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 2.5;
-        ctx.setLineDash([6, 4]);
-        ctx.strokeRect(-boxW / 2 - 4, -boxH / 2 - 4, boxW + 8, boxH + 8);
-      }
-      ctx.restore();
+      g.shadowColor = 'transparent';
+      g.shadowBlur = 0;
+      g.shadowOffsetX = 0;
+      g.shadowOffsetY = 0;
+      g.restore();
     }
 
-    ctx.restore();
+    if (showEditHelpers) {
+      drawSelectionOverlay(g, W, H);
+    }
+
+    g.restore();
+  }
+
+  // Ghép 2 khung cảnh theo hiệu ứng chuyển cảnh VOX
+  function compositeTransition(g, type, p, cA, cB, W, H) {
+    const e = easeInOutCubic(p);
+    g.clearRect(0, 0, W, H);
+
+    if (type === 'crossfade') {
+      g.drawImage(cA, 0, 0, W, H);
+      g.save();
+      g.globalAlpha = e;
+      g.drawImage(cB, 0, 0, W, H);
+      g.restore();
+    } else if (type === 'whip_left') {
+      const dx = -W * e;
+      g.drawImage(cA, dx, 0, W, H);
+      g.drawImage(cB, dx + W, 0, W, H);
+    } else if (type === 'whip_right') {
+      const dx = W * e;
+      g.drawImage(cA, dx, 0, W, H);
+      g.drawImage(cB, dx - W, 0, W, H);
+    } else if (type === 'paper_wipe') {
+      g.drawImage(cA, 0, 0, W, H);
+      const edgeX = (W + 30) - (W + 60) * e;
+      const step = 28;
+      g.save();
+      g.beginPath();
+      g.moveTo(W + 30, -20);
+      g.lineTo(W + 30, H + 20);
+      for (let y = H + 20; y >= -20; y -= step) {
+        const jag = (L.seededRand(y * 0.37 + 11) - 0.5) * 26;
+        g.lineTo(edgeX + jag, y);
+      }
+      g.closePath();
+      g.save();
+      g.shadowColor = 'rgba(0,0,0,0.45)';
+      g.shadowBlur = 18;
+      g.shadowOffsetX = -6;
+      g.strokeStyle = '#f7f4ec';
+      g.lineWidth = 14;
+      g.stroke();
+      g.restore();
+      g.clip();
+      g.drawImage(cB, 0, 0, W, H);
+      g.restore();
+    } else if (type === 'zoom_through') {
+      g.save();
+      const sA = 1 + e * 0.28;
+      g.globalAlpha = 1 - e;
+      g.translate(W / 2, H / 2);
+      g.scale(sA, sA);
+      g.drawImage(cA, -W / 2, -H / 2, W, H);
+      g.restore();
+
+      g.save();
+      const sB = 0.82 + e * 0.18;
+      g.globalAlpha = e;
+      g.translate(W / 2, H / 2);
+      g.scale(sB, sB);
+      g.drawImage(cB, -W / 2, -H / 2, W, H);
+      g.restore();
+    } else {
+      g.drawImage(cB, 0, 0, W, H);
+    }
+  }
+
+  L.requestRender = () => {
+    if (renderScheduled || L.state.isExporting) return;
+    renderScheduled = true;
+    requestAnimationFrame(() => {
+      renderScheduled = false;
+      L.renderFrame(1);
+    });
+  };
+
+  L.renderFrame = (renderScale = 1, opts = {}) => {
+    if (!stageCanvas || !ctx) return;
+    const state = L.state;
+    const W = state.width;
+    const H = state.height;
+    const targetW = Math.round(W * renderScale);
+    const targetH = Math.round(H * renderScale);
+    if (stageCanvas.width !== targetW || stageCanvas.height !== targetH) {
+      stageCanvas.width = targetW;
+      stageCanvas.height = targetH;
+    }
+
+    const animating = opts.staticPng
+      ? state.scrubPreview
+      : (state.isPlaying || state.isExporting || state.scrubPreview);
+
+    let scene, sceneIdx, localT;
+    if (animating) {
+      const info = L.getSceneAtTime(state.currentTime);
+      scene = info.scene;
+      sceneIdx = info.idx;
+      localT = info.localT;
+    } else {
+      scene = L.getActiveScene();
+      sceneIdx = state.activeSceneIdx;
+      localT = Math.min(scene.duration * 0.85, Math.max(0, scene.duration - 0.1));
+    }
+
+    const transType = scene.transition || 'none';
+    const transDur = L.clamp(Number(scene.transitionDur) || 0.55, 0.2, Math.min(1.5, (Number(scene.duration) || 5) * 0.45));
+    const inTransition = animating && !state.playSingleScene && sceneIdx > 0 && transType !== 'none' && localT < transDur;
+
+    if (inTransition) {
+      const prevScene = state.scenes[sceneIdx - 1];
+      transCanvasA = ensureTransitionCanvas(transCanvasA, targetW, targetH);
+      transCanvasB = ensureTransitionCanvas(transCanvasB, targetW, targetH);
+
+      const gA = transCanvasA.getContext('2d');
+      const gB = transCanvasB.getContext('2d');
+      drawSceneContent(gA, prevScene, Number(prevScene.duration) || 5, true, renderScale, false);
+      drawSceneContent(gB, scene, localT, true, renderScale, false);
+
+      ctx.save();
+      ctx.scale(renderScale, renderScale);
+      compositeTransition(ctx, transType, L.clamp(localT / transDur, 0, 1), transCanvasA, transCanvasB, W, H);
+      ctx.restore();
+      return;
+    }
+
+    const showEditHelpers = !animating && !state.isExporting;
+    drawSceneContent(ctx, scene, localT, animating, renderScale, showEditHelpers);
   };
 })();
