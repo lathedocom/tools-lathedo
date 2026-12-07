@@ -200,23 +200,25 @@
       out.width = 0; out.height = 0;
 
       if (cutState.replaceImgId) {
-        const sc = L.getActiveScene();
-        const target = sc.images.find((i) => i.id === cutState.replaceImgId);
-        if (target) {
-          const oldSrc = target.src;
-          target.src = pngUrl;
-          target.frame = 'none';
-          L.clearImageCacheForId(target.id);
-          L.releaseRawIfUnused(oldSrc);
-          L.commitHistory();
-          L.renderInspector();
-          L.requestRender();
-          L.showToast('Đã cập nhật ảnh cắt xé nền trong suốt');
-        }
-      } else {
-        L.addImageObjectToScene(pngUrl, cutState.name, 'none');
-      }
-      cutoutModal.classList.add('hidden');
-    };
+    const sc = L.getActiveScene();
+    const target = sc.images.find((i) => i.id === cutState.replaceImgId);
+    if (target) {
+      const oldRef = target.assetId || target.src;
+      const newAid = L.storeImageDataUrlAsAsset ? await L.storeImageDataUrlAsAsset(pngUrl) : null;
+      target.assetId = newAid || null;
+      target.src = newAid ? null : pngUrl;
+      target.frame = 'none';
+      L.clearImageCacheForId(target.id);
+      L.releaseRawIfUnused(oldRef);
+      L.commitHistory();
+      L.renderInspector();
+      L.requestRender();
+      L.showToast('Đã cập nhật ảnh cắt xé nền trong suốt');
+    }
+  } else {
+    L.addImageObjectToScene(pngUrl, cutState.name, 'none');
+  }
+  cutoutModal.classList.add('hidden');
+};
   };
 })();
