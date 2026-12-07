@@ -1,5 +1,6 @@
 /**
- * UIManager – Giao diện Dark Mode Icon-driven (Material Symbols Rounded), 100% Tiếng Việt, tối ưu Web & Mobile.
+ * UIManager – Giao diện Dark Mode Icon-driven (Material Symbols Rounded), 100% Tiếng Việt,
+ * hỗ trợ Thuộc tính nâng cao (Color Grading, Rãnh khung, Bong bóng đôi, Hút màu), Quản lý Lớp & Bảng Kịch bản (Script Dock).
  */
 class UIManager {
   constructor(app) {
@@ -8,6 +9,9 @@ class UIManager {
     this.activeRightTab = 'properties';
     this.searchQuery = '';
     this._sbThumbTimer = null;
+    this._gutterSnapshot = null;
+    this._usedScriptLines = new Set();
+
     this.fontOptions = [
       { label: 'Be Vietnam Pro', value: '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif' },
       { label: 'Arial', value: 'Arial, Helvetica, sans-serif' },
@@ -18,6 +22,7 @@ class UIManager {
       { label: 'Comic Sans', value: '"Comic Sans MS", "Segoe Print", cursive' }
     ];
     this.quickColors = ['#ffffff', '#f8fafc', '#fff8dc', '#f5c518', '#fde2e4', '#dbeafe', '#dcfce7', '#181b22'];
+    this.recentSampledColors = [];
     this._bindTabs();
   }
 
@@ -28,6 +33,12 @@ class UIManager {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  addSampledColor(hex) {
+    const clean = String(hex || '').toLowerCase();
+    if (!/^#[0-9a-f]{6}$/.test(clean)) return;
+    this.recentSampledColors = [clean, ...this.recentSampledColors.filter(c => c !== clean)].slice(0, 8);
   }
 
   _bindTabs() {
@@ -76,11 +87,6 @@ class UIManager {
         const btn = e.target.closest('.mob-nav-btn');
         if (!btn) return;
         const mode = btn.dataset.mob;
-        if (mode === 'pan') {
-          this.closeAllDrawers();
-          this.app.togglePanMode();
-          return;
-        }
         if (mode === 'library') {
           this.toggleDrawer('left');
         } else if (mode === 'properties') {
@@ -88,6 +94,9 @@ class UIManager {
           this.toggleDrawer('right', true);
         } else if (mode === 'layers') {
           this.switchRightTab('layers');
+          this.toggleDrawer('right', true);
+        } else if (mode === 'script') {
+          this.switchRightTab('script');
           this.toggleDrawer('right', true);
         } else if (mode === 'pages') {
           this.toggleDrawer('storyboard');
@@ -103,6 +112,7 @@ class UIManager {
     });
     document.getElementById('properties-panel').classList.toggle('hidden', tabName !== 'properties');
     document.getElementById('layers-panel').classList.toggle('hidden', tabName !== 'layers');
+    document.getElementById('script-panel').classList.toggle('hidden', tabName !== 'script');
     this.renderRightSidebar();
   }
 
@@ -140,18 +150,33 @@ class UIManager {
     const leftOpen = document.getElementById('left-sidebar').classList.contains('open');
     const rightOpen = document.getElementById('right-sidebar').classList.contains('open');
     const sbOpen = document.getElementById('storyboard-bar').classList.contains('open');
-    const panOn = this.app.renderEngine.panMode;
+
     document.querySelectorAll('.mob-nav-btn').forEach(b => {
       const m = b.dataset.mob;
       const active = (m === 'library' && leftOpen) ||
         (m === 'properties' && rightOpen && this.activeRightTab === 'properties') ||
         (m === 'layers' && rightOpen && this.activeRightTab === 'layers') ||
-        (m === 'pages' && sbOpen) ||
-        (m === 'pan' && panOn);
+        (m === 'script' && rightOpen && this.activeRightTab === 'script') ||
+        (m === 'pages' && sbOpen);
       b.classList.toggle('active', active);
     });
+
     const panBtn = document.getElementById('btn-pan-mode');
-    if (panBtn) panBtn.classList.toggle('active', panOn);
+    if (panBtn) panBtn.classList.toggle('active', this.app.renderEngine.panMode);
+
+    const knifeBtn = document.getElementById('btn-knife-mode');
+    if (knifeBtn) knifeBtn.classList.toggle('active', this.app.renderEngine.knifeMode);
+
+    const eyeBtn = document.getElementById('btn-eyedropper');
+    if (eyeBtn) eyeBtn.classList.toggle('active', this.app.renderEngine.eyedropperMode);
+
+    const lockBgBtn = document.getElementById('btn-lock-bg');
+    if (lockBgBtn) {
+      const bgLocked = this.app.projectManager.areBackgroundsLocked(this.app.activePanelId);
+      lockBgBtn.classList.toggle('active', bgLocked);
+      const ic = lockBgBtn.querySelector('.ms');
+      if (ic) ic.textContent = bgLocked ? 'lock' : 'wallpaper';
+    }
   }
 
   toast(msg) {
@@ -160,7 +185,7 @@ class UIManager {
     el.className = 'toast';
     el.textContent = msg;
     container.appendChild(el);
-    setTimeout(() => el.remove(), 2600);
+    setTimeout(() => el.remove(), 2800);
   }
 
   openModal(title, bodyHtml, footerButtons = [], wide = false) {
@@ -190,10 +215,6 @@ class UIManager {
     if (redoBtn) redoBtn.disabled = !this.app.history.canRedo();
   }
 
-  /**
-   * Fast UI sync after canvas edits: skips rebuilding Left Sidebar (preserves scroll!)
-   * and updates ONLY the current page's Storyboard thumbnail (debounced).
-   */
   renderWorkspaceUI(opts = {}) {
     this.renderHeaderState();
     this.renderRightSidebar();
@@ -260,6 +281,7 @@ class UIManager {
     document.getElementById('selection-badge').textContent = selCount
       ? `Đang chọn ${selCount} đối tượng`
       : 'Chưa chọn đối tượng';
+    this._syncMobileNavActive();
   }
 
   renderLeftSidebar() {
@@ -318,6 +340,14 @@ class UIManager {
     else if (['characters', 'backgrounds', 'objects'].includes(this.activeLeftTab)) {
       const labels = { characters: 'Nhân Vật', backgrounds: 'Ảnh Nền', objects: 'Đạo Cụ & Vật Thể' };
       titleEl.textContent = labels[this.activeLeftTab];
+
+      const cleanBtn = document.createElement('button');
+      cleanBtn.className = 'icon-btn sm';
+      cleanBtn.title = 'Xóa các ảnh không dùng trong dự án để giảm dung lượng .lcp';
+      cleanBtn.innerHTML = '<span class="ms">cleaning_services</span>';
+      cleanBtn.onclick = () => this.app.promptCleanUnusedAssets();
+      actEl.appendChild(cleanBtn);
+
       const importBtn = document.createElement('button');
       importBtn.className = 'mini-btn primary';
       importBtn.innerHTML = '<span class="ms">add_photo_alternate</span><span>Nhập ảnh</span>';
@@ -327,10 +357,23 @@ class UIManager {
       };
       actEl.appendChild(importBtn);
 
+      // Thanh tùy chọn tự động nén PNG > 2MB sang WebP
+      const bar = document.createElement('div');
+      bar.className = 'lib-toolbar-bar';
+      bar.innerHTML = `
+        <label class="lib-check-label" title="Tự động chuyển ảnh PNG dung lượng > 2MB sang WebP sắc nét khi nhập">
+          <input type="checkbox" id="chk-auto-compress" ${this.app.assetManager.autoCompressLargePng ? 'checked' : ''}/>
+          <span>Tự nén PNG &gt; 2MB (WebP)</span>
+        </label>`;
+      bar.querySelector('#chk-auto-compress').onchange = (e) => {
+        this.app.assetManager.autoCompressLargePng = e.target.checked;
+      };
+      content.appendChild(bar);
+
       const assets = this.app.assetManager.getByCategory(this.activeLeftTab)
         .filter(a => !q || a.name.toLowerCase().includes(q));
       if (!assets.length) {
-        content.innerHTML = `<p style="color:var(--text-2);font-size:12px;margin-top:14px;line-height:1.6;">Chưa có ảnh. Nhấn <b>Nhập ảnh</b> để thêm vào thư viện.</p>`;
+        content.insertAdjacentHTML('beforeend', `<p style="color:var(--text-2);font-size:12px;margin-top:14px;line-height:1.6;">Chưa có ảnh. Nhấn <b>Nhập ảnh</b> để thêm vào thư viện.</p>`);
         return;
       }
       const grid = document.createElement('div');
@@ -339,15 +382,16 @@ class UIManager {
         const card = document.createElement('div');
         card.className = 'lib-card';
         card.draggable = true;
+        const kb = asset.size ? `${Math.round(asset.size / 1024)} KB` : '';
         card.innerHTML = `
           <div class="card-hover-actions">
             <button class="card-mini-act" data-act="rename" title="Đổi tên"><span class="ms">edit</span></button>
             <button class="card-mini-act" data-act="dup" title="Nhân bản"><span class="ms">content_copy</span></button>
             <button class="card-mini-act" data-act="del" title="Xóa"><span class="ms">close</span></button>
           </div>
-          <div class="lib-thumb"><img src="${this.app.assetManager.getDisplayUrl(asset, 'thumb')}" alt="${asset.name}" loading="lazy"/></div>
+          <div class="lib-thumb"><img src="${this.app.assetManager.getDisplayUrl(asset, 'thumb')}" alt="${this.esc(asset.name)}" loading="lazy"/></div>
           <div class="lib-card-title">${this.esc(asset.name)}</div>
-          <div class="lib-card-meta">${asset.width}×${asset.height}</div>`;
+          <div class="lib-card-meta">${asset.width}×${asset.height}${kb ? ' • ' + kb : ''}</div>`;
         card.ondragstart = (e) => e.dataTransfer.setData('application/comic-item', JSON.stringify({ kind: 'asset', assetId: asset.id }));
         card.onclick = (e) => {
           const btnAct = e.target.closest('[data-act]');
@@ -458,12 +502,15 @@ class UIManager {
     }
 
     else if (this.activeLeftTab === 'gfx') {
-      titleEl.textContent = 'Hiệu Ứng Đồ Họa (14)';
-      const grid = document.createElement('div');
-      grid.className = 'card-grid';
-      this.app.graphicEffectManager.effects
-        .filter(ef => !q || ef.name.toLowerCase().includes(q))
-        .forEach(ef => {
+      titleEl.textContent = `Hiệu Ứng & Screentone (${this.app.graphicEffectManager.effects.length})`;
+      const list = this.app.graphicEffectManager.effects.filter(
+        ef => !q || ef.name.toLowerCase().includes(q) || (ef.group && ef.group.toLowerCase().includes(q))
+      );
+      const groups = [...new Set(list.map(ef => ef.group || 'HIỆU ỨNG'))];
+      groups.forEach(g => {
+        content.insertAdjacentHTML('beforeend', `<div class="group-title">${g}</div><div class="card-grid" data-gfxg="${g}"></div>`);
+        const grid = content.querySelector(`[data-gfxg="${g}"]`);
+        list.filter(ef => (ef.group || 'HIỆU ỨNG') === g).forEach(ef => {
           const card = document.createElement('div');
           card.className = 'lib-card';
           card.draggable = true;
@@ -475,7 +522,7 @@ class UIManager {
           };
           grid.appendChild(card);
         });
-      content.appendChild(grid);
+      });
     }
 
     else if (this.activeLeftTab === 'my-templates') {
@@ -514,7 +561,7 @@ class UIManager {
         card.innerHTML = `
           <div class="card-hover-actions"><button class="card-mini-act" data-del="1" title="Xóa mẫu"><span class="ms">close</span></button></div>
           <div class="lib-thumb">${tpl.kind === 'page' ? this.app.templateManager.renderTemplateThumbSvg(tpl) : `<span style="font-size:11px;font-weight:700;color:var(--accent)">${kindMap[tpl.kind] || tpl.kind}</span>`}</div>
-          <div class="lib-card-title">${tpl.name}</div>`;
+          <div class="lib-card-title">${this.esc(tpl.name)}</div>`;
         card.onclick = (e) => {
           if (e.target.closest('[data-del]')) {
             this.app.templateManager.deleteCustomTemplate(tpl.id).then(() => this.renderLeftSidebar());
@@ -533,15 +580,28 @@ class UIManager {
   renderRightSidebar() {
     if (this.activeRightTab === 'layers') {
       this.renderLayersPanel();
+    } else if (this.activeRightTab === 'script') {
+      this.renderScriptPanel();
     } else {
       this.renderPropertiesPanel();
     }
   }
 
   _buildSwatchesHtml(targetProp) {
-    return `<div class="color-swatches">${this.quickColors.map(c =>
+    const colors = [...new Set([...this.recentSampledColors, ...this.quickColors])];
+    return `<div class="color-swatches">${colors.map(c =>
       `<button type="button" class="swatch-btn" data-swatch-prop="${targetProp}" data-color="${c}" style="background:${c}" title="${c}"></button>`
     ).join('')}</div>`;
+  }
+
+  _buildColorPicker(prop, value, label) {
+    return (
+      `<div class="field"><label>${label}</label>` +
+      `<div class="color-input-row">` +
+      `<input data-prop="${prop}" type="color" value="${value}"/>` +
+      `<button type="button" class="icon-btn sm" data-pick-prop="${prop}" title="Hút màu từ trang vẽ"><span class="ms">colorize</span></button>` +
+      `</div></div>`
+    );
   }
 
   renderPropertiesPanel() {
@@ -549,7 +609,35 @@ class UIManager {
     const page = this.app.projectManager.getCurrentPage();
     if (!page) return;
 
+    // Multi-selection quick actions (e.g. Connect 2 selected bubbles!)
+    if (this.app.selectedIds.length > 1) {
+      const selObjs = this.app.selectedIds.map(id => this.app.projectManager.getObjectById(id)).filter(Boolean);
+      const selBubbles = selObjs.filter(o => o.type === 'bubble');
+      panel.innerHTML = `
+        <div class="prop-section">
+          <div class="prop-title">Đang chọn ${selObjs.length} đối tượng</div>
+          <div class="btn-row">
+            <button class="mini-btn" id="btn-multi-group"><span class="ms">workspaces</span><span>Nhóm lại</span></button>
+            <button class="mini-btn" id="btn-multi-ungroup"><span class="ms">link_off</span><span>Hủy nhóm</span></button>
+            ${selBubbles.length >= 2 ? `<button class="mini-btn primary" id="btn-multi-connect-bubbles"><span class="ms">join_full</span><span>Nối bong bóng đôi</span></button>` : ''}
+          </div>
+        </div>`;
+      const bg = panel.querySelector('#btn-multi-group');
+      if (bg) bg.onclick = () => document.getElementById('btn-group').click();
+      const bu = panel.querySelector('#btn-multi-ungroup');
+      if (bu) bu.onclick = () => document.getElementById('btn-ungroup').click();
+      const bc = panel.querySelector('#btn-multi-connect-bubbles');
+      if (bc) bc.onclick = () => {
+        if (this.app.projectManager.connectBubbles(this.app.selectedIds)) {
+          this.app.commitChange('Nối bong bóng đôi');
+          this.toast('Đã nối thành bong bóng đôi không đường cắt giữa!');
+        }
+      };
+      return;
+    }
+
     if (this.app.selectedIds.length !== 1) {
+      const curGutter = page.gutterSize ?? 12;
       panel.innerHTML = `
         <div class="prop-section">
           <div class="prop-title">Thiết lập trang hiện tại</div>
@@ -571,6 +659,19 @@ class UIManager {
                 ).join('')}
               </select>
             </div>
+          </div>
+        </div>
+        <div class="prop-section">
+          <div class="prop-title">Rãnh khung &amp; Công cụ trang</div>
+          <div class="prop-row single">
+            <div class="field">
+              <div class="range-header"><span>Độ rộng rãnh khung (Gutter)</span><span class="range-val" id="p-gutter-val">${curGutter} px</span></div>
+              <input id="p-gutter-range" type="range" min="0" max="32" step="1" value="${curGutter}"/>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="mini-btn" id="p-btn-knife"><span class="ms">content_cut</span><span>Dao cắt khung (K)</span></button>
+            <button class="mini-btn" id="p-btn-lockbg"><span class="ms">wallpaper</span><span>Khóa/Mở ảnh nền</span></button>
           </div>
         </div>
         <div class="prop-section">
@@ -600,7 +701,7 @@ class UIManager {
         <div class="prop-section">
           <div class="prop-title">Trợ giúp</div>
           <p style="font-size:11.5px;color:var(--text-2);line-height:1.55;">
-            Xem chi tiết cách dùng, chế độ tràn khung và phím tắt tại nút <b>Hướng dẫn</b> (phím <b>F1</b>).
+            Xem chi tiết Dao cắt khung, Bộ lọc màu ảnh, Bong bóng đôi, Kịch bản và phím tắt tại nút <b>Hướng dẫn</b> (phím <b>F1</b>).
           </p>
         </div>`;
 
@@ -618,6 +719,32 @@ class UIManager {
           this.app.renderEngine.fitCanvas();
         }
       };
+
+      const gutterSlider = panel.querySelector('#p-gutter-range');
+      const gutterLabel = panel.querySelector('#p-gutter-val');
+      const startGutterSnap = () => {
+        if (!this._gutterSnapshot) {
+          this._gutterSnapshot = this.app.projectManager.captureGutterSnapshot(page);
+        }
+      };
+      gutterSlider.onmousedown = startGutterSnap;
+      gutterSlider.ontouchstart = startGutterSnap;
+      gutterSlider.onfocus = startGutterSnap;
+      gutterSlider.oninput = (e) => {
+        startGutterSnap();
+        const val = parseInt(e.target.value, 10) || 0;
+        gutterLabel.textContent = `${val} px`;
+        this.app.projectManager.applyGutterFromSnapshot(this._gutterSnapshot, val, page);
+        this.app.renderEngine.render();
+      };
+      gutterSlider.onchange = () => {
+        this._gutterSnapshot = null;
+        this.app.commitChange('Chỉnh độ rộng rãnh khung');
+      };
+
+      panel.querySelector('#p-btn-knife').onclick = () => this.app.toggleKnifeMode();
+      panel.querySelector('#p-btn-lockbg').onclick = () => this.app.toggleLockBackgrounds();
+
       panel.querySelector('#p-num-show').onchange = (e) => {
         this.app.projectManager.project.showPageNumber = e.target.value === 'true';
         this.app.commitChange('Đánh số trang');
@@ -674,7 +801,7 @@ class UIManager {
             <div class="field"><label>Thuộc khung</label>
               <select data-prop="panelId">
                 <option value="">Ngoài khung</option>
-                ${panels.map(p => `<option value="${p.id}" ${obj.panelId === p.id ? 'selected' : ''}>${p.name}</option>`).join('')}
+                ${panels.map(p => `<option value="${p.id}" ${obj.panelId === p.id ? 'selected' : ''}>${this.esc(p.name)}</option>`).join('')}
               </select>
             </div>
             <div class="field"><label>Lớp nội dung</label>
@@ -718,8 +845,8 @@ class UIManager {
         <div class="prop-section">
           <div class="prop-title">Màu nền &amp; Viền Khung</div>
           <div class="prop-row">
-            <div class="field"><label>Màu nền khung</label><input data-prop="fill" type="color" value="${obj.fill || '#f8fafc'}"/></div>
-            <div class="field"><label>Màu viền</label><input data-prop="borderColor" type="color" value="${obj.borderColor || '#111111'}"/></div>
+            ${this._buildColorPicker('fill', obj.fill || '#f8fafc', 'Màu nền khung')}
+            ${this._buildColorPicker('borderColor', obj.borderColor || '#111111', 'Màu viền')}
           </div>
           <div class="field"><label>Màu nền nhanh</label>${this._buildSwatchesHtml('fill')}</div>
           <div class="prop-row">
@@ -746,6 +873,7 @@ class UIManager {
               <span class="ms">polyline</span>
               <span>${this.app.renderEngine.editingPolygonId === obj.id ? 'Xong sửa đỉnh' : 'Chỉnh đỉnh đa giác'}</span>
             </button>
+            <button class="mini-btn" id="btn-panel-lockbg"><span class="ms">wallpaper</span><span>Khóa nền khung</span></button>
           </div>
         </div>`;
     }
@@ -768,7 +896,7 @@ class UIManager {
           </div>
           <div class="prop-row">
             <div class="field"><label>Cỡ chữ</label><input data-prop="fontSize" type="number" min="10" max="120" value="${obj.fontSize || 18}"/></div>
-            <div class="field"><label>Màu chữ</label><input data-prop="textColor" type="color" value="${obj.textColor || '#111111'}"/></div>
+            ${this._buildColorPicker('textColor', obj.textColor || '#111111', 'Màu chữ')}
           </div>
           <div class="prop-row">
             <div class="field"><label>Độ đậm</label>
@@ -808,10 +936,10 @@ class UIManager {
             </div>
           </div>
           <div class="prop-row">
-            <div class="field"><label>Màu nền khung</label><input data-prop="bgColor" type="color" value="${obj.bgColor || '#fff8dc'}"/></div>
-            <div class="field"><label>Màu viền khung</label><input data-prop="borderColor" type="color" value="${obj.borderColor || '#111111'}"/></div>
+            ${this._buildColorPicker('bgColor', obj.bgColor || '#fff8dc', 'Màu nền khung')}
+            ${this._buildColorPicker('borderColor', obj.borderColor || '#111111', 'Màu viền khung')}
           </div>
-          <div class="field"><label>Màu nền nhanh</label>${this._buildSwatchesHtml('bgColor')}</div>
+          <div class="field"><label>Màu nền nhanh / Màu vừa hút</label>${this._buildSwatchesHtml('bgColor')}</div>
           <div class="prop-row">
             <div class="field"><label>Độ dày viền</label><input data-prop="borderWidth" type="number" min="0" max="12" step="0.5" value="${obj.borderWidth || 0}"/></div>
             <div class="field"><label>Bo góc</label><input data-prop="cornerRadius" type="number" min="0" max="60" value="${obj.cornerRadius || 0}"/></div>
@@ -824,9 +952,56 @@ class UIManager {
     }
 
     else if (obj.type === 'image') {
+      const presets = [
+        ['none', 'Gốc'],
+        ['manga-bw', 'Manga Đen Trắng'],
+        ['sepia', 'Hồi ức Sepia'],
+        ['high-contrast', 'Tăng tương phản'],
+        ['warm-sunset', 'Hoàng hôn ấm'],
+        ['cool-night', 'Đêm lạnh'],
+        ['dreamy', 'Mơ màng']
+      ];
+      const curPreset = obj.filterPreset || 'none';
+      const br = obj.brightness ?? 100;
+      const ct = obj.contrast ?? 100;
+      const sa = obj.saturate ?? 100;
+
       html += `
         <div class="prop-section">
-          <div class="prop-title">Hình ảnh &amp; Cắt cúp</div>
+          <div class="prop-title">Bộ lọc màu nhanh (Color Grading)</div>
+          <div class="preset-chips">
+            ${presets.map(([pid, plabel]) =>
+              `<button type="button" class="preset-chip ${curPreset === pid ? 'active' : ''}" data-img-preset="${pid}">${plabel}</button>`
+            ).join('')}
+          </div>
+          <div class="prop-row single">
+            <div class="field">
+              <div class="range-header"><span>Độ sáng</span><span class="range-val" data-rval="brightness">${br}%</span></div>
+              <input data-prop="brightness" type="range" min="40" max="180" step="2" value="${br}"/>
+            </div>
+          </div>
+          <div class="prop-row single">
+            <div class="field">
+              <div class="range-header"><span>Tương phản</span><span class="range-val" data-rval="contrast">${ct}%</span></div>
+              <input data-prop="contrast" type="range" min="40" max="200" step="2" value="${ct}"/>
+            </div>
+          </div>
+          <div class="prop-row single">
+            <div class="field">
+              <div class="range-header"><span>Độ bão hòa màu</span><span class="range-val" data-rval="saturate">${sa}%</span></div>
+              <input data-prop="saturate" type="range" min="0" max="200" step="2" value="${sa}"/>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="mini-btn" id="btn-reset-tone"><span class="ms">restart_alt</span><span>Đặt lại màu gốc</span></button>
+          </div>
+        </div>
+        <div class="prop-section">
+          <div class="prop-title">Viền nhân vật &amp; Cắt cúp</div>
+          <div class="prop-row">
+            <div class="field"><label>Viền ảnh (px)</label><input data-prop="outlineWidth" type="number" min="0" max="20" step="0.5" value="${obj.outlineWidth || 0}"/></div>
+            ${this._buildColorPicker('outlineColor', obj.outlineColor || '#ffffff', 'Màu viền ảnh')}
+          </div>
           <div class="prop-row">
             <div class="field"><label>Cắt trên (%)</label><input data-prop="cropTop" type="number" min="0" max="45" value="${obj.cropTop || 0}"/></div>
             <div class="field"><label>Cắt dưới (%)</label><input data-prop="cropBottom" type="number" min="0" max="45" value="${obj.cropBottom || 0}"/></div>
@@ -834,10 +1009,6 @@ class UIManager {
           <div class="prop-row">
             <div class="field"><label>Cắt trái (%)</label><input data-prop="cropLeft" type="number" min="0" max="45" value="${obj.cropLeft || 0}"/></div>
             <div class="field"><label>Cắt phải (%)</label><input data-prop="cropRight" type="number" min="0" max="45" value="${obj.cropRight || 0}"/></div>
-          </div>
-          <div class="prop-row">
-            <div class="field"><label>Viền ảnh (px)</label><input data-prop="outlineWidth" type="number" min="0" max="20" step="0.5" value="${obj.outlineWidth || 0}"/></div>
-            <div class="field"><label>Màu viền ảnh</label><input data-prop="outlineColor" type="color" value="${obj.outlineColor || '#ffffff'}"/></div>
           </div>
           <div class="btn-row">
             <button class="mini-btn" id="btn-fit-cover" title="Phủ kín toàn bộ khung"><span class="ms">crop_free</span><span>Phủ kín</span></button>
@@ -852,11 +1023,18 @@ class UIManager {
     else if (obj.type === 'bubble') {
       html += `
         <div class="prop-section">
-          <div class="prop-title">Hội thoại &amp; Bong bóng</div>
+          <div class="prop-title">Hội thoại, Bong bóng đôi &amp; Đuôi Bézier</div>
           <div class="prop-row single">
             <div class="field"><label>Nội dung lời thoại</label>
               <textarea data-prop="text" rows="3">${this.esc(obj.text || '')}</textarea>
             </div>
+          </div>
+          <div class="btn-row" style="margin-bottom:10px;">
+            <button class="mini-btn primary" id="btn-spawn-connected" title="Tạo thêm 1 bong bóng liền mạch không có đường cắt giữa">
+              <span class="ms">join_full</span><span>+ Nối bong bóng đôi</span>
+            </button>
+            ${obj.bubbleChainId ? `<button class="mini-btn danger" id="btn-disconnect-bubble"><span class="ms">link_off</span><span>Tách chuỗi</span></button>` : ''}
+            ${obj.hasTail ? `<button class="mini-btn" id="btn-reset-tail-curve" title="Đặt lại điểm uốn cong đuôi Bézier"><span class="ms">gesture</span><span>Đặt lại đuôi</span></button>` : ''}
           </div>
           <div class="prop-row single">
             <div class="field"><label>Phông chữ</label>
@@ -866,11 +1044,12 @@ class UIManager {
             </div>
           </div>
           <div class="prop-row">
-            <div class="field"><label>Màu nền</label><input data-prop="fill" type="color" value="${obj.fill || '#ffffff'}"/></div>
-            <div class="field"><label>Màu viền</label><input data-prop="borderColor" type="color" value="${obj.borderColor || '#111111'}"/></div>
+            ${this._buildColorPicker('fill', obj.fill || '#ffffff', 'Màu nền')}
+            ${this._buildColorPicker('borderColor', obj.borderColor || '#111111', 'Màu viền')}
           </div>
+          <div class="field"><label>Màu nhanh / Màu vừa hút</label>${this._buildSwatchesHtml('fill')}</div>
           <div class="prop-row">
-            <div class="field"><label>Màu chữ</label><input data-prop="textColor" type="color" value="${obj.textColor || '#111111'}"/></div>
+            ${this._buildColorPicker('textColor', obj.textColor || '#111111', 'Màu chữ')}
             <div class="field"><label>Cỡ chữ</label><input data-prop="fontSize" type="number" min="8" max="72" value="${obj.fontSize || 15}"/></div>
           </div>
           <div class="prop-row">
@@ -885,7 +1064,12 @@ class UIManager {
                 <option value="right" ${obj.textAlign === 'right' ? 'selected' : ''}>Căn phải</option>
               </select>
             </div>
-            <div class="field"><label>Độ cong đuôi</label><input data-prop="tailCurve" type="number" min="-80" max="80" value="${obj.tailCurve ?? 16}"/></div>
+            <div class="field"><label>Đuôi bong bóng</label>
+              <select data-prop="hasTail">
+                <option value="true" ${obj.hasTail ? 'selected' : ''}>Có đuôi</option>
+                <option value="false" ${!obj.hasTail ? 'selected' : ''}>Không đuôi</option>
+              </select>
+            </div>
           </div>
         </div>`;
     }
@@ -902,40 +1086,47 @@ class UIManager {
             <div class="field"><label>Độ nghiêng</label><input data-prop="skew" type="number" min="-45" max="45" value="${obj.skew || 0}"/></div>
           </div>
           <div class="prop-row">
-            <div class="field"><label>Màu chữ</label><input data-prop="color" type="color" value="${obj.color || '#ff3b30'}"/></div>
-            <div class="field"><label>Viền trong</label><input data-prop="outlineColor" type="color" value="${obj.outlineColor || '#111111'}"/></div>
+            ${this._buildColorPicker('color', obj.color || '#ff3b30', 'Màu chữ')}
+            ${this._buildColorPicker('outlineColor', obj.outlineColor || '#111111', 'Viền trong')}
           </div>
           <div class="prop-row">
-            <div class="field"><label>Viền ngoài</label><input data-prop="doubleOutlineColor" type="color" value="${obj.doubleOutlineColor || '#ffd60a'}"/></div>
+            ${this._buildColorPicker('doubleOutlineColor', obj.doubleOutlineColor || '#ffd60a', 'Viền ngoài')}
             <div class="field"><label>Giãn chữ</label><input data-prop="letterSpacing" type="number" min="-4" max="30" value="${obj.letterSpacing || 0}"/></div>
           </div>
         </div>`;
     }
 
     else if (obj.type === 'gfx') {
+      const isTone = obj.effectId && (obj.effectId.startsWith('tone-') || obj.effectId === 'mood-gloom');
       html += `
         <div class="prop-section">
-          <div class="prop-title">Hiệu ứng đồ họa</div>
+          <div class="prop-title">Hiệu ứng đồ họa &amp; Screentone</div>
           <div class="prop-row">
-            <div class="field"><label>Màu chính</label><input data-prop="color" type="color" value="${obj.color || '#f5c518'}"/></div>
-            <div class="field"><label>Màu viền</label><input data-prop="strokeColor" type="color" value="${obj.strokeColor || '#111111'}"/></div>
+            ${this._buildColorPicker('color', obj.color || '#f5c518', 'Màu chính')}
+            ${this._buildColorPicker('strokeColor', obj.strokeColor || '#111111', 'Màu viền')}
           </div>
-          <div class="prop-row single">
+          <div class="prop-row">
             <div class="field"><label>Độ dày nét</label><input data-prop="strokeWidth" type="number" min="0" max="14" value="${obj.strokeWidth ?? 2}"/></div>
+            ${isTone ? `<div class="field"><label>Mật độ hạt/sọc</label><input data-prop="density" type="range" min="5" max="24" step="1" value="${obj.density || 10}"/></div>` : ''}
           </div>
         </div>`;
     }
 
     panel.innerHTML = html;
 
+    // Bind standard property controls
     panel.querySelectorAll('[data-prop]').forEach(el => {
       const prop = el.dataset.prop;
       const updateVal = (commit) => {
         let val = el.value;
         if (el.type === 'number' || el.type === 'range') val = parseFloat(val) || 0;
-        if (prop === 'clipping' || prop === 'hasBg' || prop === 'overlayOtherPanels') val = val === 'true';
+        if (prop === 'clipping' || prop === 'hasBg' || prop === 'overlayOtherPanels' || prop === 'hasTail') val = val === 'true';
         if (prop === 'panelId') val = val || null;
         obj[prop] = val;
+
+        const rvalEl = panel.querySelector(`[data-rval="${prop}"]`);
+        if (rvalEl) rvalEl.textContent = `${Math.round(val)}%`;
+
         if (prop === 'layerRole' && obj.panelId) {
           this.app.projectManager.sortPanelChildrenByRole(obj.panelId);
         }
@@ -949,6 +1140,65 @@ class UIManager {
       el.oninput = () => updateVal(false);
       el.onchange = () => updateVal(true);
     });
+
+    // Bind inline Eyedropper buttons next to color pickers
+    panel.querySelectorAll('[data-pick-prop]').forEach(btn => {
+      btn.onclick = () => {
+        const targetProp = btn.dataset.pickProp;
+        if (window.innerWidth <= 1100) this.closeAllDrawers();
+        this.app.startEyedropperForProperty(obj, targetProp);
+      };
+    });
+
+    // Bind Image Color Grading presets
+    panel.querySelectorAll('[data-img-preset]').forEach(btn => {
+      btn.onclick = () => {
+        obj.filterPreset = btn.dataset.imgPreset;
+        this.app.commitChange('Bộ lọc màu ảnh');
+      };
+    });
+
+    const resetTone = panel.querySelector('#btn-reset-tone');
+    if (resetTone) {
+      resetTone.onclick = () => {
+        obj.filterPreset = 'none';
+        obj.brightness = 100;
+        obj.contrast = 100;
+        obj.saturate = 100;
+        this.app.commitChange('Đặt lại màu ảnh');
+      };
+    }
+
+    // Bind Bubble Connected & Tail Reset buttons
+    const spawnConn = panel.querySelector('#btn-spawn-connected');
+    if (spawnConn) {
+      spawnConn.onclick = () => {
+        const paired = this.app.projectManager.spawnConnectedBubble(obj);
+        if (paired) {
+          this.app.selectObjects([paired.id]);
+          this.app.commitChange('Nối bong bóng đôi');
+          this.toast('Đã tạo bong bóng đôi liền mạch! Kéo tự do để xếp vị trí.');
+        }
+      };
+    }
+    const disConn = panel.querySelector('#btn-disconnect-bubble');
+    if (disConn) {
+      disConn.onclick = () => {
+        if (this.app.projectManager.disconnectBubble(obj.id)) {
+          this.app.commitChange('Tách bong bóng đôi');
+          this.toast('Đã tách khỏi chuỗi bong bóng đôi.');
+        }
+      };
+    }
+    const resetTail = panel.querySelector('#btn-reset-tail-curve');
+    if (resetTail) {
+      resetTail.onclick = () => {
+        obj.tailCtrlX = null;
+        obj.tailCtrlY = null;
+        obj.tailCurve = 18;
+        this.app.commitChange('Đặt lại đuôi cong');
+      };
+    }
 
     panel.querySelectorAll('[data-swatch-prop]').forEach(btn => {
       btn.onclick = () => {
@@ -979,6 +1229,9 @@ class UIManager {
       };
     }
 
+    const panelLockBg = panel.querySelector('#btn-panel-lockbg');
+    if (panelLockBg) panelLockBg.onclick = () => this.app.toggleLockBackgrounds(obj.id);
+
     const fitCover = panel.querySelector('#btn-fit-cover');
     if (fitCover) fitCover.onclick = () => this.app.fitImageToPanel(obj, 'cover');
     const fitContain = panel.querySelector('#btn-fit-contain');
@@ -1001,6 +1254,14 @@ class UIManager {
     if (!page) return;
     container.innerHTML = '';
 
+    const bgLocked = this.app.projectManager.areBackgroundsLocked(this.app.activePanelId);
+    const topAct = document.createElement('div');
+    topAct.className = 'btn-row';
+    topAct.style.marginBottom = '10px';
+    topAct.innerHTML = `<button class="mini-btn ${bgLocked ? 'active' : ''}" id="layers-lock-bg"><span class="ms">${bgLocked ? 'lock' : 'wallpaper'}</span><span>${bgLocked ? 'Mở khóa Ảnh nền' : 'Khóa nhanh Ảnh nền'}</span></button>`;
+    topAct.querySelector('#layers-lock-bg').onclick = () => this.app.toggleLockBackgrounds();
+    container.appendChild(topAct);
+
     const icons = { panel: 'crop_square', image: 'image', bubble: 'chat_bubble', text: 'title', sfx: 'campaign', gfx: 'auto_awesome' };
     const roleLabels = { background: 'Nền', character: 'Nhân vật', object: 'Đạo cụ', bubble: 'Thoại', text: 'Văn bản', effect: 'Hiệu ứng' };
 
@@ -1010,7 +1271,7 @@ class UIManager {
       const isPop = obj.overflowMode && obj.overflowMode !== 'clipped';
       row.innerHTML = `
         <span class="layer-icon"><span class="ms">${icons[obj.type] || 'shapes'}</span></span>
-        <span class="layer-name" title="${this.esc(obj.name)}">${obj.groupId ? '[Nhóm] ' : ''}${this.esc(obj.name || obj.type)}</span>
+        <span class="layer-name" title="${this.esc(obj.name)}">${obj.bubbleChainId ? '[Đôi] ' : (obj.groupId ? '[Nhóm] ' : '')}${this.esc(obj.name || obj.type)}</span>
         ${isPop ? `<span class="layer-role-tag pop" title="Tràn viền khung">Tràn</span>` : ''}
         <span class="layer-role-tag">${roleLabels[obj.layerRole] || obj.type}</span>
         <button class="layer-act ${obj.visible === false ? 'active' : ''}" data-act="vis" title="Ẩn/Hiện (H)">
@@ -1093,6 +1354,147 @@ class UIManager {
       container.appendChild(freeTitle);
       [...freeObjs].reverse().forEach(o => container.appendChild(makeChildRow(o)));
     }
+  }
+
+  // ============================================================================
+  // BẢNG KỊCH BẢN (SCRIPT DOCK)
+  // ============================================================================
+  _parseScriptLines(rawText) {
+    return String(rawText || '')
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .filter(Boolean)
+      .map((line, idx) => {
+        let speaker = '';
+        let text = line;
+        let suggestedStyle = 'oval';
+        let isNarration = false;
+
+        if (/^\[(.+?)\]\s*(.*)$/.test(line)) {
+          const m = line.match(/^\[(.+?)\]\s*(.*)$/);
+          speaker = m[1].trim();
+          text = m[2].trim() || m[1].trim();
+          isNarration = true;
+        } else if (/^([^:]{1,28}):\s*(.+)$/.test(line)) {
+          const m = line.match(/^([^:]{1,28}):\s*(.+)$/);
+          speaker = m[1].trim();
+          text = m[2].trim();
+          if (/dẫn chuyện|narrator|chú thích|cảnh/i.test(speaker)) isNarration = true;
+        }
+
+        if (/^\(.*\)$/.test(text) || /suy nghĩ/i.test(speaker)) {
+          suggestedStyle = 'thought-cloud';
+          text = text.replace(/^\(|\)$/g, '').trim();
+        } else if (/!{2,}/.test(text) || (text.length > 3 && text === text.toUpperCase() && /[A-ZÀ-Ỹ]/.test(text))) {
+          suggestedStyle = 'shout';
+        } else if (/\.\.\./.test(text) && /thì thầm|suỵt/i.test(line)) {
+          suggestedStyle = 'whisper';
+        }
+
+        return { idx, raw: line, speaker, text, suggestedStyle, isNarration };
+      });
+  }
+
+  renderScriptPanel() {
+    const container = document.getElementById('script-panel');
+    const proj = this.app.projectManager.project;
+    if (!container || !proj) return;
+
+    const currentVal = proj.scriptText || '';
+    const existingTa = container.querySelector('#script-textarea');
+
+    if (!existingTa) {
+      container.innerHTML = `
+        <div class="prop-section">
+          <div class="prop-title">Bảng Kịch Bản (Script Dock)</div>
+          <p style="font-size:11px;color:var(--text-2);margin-bottom:8px;line-height:1.45;">
+            Dán kịch bản thoại (mỗi dòng 1 câu, dạng <code>Nhân vật: Lời thoại</code> hoặc <code>[Dẫn chuyện] ...</code>), sau đó bấm <b>+ Bong bóng</b> để chèn nhanh vào khung đang chọn.
+          </p>
+          <textarea id="script-textarea" class="script-editor-area" placeholder="Ví dụ:&#10;[Dẫn chuyện] Sáng sớm tại phố cổ...&#10;Minh: Cậu đã sẵn sàng chưa?!&#10;Lan (suy nghĩ): Mình hơi lo một chút...">${this.esc(currentVal)}</textarea>
+          <div class="btn-row">
+            <button class="mini-btn" id="btn-script-sample"><span class="ms">auto_fix_high</span><span>Kịch bản mẫu</span></button>
+            <button class="mini-btn danger" id="btn-script-clear"><span class="ms">delete_sweep</span><span>Xóa hết</span></button>
+          </div>
+        </div>
+        <div class="prop-section">
+          <div class="prop-title" id="script-lines-count">Các câu thoại</div>
+          <div id="script-lines-list" class="script-lines-list"></div>
+        </div>`;
+
+      const ta = container.querySelector('#script-textarea');
+      ta.oninput = (e) => {
+        proj.scriptText = e.target.value;
+        this._renderScriptLineCards(container, proj.scriptText);
+        this.app._scheduleAutosave();
+      };
+      container.querySelector('#btn-script-sample').onclick = () => {
+        proj.scriptText =
+          '[Dẫn chuyện] Ba năm sau ngày định mệnh đó...\n' +
+          'Nam: DỪNG LẠI NGAY!! Đừng đi một mình!\n' +
+          'Linh (suy nghĩ): Mình không thể kéo cậu ấy vào rắc rối này.\n' +
+          'Linh: Xin lỗi... đây là chuyện riêng của tôi.';
+        ta.value = proj.scriptText;
+        this._usedScriptLines.clear();
+        this._renderScriptLineCards(container, proj.scriptText);
+        this.app._scheduleAutosave();
+      };
+      container.querySelector('#btn-script-clear').onclick = () => {
+        proj.scriptText = '';
+        ta.value = '';
+        this._usedScriptLines.clear();
+        this._renderScriptLineCards(container, '');
+        this.app._scheduleAutosave();
+      };
+    } else if (document.activeElement !== existingTa && existingTa.value !== currentVal) {
+      existingTa.value = currentVal;
+    }
+
+    this._renderScriptLineCards(container, currentVal);
+  }
+
+  _renderScriptLineCards(container, rawText) {
+    const listEl = container.querySelector('#script-lines-list');
+    const countEl = container.querySelector('#script-lines-count');
+    if (!listEl) return;
+
+    const lines = this._parseScriptLines(rawText);
+    if (countEl) countEl.textContent = `Danh sách câu thoại (${lines.length})`;
+    listEl.innerHTML = '';
+
+    if (!lines.length) {
+      listEl.innerHTML = `<p style="font-size:11.5px;color:var(--text-2);line-height:1.5;">Chưa có dòng thoại nào. Hãy dán kịch bản vào ô phía trên.</p>`;
+      return;
+    }
+
+    lines.forEach(item => {
+      const used = this._usedScriptLines.has(item.raw);
+      const card = document.createElement('div');
+      card.className = `script-line-card ${used ? 'used' : ''}`;
+      card.innerHTML = `
+        <div class="script-line-head">
+          <span class="script-speaker">${this.esc(item.speaker || (item.isNarration ? 'Dẫn chuyện' : `Câu #${item.idx + 1}`))}</span>
+          ${used ? '<span class="layer-role-tag pop">Đã chèn ✓</span>' : ''}
+        </div>
+        <div class="script-line-text">${this.esc(item.text)}</div>
+        <div class="script-line-actions">
+          <button class="mini-btn primary" data-act="bubble"><span class="ms">chat_bubble</span><span>+ Bong bóng</span></button>
+          <button class="mini-btn" data-act="text"><span class="ms">title</span><span>+ Khung chữ</span></button>
+        </div>`;
+
+      card.querySelector('[data-act="bubble"]').onclick = () => {
+        this._usedScriptLines.add(item.raw);
+        this.app.addBubbleWithText(item.text, item.suggestedStyle);
+        if (window.innerWidth <= 768) this.closeAllDrawers();
+        this._renderScriptLineCards(container, rawText);
+      };
+      card.querySelector('[data-act="text"]').onclick = () => {
+        this._usedScriptLines.add(item.raw);
+        this.app.addTextWithContent(item.text, item.isNarration ? 'box-light' : 'plain');
+        if (window.innerWidth <= 768) this.closeAllDrawers();
+        this._renderScriptLineCards(container, rawText);
+      };
+      listEl.appendChild(card);
+    });
   }
 
   renderStoryboard() {
