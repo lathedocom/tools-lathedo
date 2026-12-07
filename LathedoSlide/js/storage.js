@@ -146,12 +146,15 @@
   };
 
   // Nạp lại ObjectURL cho tất cả ảnh đang được dùng khi mở trang
+ // Nạp lại ObjectURL cho tất cả ảnh đang được dùng khi mở trang
   L.restoreImageAssets = async () => {
+    if (!L.state || !Array.isArray(L.state.scenes)) return;
     const neededIds = new Set();
-    (L.state.scenes || []).forEach((sc) => {
+    L.state.scenes.forEach((sc) => {
+      if (!sc) return;
       if (sc.bgAssetId) neededIds.add(sc.bgAssetId);
       (sc.images || []).forEach((im) => {
-        if (im.assetId) neededIds.add(im.assetId);
+        if (im && im.assetId) neededIds.add(im.assetId);
       });
     });
 
@@ -166,11 +169,13 @@
 
   // Dọn các ảnh mồ côi không còn nằm trong cảnh nào
   L.gcUnusedImageAssets = async () => {
+    if (!L.state || !Array.isArray(L.state.scenes)) return;
     const usedIds = new Set();
-    (L.state.scenes || []).forEach((sc) => {
+    L.state.scenes.forEach((sc) => {
+      if (!sc) return;
       if (sc.bgAssetId) usedIds.add(sc.bgAssetId);
       (sc.images || []).forEach((im) => {
-        if (im.assetId) usedIds.add(im.assetId);
+        if (im && im.assetId) usedIds.add(im.assetId);
       });
     });
 
@@ -189,7 +194,6 @@
       }
     }
   };
-
   // =========================================================================
   // 2. SNAPSHOT NỘI BỘ SIÊU NHẸ (DÙNG CHO UNDO / REDO & AUTOSAVE)
   // =========================================================================
