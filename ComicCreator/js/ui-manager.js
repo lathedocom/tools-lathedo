@@ -1,6 +1,7 @@
 /**
  * UIManager – Giao diện Dark Mode Icon-driven (Material Symbols Rounded), 100% Tiếng Việt,
- * hỗ trợ Thuộc tính nâng cao (Color Grading, Rãnh khung, Bong bóng đôi, Hút màu), Quản lý Lớp & Bảng Kịch bản (Script Dock).
+ * hỗ trợ Thuộc tính nâng cao (Color Grading, Rãnh khung, Bong bóng đôi, Hút màu),
+ * Quản lý Lớp (nút Lên/Xuống + Kéo-Thả chuyển lớp/khung), Bảng Kịch bản & rAF render throttle.
  */
 class UIManager {
   constructor(app) {
@@ -11,6 +12,8 @@ class UIManager {
     this._sbThumbTimer = null;
     this._gutterSnapshot = null;
     this._usedScriptLines = new Set();
+    this._renderRafId = null;
+    this._dragLayerId = null;
 
     this.fontOptions = [
       { label: 'Be Vietnam Pro', value: '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif' },
@@ -33,6 +36,14 @@ class UIManager {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  _scheduleRender() {
+    if (this._renderRafId) return;
+    this._renderRafId = requestAnimationFrame(() => {
+      this._renderRafId = null;
+      this.app.renderEngine.render();
+    });
   }
 
   addSampledColor(hex) {
@@ -251,7 +262,7 @@ class UIManager {
         });
       }
       if (label) label.textContent = `${idx + 1}. ${page.name}`;
-    }, 220);
+    }, 240);
   }
 
   renderAll() {
@@ -293,20 +304,21 @@ class UIManager {
     const q = this.searchQuery;
 
     if (this.activeLeftTab === 'page-templates') {
-      titleEl.textContent = 'Mẫu Bố Cục Trang (26)';
-      const groups = [...new Set(this.app.templateManager.pageTemplates.map(t => t.group))];
+      const allTpls = this.app.templateManager.pageTemplates;
+      titleEl.textContent = `Mẫu Bố Cục Trang (${allTpls.length})`;
+      const groups = [...new Set(allTpls.map(t => t.group))];
       groups.forEach(g => {
-        const items = this.app.templateManager.pageTemplates.filter(
-          t => t.group === g && (!q || t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q))
+        const items = allTpls.filter(
+          t => t.group === g && (!q || t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q) || g.toLowerCase().includes(q))
         );
         if (!items.length) return;
-        content.insertAdjacentHTML('beforeend', `<div class="group-title">${g}</div><div class="card-grid" data-g="${g}"></div>`);
-        const grid = content.querySelector(`[data-g="${g}"]`);
+        content.insertAdjacentHTML('beforeend', `<div class="group-title">${this.esc(g)}</div><div class="card-grid" data-g="${this.esc(g)}"></div>`);
+        const grid = content.querySelector(`[data-g="${CSS.escape(g)}"]`);
         items.forEach(tpl => {
           const card = document.createElement('div');
           card.className = 'lib-card';
           card.title = tpl.desc;
-          card.innerHTML = `<div class="lib-thumb">${this.app.templateManager.renderTemplateThumbSvg(tpl)}</div><div class="lib-card-title">${tpl.name}</div>`;
+          card.innerHTML = `<div class="lib-thumb">${this.app.templateManager.renderTemplateThumbSvg(tpl)}</div><div class="lib-card-title">${this.esc(tpl.name)}</div>`;
           card.onclick = () => {
             this.app.promptApplyPageTemplate(tpl);
             if (window.innerWidth <= 768) this.closeAllDrawers();
@@ -317,16 +329,17 @@ class UIManager {
     }
 
     else if (this.activeLeftTab === 'panel-templates') {
-      titleEl.textContent = 'Hình Dạng Khung (13)';
+      const shapes = this.app.templateManager.panelShapes;
+      titleEl.textContent = `Hình Dạng Khung (${shapes.length})`;
       const grid = document.createElement('div');
       grid.className = 'card-grid';
-      this.app.templateManager.panelShapes
+      shapes
         .filter(s => !q || s.name.toLowerCase().includes(q))
         .forEach(shape => {
           const card = document.createElement('div');
           card.className = 'lib-card';
           card.draggable = true;
-          card.innerHTML = `<div class="lib-thumb">${this.app.templateManager.renderPanelShapeThumbSvg(shape)}</div><div class="lib-card-title">${shape.name}</div>`;
+          card.innerHTML = `<div class="lib-thumb">${this.app.templateManager.renderPanelShapeThumbSvg(shape)}</div><div class="lib-card-title">${this.esc(shape.name)}</div>`;
           card.ondragstart = (e) => e.dataTransfer.setData('application/comic-item', JSON.stringify({ kind: 'panel', shapeId: shape.id }));
           card.onclick = () => {
             this.app.addPanelShape(shape.id);
@@ -357,7 +370,6 @@ class UIManager {
       };
       actEl.appendChild(importBtn);
 
-      // Thanh tùy chọn tự động nén PNG > 2MB sang WebP
       const bar = document.createElement('div');
       bar.className = 'lib-toolbar-bar';
       bar.innerHTML = `
@@ -425,13 +437,13 @@ class UIManager {
       );
       const groups = [...new Set(list.map(s => s.group))];
       groups.forEach(g => {
-        content.insertAdjacentHTML('beforeend', `<div class="group-title">${g}</div><div class="card-grid" data-bg="${g}"></div>`);
-        const grid = content.querySelector(`[data-bg="${g}"]`);
+        content.insertAdjacentHTML('beforeend', `<div class="group-title">${this.esc(g)}</div><div class="card-grid" data-bg="${this.esc(g)}"></div>`);
+        const grid = content.querySelector(`[data-bg="${CSS.escape(g)}"]`);
         list.filter(s => s.group === g).forEach(st => {
           const card = document.createElement('div');
           card.className = 'lib-card';
           card.draggable = true;
-          card.innerHTML = `<div class="lib-thumb">${this.app.bubbleManager.renderThumbSvg(st)}</div><div class="lib-card-title">${st.name}</div>`;
+          card.innerHTML = `<div class="lib-thumb">${this.app.bubbleManager.renderThumbSvg(st)}</div><div class="lib-card-title">${this.esc(st.name)}</div>`;
           card.ondragstart = (e) => e.dataTransfer.setData('application/comic-item', JSON.stringify({ kind: 'bubble', styleId: st.id }));
           card.onclick = () => {
             this.app.addBubble(st.id);
@@ -466,10 +478,10 @@ class UIManager {
             : `color:#f3f6fc;`;
           card.innerHTML = `
             <div class="lib-thumb tall-auto">
-              <span style="font-weight:${p.fontWeight};font-size:13px;${previewStyle}">${p.text}</span>
+              <span style="font-weight:${p.fontWeight};font-size:13px;${previewStyle}">${this.esc(p.text)}</span>
             </div>
-            <div class="lib-card-title">${p.name}</div>
-            <div class="lib-card-meta">${p.desc}</div>`;
+            <div class="lib-card-title">${this.esc(p.name)}</div>
+            <div class="lib-card-meta">${this.esc(p.desc)}</div>`;
           card.ondragstart = (e) => e.dataTransfer.setData('application/comic-item', JSON.stringify({ kind: 'text', presetId: p.id }));
           card.onclick = () => {
             this.app.addText(p.id);
@@ -481,16 +493,18 @@ class UIManager {
     }
 
     else if (this.activeLeftTab === 'sfx') {
-      titleEl.textContent = 'Chữ Tượng Thanh (11)';
+      const presets = this.app.textEffectManager.presets;
+      titleEl.textContent = `Chữ Tượng Thanh (${presets.length})`;
       const grid = document.createElement('div');
       grid.className = 'card-grid';
-      this.app.textEffectManager.presets
+      presets
         .filter(p => !q || p.text.toLowerCase().includes(q) || p.style.toLowerCase().includes(q))
         .forEach(p => {
           const card = document.createElement('div');
           card.className = 'lib-card';
           card.draggable = true;
-          card.innerHTML = `<div class="lib-thumb"><span style="font-family:Impact,sans-serif;font-size:19px;color:${p.color};-webkit-text-stroke:1px ${p.outline};transform:skewX(${p.skew}deg)">${p.text}</span></div><div class="lib-card-title">${p.text} (${p.style})</div>`;
+          const previewSize = p.text.length > 8 ? 14 : (p.text.length > 5 ? 16 : 19);
+          card.innerHTML = `<div class="lib-thumb"><span style="font-family:Impact,'Arial Black',sans-serif;font-size:${previewSize}px;color:${p.color};-webkit-text-stroke:1px ${p.outline};transform:skewX(${p.skew}deg);text-align:center;line-height:1.1;">${this.esc(p.text)}</span></div><div class="lib-card-title">${this.esc(p.text)} (${this.esc(p.style)})</div>`;
           card.ondragstart = (e) => e.dataTransfer.setData('application/comic-item', JSON.stringify({ kind: 'sfx', presetId: p.id }));
           card.onclick = () => {
             this.app.addSfx(p.id);
@@ -502,19 +516,20 @@ class UIManager {
     }
 
     else if (this.activeLeftTab === 'gfx') {
-      titleEl.textContent = `Hiệu Ứng & Screentone (${this.app.graphicEffectManager.effects.length})`;
-      const list = this.app.graphicEffectManager.effects.filter(
+      const allEffects = this.app.graphicEffectManager.effects;
+      titleEl.textContent = `Hiệu Ứng & Screentone (${allEffects.length})`;
+      const list = allEffects.filter(
         ef => !q || ef.name.toLowerCase().includes(q) || (ef.group && ef.group.toLowerCase().includes(q))
       );
       const groups = [...new Set(list.map(ef => ef.group || 'HIỆU ỨNG'))];
       groups.forEach(g => {
-        content.insertAdjacentHTML('beforeend', `<div class="group-title">${g}</div><div class="card-grid" data-gfxg="${g}"></div>`);
-        const grid = content.querySelector(`[data-gfxg="${g}"]`);
+        content.insertAdjacentHTML('beforeend', `<div class="group-title">${this.esc(g)}</div><div class="card-grid" data-gfxg="${this.esc(g)}"></div>`);
+        const grid = content.querySelector(`[data-gfxg="${CSS.escape(g)}"]`);
         list.filter(ef => (ef.group || 'HIỆU ỨNG') === g).forEach(ef => {
           const card = document.createElement('div');
           card.className = 'lib-card';
           card.draggable = true;
-          card.innerHTML = `<div class="lib-thumb">${this.app.graphicEffectManager.renderThumbSvg(ef)}</div><div class="lib-card-title">${ef.name}</div>`;
+          card.innerHTML = `<div class="lib-thumb">${this.app.graphicEffectManager.renderThumbSvg(ef)}</div><div class="lib-card-title">${this.esc(ef.name)}</div>`;
           card.ondragstart = (e) => e.dataTransfer.setData('application/comic-item', JSON.stringify({ kind: 'gfx', effectId: ef.id }));
           card.onclick = () => {
             this.app.addGfx(ef.id);
@@ -609,7 +624,6 @@ class UIManager {
     const page = this.app.projectManager.getCurrentPage();
     if (!page) return;
 
-    // Multi-selection quick actions (e.g. Connect 2 selected bubbles!)
     if (this.app.selectedIds.length > 1) {
       const selObjs = this.app.selectedIds.map(id => this.app.projectManager.getObjectById(id)).filter(Boolean);
       const selBubbles = selObjs.filter(o => o.type === 'bubble');
@@ -701,14 +715,14 @@ class UIManager {
         <div class="prop-section">
           <div class="prop-title">Trợ giúp</div>
           <p style="font-size:11.5px;color:var(--text-2);line-height:1.55;">
-            Xem chi tiết Dao cắt khung, Bộ lọc màu ảnh, Bong bóng đôi, Kịch bản và phím tắt tại nút <b>Hướng dẫn</b> (phím <b>F1</b>).
+            Xem chi tiết Dao cắt khung, Bộ lọc màu ảnh, Bong bóng đôi, Đổi vị trí lớp và phím tắt tại nút <b>Hướng dẫn</b> (phím <b>F1</b>).
           </p>
         </div>`;
 
       panel.querySelector('#p-page-name').onchange = (e) => { page.name = e.target.value; this.app.commitChange('Đổi tên trang'); };
       panel.querySelector('#p-page-w').onchange = (e) => { page.width = Math.max(200, +e.target.value); this.app.commitChange('Đổi kích cỡ trang'); };
       panel.querySelector('#p-page-h').onchange = (e) => { page.height = Math.max(200, +e.target.value); this.app.commitChange('Đổi kích cỡ trang'); };
-      panel.querySelector('#p-page-bg').oninput = (e) => { page.background = e.target.value; this.app.renderEngine.render(); };
+      panel.querySelector('#p-page-bg').oninput = (e) => { page.background = e.target.value; this._scheduleRender(); };
       panel.querySelector('#p-page-bg').onchange = () => this.app.commitChange('Đổi màu nền trang');
       panel.querySelector('#p-page-preset').onchange = (e) => {
         const pr = this.app.templateManager.pagePresets[e.target.value];
@@ -735,7 +749,7 @@ class UIManager {
         const val = parseInt(e.target.value, 10) || 0;
         gutterLabel.textContent = `${val} px`;
         this.app.projectManager.applyGutterFromSnapshot(this._gutterSnapshot, val, page);
-        this.app.renderEngine.render();
+        this._scheduleRender();
       };
       gutterSlider.onchange = () => {
         this._gutterSnapshot = null;
@@ -807,11 +821,12 @@ class UIManager {
             <div class="field"><label>Lớp nội dung</label>
               <select data-prop="layerRole">
                 <option value="background" ${obj.layerRole === 'background' ? 'selected' : ''}>1. Ảnh nền</option>
+                <option value="bg-effect" ${obj.layerRole === 'bg-effect' ? 'selected' : ''}>1.5. Hiệu ứng nền (Tone)</option>
                 <option value="character" ${obj.layerRole === 'character' ? 'selected' : ''}>2. Nhân vật</option>
                 <option value="object" ${obj.layerRole === 'object' ? 'selected' : ''}>3. Đạo cụ</option>
                 <option value="bubble" ${obj.layerRole === 'bubble' ? 'selected' : ''}>4. Hội thoại</option>
                 <option value="text" ${obj.layerRole === 'text' ? 'selected' : ''}>5. Văn bản</option>
-                <option value="effect" ${obj.layerRole === 'effect' ? 'selected' : ''}>6. Hiệu ứng</option>
+                <option value="effect" ${obj.layerRole === 'effect' ? 'selected' : ''}>6. Hiệu ứng trên nhân vật</option>
               </select>
             </div>
           </div>
@@ -1093,6 +1108,15 @@ class UIManager {
             ${this._buildColorPicker('doubleOutlineColor', obj.doubleOutlineColor || '#ffd60a', 'Viền ngoài')}
             <div class="field"><label>Giãn chữ</label><input data-prop="letterSpacing" type="number" min="-4" max="30" value="${obj.letterSpacing || 0}"/></div>
           </div>
+          <div class="prop-row">
+            <div class="field"><label>Màu chuyển sắc</label>
+              <select data-prop="useGradient">
+                <option value="false" ${!obj.useGradient ? 'selected' : ''}>Tắt</option>
+                <option value="true" ${obj.useGradient ? 'selected' : ''}>Bật</option>
+              </select>
+            </div>
+            ${this._buildColorPicker('gradientEnd', obj.gradientEnd || '#ffffff', 'Màu chuyển cuối')}
+          </div>
         </div>`;
     }
 
@@ -1106,7 +1130,7 @@ class UIManager {
             ${this._buildColorPicker('strokeColor', obj.strokeColor || '#111111', 'Màu viền')}
           </div>
           <div class="prop-row">
-            <div class="field"><label>Độ dày nét</label><input data-prop="strokeWidth" type="number" min="0" max="14" value="${obj.strokeWidth ?? 2}"/></div>
+            <div class="field"><label>Độ dày nét</label><input data-prop="strokeWidth" type="number" min="0" max="14" step="0.5" value="${obj.strokeWidth ?? 2}"/></div>
             ${isTone ? `<div class="field"><label>Mật độ hạt/sọc</label><input data-prop="density" type="range" min="5" max="24" step="1" value="${obj.density || 10}"/></div>` : ''}
           </div>
         </div>`;
@@ -1114,13 +1138,13 @@ class UIManager {
 
     panel.innerHTML = html;
 
-    // Bind standard property controls
+    // Bind standard property controls with rAF throttling for smooth sliders
     panel.querySelectorAll('[data-prop]').forEach(el => {
       const prop = el.dataset.prop;
       const updateVal = (commit) => {
         let val = el.value;
         if (el.type === 'number' || el.type === 'range') val = parseFloat(val) || 0;
-        if (prop === 'clipping' || prop === 'hasBg' || prop === 'overlayOtherPanels' || prop === 'hasTail') val = val === 'true';
+        if (['clipping', 'hasBg', 'overlayOtherPanels', 'hasTail', 'useGradient'].includes(prop)) val = val === 'true';
         if (prop === 'panelId') val = val || null;
         obj[prop] = val;
 
@@ -1134,14 +1158,16 @@ class UIManager {
           this.app.setActivePanel(val, false);
           this.app.projectManager.sortPanelChildrenByRole(val);
         }
-        this.app.renderEngine.render();
-        if (commit) this.app.commitChange('Cập nhật thuộc tính');
+        if (commit) {
+          this.app.commitChange('Cập nhật thuộc tính');
+        } else {
+          this._scheduleRender();
+        }
       };
       el.oninput = () => updateVal(false);
       el.onchange = () => updateVal(true);
     });
 
-    // Bind inline Eyedropper buttons next to color pickers
     panel.querySelectorAll('[data-pick-prop]').forEach(btn => {
       btn.onclick = () => {
         const targetProp = btn.dataset.pickProp;
@@ -1150,7 +1176,6 @@ class UIManager {
       };
     });
 
-    // Bind Image Color Grading presets
     panel.querySelectorAll('[data-img-preset]').forEach(btn => {
       btn.onclick = () => {
         obj.filterPreset = btn.dataset.imgPreset;
@@ -1169,7 +1194,6 @@ class UIManager {
       };
     }
 
-    // Bind Bubble Connected & Tail Reset buttons
     const spawnConn = panel.querySelector('#btn-spawn-connected');
     if (spawnConn) {
       spawnConn.onclick = () => {
@@ -1211,8 +1235,9 @@ class UIManager {
 
     panel.querySelectorAll('[data-order]').forEach(btn => {
       btn.onclick = () => {
-        this.app.projectManager.reorderLayer(obj.id, btn.dataset.order);
-        this.app.commitChange('Sắp xếp lớp');
+        if (this.app.projectManager.reorderLayer(obj.id, btn.dataset.order)) {
+          this.app.commitChange('Sắp xếp lớp');
+        }
       };
     });
 
@@ -1222,7 +1247,21 @@ class UIManager {
     const editPolyBtn = panel.querySelector('#btn-edit-poly');
     if (editPolyBtn) {
       editPolyBtn.onclick = () => {
-        if (!obj.points) obj.points = [[0, 0], [1, 0], [1, 1], [0, 1]];
+        if (!obj.points) {
+          if (this.app.projectManager.isEllipsePanel(obj)) {
+            const pts = [];
+            for (let i = 0; i < 12; i++) {
+              const a = (i / 12) * Math.PI * 2;
+              pts.push([
+                Number((0.5 + Math.cos(a) * 0.5).toFixed(3)),
+                Number((0.5 + Math.sin(a) * 0.5).toFixed(3))
+              ]);
+            }
+            obj.points = pts;
+          } else {
+            obj.points = [[0, 0], [1, 0], [1, 1], [0, 1]];
+          }
+        }
         this.app.renderEngine.editingPolygonId = this.app.renderEngine.editingPolygonId === obj.id ? null : obj.id;
         this.app.renderEngine.render();
         this.renderPropertiesPanel();
@@ -1248,6 +1287,9 @@ class UIManager {
     };
   }
 
+  // ============================================================================
+  // QUẢN LÝ LỚP: NÚT LÊN/XUỐNG & KÉO-THẢ SẮP XẾP LỚP / CHUYỂN KHUNG
+  // ============================================================================
   renderLayersPanel() {
     const container = document.getElementById('layers-panel');
     const page = this.app.projectManager.getCurrentPage();
@@ -1263,34 +1305,114 @@ class UIManager {
     container.appendChild(topAct);
 
     const icons = { panel: 'crop_square', image: 'image', bubble: 'chat_bubble', text: 'title', sfx: 'campaign', gfx: 'auto_awesome' };
-    const roleLabels = { background: 'Nền', character: 'Nhân vật', object: 'Đạo cụ', bubble: 'Thoại', text: 'Văn bản', effect: 'Hiệu ứng' };
+    const roleLabels = {
+      background: 'Nền',
+      'bg-effect': 'Tone nền',
+      character: 'Nhân vật',
+      object: 'Đạo cụ',
+      bubble: 'Thoại',
+      text: 'Văn bản',
+      effect: 'Hiệu ứng'
+    };
 
-    const makeChildRow = (obj) => {
+    const clearDropIndicators = () => {
+      container.querySelectorAll('.drag-over-top, .drag-over-bottom, .drag-over-panel').forEach(el => {
+        el.classList.remove('drag-over-top', 'drag-over-bottom', 'drag-over-panel');
+      });
+    };
+
+    const makeChildRow = (obj, visIdx, totalCount) => {
       const row = document.createElement('div');
       row.className = `layer-item ${this.app.selectedIds.includes(obj.id) ? 'selected' : ''}`;
+      row.draggable = true;
+      row.dataset.layerId = obj.id;
+
       const isPop = obj.overflowMode && obj.overflowMode !== 'clipped';
+      const roleClass = obj.layerRole === 'bg-effect' ? 'tone' : '';
+
       row.innerHTML = `
+        <span class="layer-drag-handle" title="Kéo để đổi vị trí lớp hoặc chuyển khung"><span class="ms">drag_indicator</span></span>
         <span class="layer-icon"><span class="ms">${icons[obj.type] || 'shapes'}</span></span>
         <span class="layer-name" title="${this.esc(obj.name)}">${obj.bubbleChainId ? '[Đôi] ' : (obj.groupId ? '[Nhóm] ' : '')}${this.esc(obj.name || obj.type)}</span>
         ${isPop ? `<span class="layer-role-tag pop" title="Tràn viền khung">Tràn</span>` : ''}
-        <span class="layer-role-tag">${roleLabels[obj.layerRole] || obj.type}</span>
-        <button class="layer-act ${obj.visible === false ? 'active' : ''}" data-act="vis" title="Ẩn/Hiện (H)">
-          <span class="ms">${obj.visible === false ? 'visibility_off' : 'visibility'}</span>
-        </button>
-        <button class="layer-act ${obj.locked ? 'active' : ''}" data-act="lock" title="Khóa/Mở (L)">
-          <span class="ms">${obj.locked ? 'lock' : 'lock_open'}</span>
-        </button>
-        <button class="layer-act" data-act="del" title="Xóa">
-          <span class="ms">delete</span>
-        </button>`;
+        <span class="layer-role-tag ${roleClass}">${roleLabels[obj.layerRole] || obj.type}</span>
+        <span class="layer-actions-group">
+          <button class="layer-act" data-act="up" ${visIdx === 0 ? 'disabled' : ''} title="Đưa lớp lên trên">
+            <span class="ms">arrow_upward</span>
+          </button>
+          <button class="layer-act" data-act="down" ${visIdx === totalCount - 1 ? 'disabled' : ''} title="Đưa lớp xuống dưới">
+            <span class="ms">arrow_downward</span>
+          </button>
+          <button class="layer-act ${obj.visible === false ? 'active' : ''}" data-act="vis" title="Ẩn/Hiện (H)">
+            <span class="ms">${obj.visible === false ? 'visibility_off' : 'visibility'}</span>
+          </button>
+          <button class="layer-act ${obj.locked ? 'active' : ''}" data-act="lock" title="Khóa/Mở (L)">
+            <span class="ms">${obj.locked ? 'lock' : 'lock_open'}</span>
+          </button>
+          <button class="layer-act" data-act="del" title="Xóa">
+            <span class="ms">delete</span>
+          </button>
+        </span>`;
+
+      row.ondragstart = (e) => {
+        this._dragLayerId = obj.id;
+        row.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/comic-layer-id', obj.id);
+      };
+      row.ondragend = () => {
+        this._dragLayerId = null;
+        row.classList.remove('dragging');
+        clearDropIndicators();
+      };
+      row.ondragover = (e) => {
+        if (!this._dragLayerId || this._dragLayerId === obj.id) return;
+        e.preventDefault();
+        e.stopPropagation();
+        clearDropIndicators();
+        const rect = row.getBoundingClientRect();
+        const isTopHalf = (e.clientY - rect.top) < rect.height / 2;
+        row.classList.add(isTopHalf ? 'drag-over-top' : 'drag-over-bottom');
+      };
+      row.ondrop = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const dragId = this._dragLayerId || e.dataTransfer.getData('text/comic-layer-id');
+        clearDropIndicators();
+        if (!dragId || dragId === obj.id) return;
+        const rect = row.getBoundingClientRect();
+        const isTopHalf = (e.clientY - rect.top) < rect.height / 2;
+        // Trong UI, phía trên = z-index cao hơn (insertAfter = true)
+        if (this.app.projectManager.moveLayerRelative(dragId, obj.id, isTopHalf)) {
+          const moved = this.app.projectManager.getObjectById(dragId);
+          if (moved && moved.panelId) this.app.setActivePanel(moved.panelId, false);
+          this.app.commitChange('Đổi vị trí lớp');
+        }
+      };
 
       row.onclick = (e) => {
         const actBtn = e.target.closest('[data-act]');
         if (actBtn) {
           const act = actBtn.dataset.act;
-          if (act === 'vis') { obj.visible = obj.visible === false; this.app.commitChange('Ẩn/Hiện lớp'); }
-          else if (act === 'lock') { obj.locked = !obj.locked; this.app.commitChange('Khóa/Mở lớp'); }
-          else if (act === 'del') { this.app.projectManager.deleteObjects([obj.id]); this.app.selectObjects([]); this.app.commitChange('Xóa lớp'); }
+          if (act === 'up') {
+            if (this.app.projectManager.reorderLayer(obj.id, 'forward')) {
+              this.app.commitChange('Đưa lớp lên trên');
+            }
+          } else if (act === 'down') {
+            if (this.app.projectManager.reorderLayer(obj.id, 'backward')) {
+              this.app.commitChange('Đưa lớp xuống dưới');
+            }
+          } else if (act === 'vis') {
+            obj.visible = obj.visible === false;
+            this.app.commitChange('Ẩn/Hiện lớp');
+          } else if (act === 'lock') {
+            obj.locked = !obj.locked;
+            this.app.commitChange('Khóa/Mở lớp');
+          } else if (act === 'del') {
+            this.app.projectManager.deleteObjects([obj.id]);
+            this.app.selectObjects([]);
+            this.app.commitChange('Xóa lớp');
+          }
           return;
         }
         if (obj.panelId) this.app.setActivePanel(obj.panelId, false);
@@ -1300,60 +1422,126 @@ class UIManager {
     };
 
     const panels = this.app.projectManager.getPanels(page);
-    panels.forEach(panel => {
+    panels.forEach((panel, pIdx) => {
       const group = document.createElement('div');
       group.className = `layer-panel-group ${this.app.activePanelId === panel.id ? 'active-panel' : ''}`;
 
+      const shapeIcon = this.app.projectManager.isEllipsePanel(panel) ? 'circle' : 'crop_square';
       const header = document.createElement('div');
       header.className = `layer-panel-header ${this.app.selectedIds.includes(panel.id) ? 'selected' : ''}`;
       header.innerHTML = `
-        <span class="ms" style="font-size:17px">crop_square</span>
+        <span class="ms" style="font-size:16px">${shapeIcon}</span>
         <span class="layer-name">${this.esc(panel.name)}</span>
         ${this.app.activePanelId === panel.id ? '<span class="layer-role-tag pop">Đang chọn</span>' : ''}
-        <button class="layer-act ${panel.visible === false ? 'active' : ''}" data-act="vis" title="Ẩn/Hiện khung">
-          <span class="ms">${panel.visible === false ? 'visibility_off' : 'visibility'}</span>
-        </button>
-        <button class="layer-act ${panel.locked ? 'active' : ''}" data-act="lock" title="Khóa khung">
-          <span class="ms">${panel.locked ? 'lock' : 'lock_open'}</span>
-        </button>
-        <button class="layer-act" data-act="del" title="Xóa khung">
-          <span class="ms">delete</span>
-        </button>`;
+        <span class="layer-actions-group">
+          <button class="layer-act" data-act="front" ${pIdx === panels.length - 1 ? 'disabled' : ''} title="Đưa khung nổi lên trên khung khác">
+            <span class="ms">flip_to_front</span>
+          </button>
+          <button class="layer-act" data-act="back" ${pIdx === 0 ? 'disabled' : ''} title="Đưa khung chìm xuống dưới khung khác">
+            <span class="ms">flip_to_back</span>
+          </button>
+          <button class="layer-act ${panel.visible === false ? 'active' : ''}" data-act="vis" title="Ẩn/Hiện khung">
+            <span class="ms">${panel.visible === false ? 'visibility_off' : 'visibility'}</span>
+          </button>
+          <button class="layer-act ${panel.locked ? 'active' : ''}" data-act="lock" title="Khóa khung">
+            <span class="ms">${panel.locked ? 'lock' : 'lock_open'}</span>
+          </button>
+          <button class="layer-act" data-act="del" title="Xóa khung">
+            <span class="ms">delete</span>
+          </button>
+        </span>`;
 
       header.onclick = (e) => {
         const actBtn = e.target.closest('[data-act]');
         if (actBtn) {
           const act = actBtn.dataset.act;
-          if (act === 'vis') { panel.visible = panel.visible === false; this.app.commitChange('Ẩn/Hiện khung'); }
-          else if (act === 'lock') { panel.locked = !panel.locked; this.app.commitChange('Khóa/Mở khung'); }
-          else if (act === 'del') { this.app.projectManager.deleteObjects([panel.id]); this.app.selectObjects([]); this.app.commitChange('Xóa khung'); }
+          if (act === 'front') {
+            if (this.app.projectManager.reorderLayer(panel.id, 'forward')) {
+              this.app.commitChange('Đưa khung lên lớp trên');
+            }
+          } else if (act === 'back') {
+            if (this.app.projectManager.reorderLayer(panel.id, 'backward')) {
+              this.app.commitChange('Đưa khung xuống lớp dưới');
+            }
+          } else if (act === 'vis') {
+            panel.visible = panel.visible === false;
+            this.app.commitChange('Ẩn/Hiện khung');
+          } else if (act === 'lock') {
+            panel.locked = !panel.locked;
+            this.app.commitChange('Khóa/Mở khung');
+          } else if (act === 'del') {
+            this.app.projectManager.deleteObjects([panel.id]);
+            this.app.selectObjects([]);
+            this.app.commitChange('Xóa khung');
+          }
           return;
         }
         this.app.setActivePanel(panel.id, false);
         this.app.selectObjects([panel.id]);
       };
+
+      // Cho phép kéo lớp con từ khung khác thả trực tiếp vào khung này
+      group.ondragover = (e) => {
+        if (!this._dragLayerId) return;
+        e.preventDefault();
+        clearDropIndicators();
+        group.classList.add('drag-over-panel');
+      };
+      group.ondrop = (e) => {
+        e.preventDefault();
+        const dragId = this._dragLayerId || e.dataTransfer.getData('text/comic-layer-id');
+        clearDropIndicators();
+        if (!dragId) return;
+        if (this.app.projectManager.moveLayerToPanel(dragId, panel.id)) {
+          this.app.setActivePanel(panel.id, false);
+          this.app.commitChange(`Chuyển lớp vào ${panel.name}`);
+        }
+      };
+
       group.appendChild(header);
 
       const childrenWrap = document.createElement('div');
       childrenWrap.className = 'layer-panel-children';
       const children = this.app.projectManager.getPanelChildren(panel.id, page);
       if (!children.length) {
-        childrenWrap.innerHTML = `<div style="font-size:11px;color:var(--text-2);padding:4px 4px 6px;">(Khung trống)</div>`;
+        childrenWrap.innerHTML = `<div style="font-size:11px;color:var(--text-2);padding:4px 4px 6px;">(Khung trống — kéo lớp vào đây)</div>`;
       } else {
-        [...children].reverse().forEach(c => childrenWrap.appendChild(makeChildRow(c)));
+        const reversed = [...children].reverse();
+        reversed.forEach((c, idx) => childrenWrap.appendChild(makeChildRow(c, idx, reversed.length)));
       }
       group.appendChild(childrenWrap);
       container.appendChild(group);
     });
 
     const freeObjs = this.app.projectManager.getFreeObjects(page);
-    if (freeObjs.length) {
-      const freeTitle = document.createElement('div');
-      freeTitle.className = 'group-title';
-      freeTitle.textContent = 'Ngoài khung';
-      container.appendChild(freeTitle);
-      [...freeObjs].reverse().forEach(o => container.appendChild(makeChildRow(o)));
+    const freeWrap = document.createElement('div');
+    freeWrap.className = 'layer-panel-group';
+    freeWrap.innerHTML = `<div class="layer-panel-header" style="cursor:default;"><span class="ms" style="font-size:16px">layers</span><span class="layer-name">Ngoài khung (${freeObjs.length})</span></div>`;
+    const freeBody = document.createElement('div');
+    freeBody.className = 'layer-panel-children';
+    if (!freeObjs.length) {
+      freeBody.innerHTML = `<div style="font-size:11px;color:var(--text-2);padding:4px 4px 6px;">(Kéo lớp vào đây để tách khỏi khung)</div>`;
+    } else {
+      const reversedFree = [...freeObjs].reverse();
+      reversedFree.forEach((o, idx) => freeBody.appendChild(makeChildRow(o, idx, reversedFree.length)));
     }
+    freeWrap.ondragover = (e) => {
+      if (!this._dragLayerId) return;
+      e.preventDefault();
+      clearDropIndicators();
+      freeWrap.classList.add('drag-over-panel');
+    };
+    freeWrap.ondrop = (e) => {
+      e.preventDefault();
+      const dragId = this._dragLayerId || e.dataTransfer.getData('text/comic-layer-id');
+      clearDropIndicators();
+      if (!dragId) return;
+      if (this.app.projectManager.moveLayerToPanel(dragId, null)) {
+        this.app.commitChange('Tách lớp ra ngoài khung');
+      }
+    };
+    freeWrap.appendChild(freeBody);
+    container.appendChild(freeWrap);
   }
 
   // ============================================================================
