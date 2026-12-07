@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lathedo Audio Studio</title>
+  <meta name="description" content="Trình biên tập âm thanh đa track offline-first trên trình duyệt: ghi âm micro, 11 hiệu ứng DSP &amp; EQ 5 băng tần chạy Web Worker, Auto-Ducking, xóa khoảng lặng và xuất MP3/WAV." />
+  <meta name="theme-color" content="#0d0f14" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230d0f14'/%3E%3Cpath fill='%237fb2ff' d='M8 18a1 1 0 0 1-1-1V7a1 1 0 1 1 2 0v10a1 1 0 0 1-1 1zm4 3a1 1 0 0 1-1-1V4a1 1 0 1 1 2 0v16a1 1 0 0 1-1 1zm-8-6a1 1 0 0 1-1-1v-4a1 1 0 1 1 2 0v4a1 1 0 0 1-1 1zm12 3a1 1 0 0 1-1-1V7a1 1 0 1 1 2 0v10a1 1 0 0 1-1 1zm4-3a1 1 0 0 1-1-1v-4a1 1 0 1 1 2 0v4a1 1 0 0 1-1 1z'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- ========================================================================
+       100% OFFLINE INLINE SVG SPRITE LIBRARY (MATERIAL ROUNDED FILLED STYLE)
+       ======================================================================== -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="ic-logo" viewBox="0 0 24 24"><path d="M8 18a1 1 0 0 1-1-1V7a1 1 0 1 1 2 0v10a1 1 0 0 1-1 1zm4 3a1 1 0 0 1-1-1V4a1 1 0 1 1 2 0v16a1 1 0 0 1-1 1zm-8-6a1 1 0 0 1-1-1v-4a1 1 0 1 1 2 0v4a1 1 0 0 1-1 1zm12 3a1 1 0 0 1-1-1V7a1 1 0 1 1 2 0v10a1 1 0 0 1-1 1zm4-3a1 1 0 0 1-1-1v-4a1 1 0 1 1 2 0v4a1 1 0 0 1-1 1z"/></symbol>
+    <symbol id="ic-play" viewBox="0 0 24 24"><path d="M8 6.82v10.36c0 .79.87 1.27 1.54.84l8.14-5.18a1 1 0 0 0 0-1.69L9.54 5.98A1 1 0 0 0 8 6.82z"/></symbol>
+    <symbol id="ic-pause" viewBox="0 0 24 24"><path d="M8 19c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2s-2 .9-2 2v10c0 1.1.9 2 2 2zm6-12v10c0 1.1.9 2 2 2s2-.9 2-2V7c0-1.1-.9-2-2-2s-2 .9-2 2z"/></symbol>
+    <symbol id="ic-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></symbol>
+    <symbol id="ic-loop" viewBox="0 0 24 24"><path d="M7 7h10v1.79c0 .45.54.67.85.35l2.79-2.79c.2-.2.2-.51 0-.71l-2.79-2.79a.5.5 0 0 0-.85.35V5H6c-.55 0-1 .45-1 1v4c0 .55.45 1 1 1s1-.45 1-1V7zm10 10H7v-1.79c0-.45-.54-.67-.85-.35l-2.79 2.79c-.2.2-.2.51 0 .71l2.79 2.79c.31.31.85.09.85-.35V19h11c.55 0 1-.45 1-1v-4c0-.55-.45-1-1-1s-1 .45-1 1v3z"/></symbol>
+    <symbol id="ic-upload" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm4 18H6V4h7v5h5v11zM8 15.01l1.41 1.41L11 14.84V19h2v-4.16l1.59 1.59L16 15.01 12.01 11 8 15.01z"/></symbol>
+    <symbol id="ic-music" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1h-6z"/></symbol>
+    <symbol id="ic-tune" viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></symbol>
+    <symbol id="ic-download" viewBox="0 0 24 24"><path d="M12 15.5a1 1 0 0 1-.7-.29l-4.5-4.5a1 1 0 1 1 1.4-1.42L11 12.09V4a1 1 0 1 1 2 0v8.09l2.8-2.8a1 1 0 1 1 1.4 1.42l-4.5 4.5a1 1 0 0 1-.7.29zM5 19a1 1 0 0 1 0-2h14a1 1 0 1 1 0 2H5z"/></symbol>
+    <symbol id="ic-save" viewBox="0 0 24 24"><path d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10v4z"/></symbol>
+    <symbol id="ic-folder" viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></symbol>
+    <symbol id="ic-help" viewBox="0 0 24 24"><path d="M11.07 12.85c.77-1.39 2.25-2.21 3.11-3.44.91-1.29.4-3.7-2.18-3.7-1.69 0-2.52 1.28-2.87 2.34L6.54 6.96C7.25 4.83 9.18 3 11.99 3c2.35 0 3.96 1.07 4.78 2.41.7 1.15 1.11 3.3.03 4.9-1.2 1.77-2.35 2.31-2.97 3.45-.25.46-.35.76-.35 2.24h-2.89c-.01-.78-.13-2.05.48-3.15zM14 20c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2z"/></symbol>
+    <symbol id="ic-cut" viewBox="0 0 24 24"><path d="M9.64 7.64c.23-.5.36-1.05.36-1.64a4 4 0 1 0-4 4c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36A3.96 3.96 0 0 0 6 14a4 4 0 1 0 4 4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1L9.64 7.64zM6 8a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm0 12a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm6-7.5a.5.5 0 1 1 0-1 .5.5 0 0 1 0 1zM19 3l-6 6 2 2 7-7V3h-3z"/></symbol>
+    <symbol id="ic-copy" viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></symbol>
+    <symbol id="ic-paste" viewBox="0 0 24 24"><path d="M19 2h-4.18C14.4.84 13.3 0 12 0S9.6.84 9.18 2H5a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm7 18H5V4h2v3h10V4h2v16z"/></symbol>
+    <symbol id="ic-delete" viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></symbol>
+    <symbol id="ic-trim" viewBox="0 0 24 24"><path d="M17 15h2V7a2 2 0 0 0-2-2H9v2h8v8zM7 17V1H5v4H1v2h4v10a2 2 0 0 0 2 2h10v4h2v-4h4v-2H7z"/></symbol>
+    <symbol id="ic-split" viewBox="0 0 24 24"><path d="M14 4l2.29 2.29-2.88 2.88 1.42 1.42 2.88-2.88L20 10V4h-6zM10 4H4v6l2.29-2.29 4.71 4.7V20h2v-8.41l-5.29-5.3L10 4z"/></symbol>
+    <symbol id="ic-undo" viewBox="0 0 24 24"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></symbol>
+    <symbol id="ic-redo" viewBox="0 0 24 24"><path d="M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22L3.9 16c1.05-3.19 4.05-5.5 7.6-5.5 1.95 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z"/></symbol>
+    <symbol id="ic-zoom-in" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zM10 7H9v2H7v1h2v2h1v-2h2V9h-2V7z"/></symbol>
+    <symbol id="ic-zoom-out" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zM7 9h5v1H7V9z"/></symbol>
+    <symbol id="ic-zoom-fit" viewBox="0 0 24 24"><path d="M17 4h3a2 2 0 0 1 2 2v3h-2V6h-3V4zM4 9V6h3V4H4a2 2 0 0 0-2 2v3h2zm16 6v3h-3v2h3a2 2 0 0 0 2-2v-3h-2zM7 18H4v-3H2v3a2 2 0 0 0 2 2h3v-2zM18 8H6v8h12V8z"/></symbol>
+    <symbol id="ic-select" viewBox="0 0 24 24"><path d="M17 5h-2V3h2v2zm-2 16h2v-2.59L19.59 21 21 19.59 18.41 17H21v-2h-6v6zm4-12h2V7h-2v2zm0 4h2v-2h-2v2zm-8 8h2v-2h-2v2zM7 5h2V3H7v2zM3 17h2v-2H3v2zm2 4v-2H3a2 2 0 0 0 2 2zM19 3v2h2a2 2 0 0 0-2-2zm-8 2h2V3h-2v2zM3 9h2V7H3v2zm4 12h2v-2H7v2zm-4-8h2v-2H3v2zm0-8h2V3a2 2 0 0 0-2 2z"/></symbol>
+    <symbol id="ic-pan" viewBox="0 0 24 24"><path d="M21 7.5a1.5 1.5 0 0 0-3 0V11h-1V4.5a1.5 1.5 0 0 0-3 0V11h-1V3.5a1.5 1.5 0 0 0-3 0V11H9V5.5a1.5 1.5 0 0 0-3 0v9.25l-2.34-2.34a1.5 1.5 0 0 0-2.12 2.12l5.2 5.2A4.5 4.5 0 0 0 9.92 21H16a5 5 0 0 0 5-5V7.5z"/></symbol>
+    <symbol id="ic-volume" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></symbol>
+    <symbol id="ic-mute" viewBox="0 0 24 24"><path d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></symbol>
+    <symbol id="ic-solo" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-9 9v7a2 2 0 0 0 2 2h4v-8H5v-1a7 7 0 0 1 14 0v1h-4v8h4a2 2 0 0 0 2-2v-7a9 9 0 0 0-9-9z"/></symbol>
+    <symbol id="ic-voice" viewBox="0 0 24 24"><path d="M9 9a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4zm7.76-9.64l-1.68 1.69a3.9 3.9 0 0 1 0 4.91l1.68 1.69a6.24 6.24 0 0 0 0-8.29zm3.31-3.36l-1.63 1.63a8.53 8.53 0 0 1 0 11.74l1.63 1.63a10.82 10.82 0 0 0 0-15z"/></symbol>
+    <symbol id="ic-more" viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></symbol>
+    <symbol id="ic-expand" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></symbol>
+    <symbol id="ic-collapse" viewBox="0 0 24 24"><path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6 1.41 1.41z"/></symbol>
+    <symbol id="ic-close" viewBox="0 0 24 24"><path d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4z"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></symbol>
+    <symbol id="ic-warn" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></symbol>
+    <symbol id="ic-eq" viewBox="0 0 24 24"><path d="M10 20h4V4h-4v16zm-6 0h4v-8H4v8zM16 9v11h4V9h-4z"/></symbol>
+    <symbol id="ic-speed" viewBox="0 0 24 24"><path d="M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zm-9.79 6.84a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z"/></symbol>
+    <symbol id="ic-sync" viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></symbol>
+    <symbol id="ic-mic" viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a1 1 0 1 1 2 0 7 7 0 0 1-6 6.92V20h3a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2h3v-2.08A7 7 0 0 1 5 11a1 1 0 1 1 2 0 5 5 0 0 0 10 0z"/></symbol>
+    <symbol id="ic-magnet" viewBox="0 0 24 24"><path d="M5 3h4v5H5V3zm10 0h4v5h-4V3zM5 10h4v3a3 3 0 0 0 6 0v-3h4v3a7 7 0 0 1-14 0v-3z"/></symbol>
+    <symbol id="ic-duck" viewBox="0 0 24 24"><path d="M3 7h4l3 7h4l3-7h4v2h-2.6l-3 7H8.6l-3-7H3V7zm0 10h18v2H3v-2z"/></symbol>
+    <symbol id="ic-rename" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></symbol>
+  </svg>
+
+  <!-- Global Drop Overlay -->
+  <div id="globalDropOverlay" class="global-drop-overlay">
+    <div class="global-drop-box">
+      <svg class="ic" style="width:44px;height:44px;color:var(--accent-blue);margin-bottom:10px;"><use href="#ic-upload"/></svg>
+      <h3>Thả tệp Audio, Video hoặc Dự án (.lap)</h3>
+      <p style="font-size:0.84rem;color:var(--text-sub);margin-top:6px;">Xử lý 100% Offline trên thiết bị của bạn</p>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       HEADER
+       ======================================================================== -->
+  <header class="app-header">
+    <div class="header-top-row">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">
+          <svg class="ic ic-lg"><use href="#ic-logo"/></svg>
+        </div>
+        <div class="brand-info">
+          <div class="brand-title">Lathedo Audio Studio</div>
+        </div>
+      </div>
+      <div class="header-top-right">
+        <button id="btnSaveProjMob" class="btn btn-icon-sm" disabled title="Lưu dự án (.lap)" aria-label="Lưu dự án">
+          <svg class="ic ic-sm"><use href="#ic-save"/></svg>
+        </button>
+        <button id="btnLoadProjMob" class="btn btn-icon-sm" title="Mở dự án (.lap)" aria-label="Mở dự án">
+          <svg class="ic ic-sm"><use href="#ic-folder"/></svg>
+        </button>
+        <button class="btn btn-icon-sm btn-guide-mobile" id="btnGuideMobile" title="Hướng dẫn sử dụng" aria-label="Hướng dẫn sử dụng">
+          <svg class="ic ic-sm"><use href="#ic-help"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="header-actions-wrap">
+      <div class="header-actions">
+        <button id="btnAddMedia" class="btn btn-soft" title="Nhập Audio, tách tiếng Video hoặc mở dự án (.lap)">
+          <svg class="ic"><use href="#ic-upload"/></svg><span>Audio / Video</span>
+        </button>
+        <button id="btnAddBgm" class="btn btn-purple" title="Thêm nhạc nền tự động khớp độ dài giọng nói">
+          <svg class="ic"><use href="#ic-music"/></svg><span>Nhạc nền</span>
+        </button>
+        <button id="btnOpenRecord" class="btn btn-danger-soft" title="Ghi âm trực tiếp từ Micro (R)">
+          <svg class="ic"><use href="#ic-mic"/></svg><span>Ghi âm</span>
+        </button>
+        <button id="btnOpenFx" class="btn btn-soft" disabled title="Mở bộ 8 hiệu ứng DSP chuyên sâu">
+          <svg class="ic"><use href="#ic-tune"/></svg><span>Hiệu ứng DSP</span>
+        </button>
+        <button id="btnExportMix" class="btn btn-gradient" disabled title="Xuất bản phối MP3 192 kbps (Nhẹ)">
+          <svg class="ic"><use href="#ic-download"/></svg><span id="exportMixLabel">Xuất MP3</span>
+        </button>
+      </div>
+      <div class="project-btns-desktop">
+        <button id="btnSaveProj" class="btn btn-icon" disabled title="Lưu dự án (.lap)" aria-label="Lưu dự án">
+          <svg class="ic"><use href="#ic-save"/></svg>
+        </button>
+        <button id="btnLoadProj" class="btn btn-icon" title="Mở dự án (.lap)" aria-label="Mở dự án">
+          <svg class="ic"><use href="#ic-folder"/></svg>
+        </button>
+      </div>
+      <button class="btn btn-icon btn-guide-desktop" id="btnGuideDesktop" title="Hướng dẫn sử dụng" aria-label="Hướng dẫn sử dụng">
+        <svg class="ic"><use href="#ic-help"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <input type="file" id="fileInputMedia" accept="audio/*,video/*,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.mov,.lap" multiple hidden />
+  <input type="file" id="fileInputBgm" accept="audio/*,video/*,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.mov" multiple hidden />
+  <input type="file" id="fileInputProj" accept=".lap" hidden />
+
+  <!-- ========================================================================
+       TOOLBAR STRIP
+       ======================================================================== -->
+  <div class="toolbar-strip">
+    <div class="tool-group">
+      <button id="btnPlay" class="btn btn-gradient btn-icon" disabled title="Phát / Tạm dừng (Space)" aria-label="Phát hoặc Tạm dừng">
+        <svg class="ic" id="playIconSvg"><use href="#ic-play"/></svg>
+      </button>
+      <button id="btnStop" class="btn btn-icon" disabled title="Dừng & về đầu" aria-label="Dừng phát">
+        <svg class="ic"><use href="#ic-stop"/></svg>
+      </button>
+      <button id="btnLoop" class="btn btn-icon btn-toggle" disabled title="Lặp lại" aria-label="Bật hoặc tắt lặp lại">
+        <svg class="ic"><use href="#ic-loop"/></svg>
+      </button>
+      <div class="time-pill" id="timeDisplay">00:00.00 / 00:00.00</div>
+      <div class="master-box" title="Âm lượng Master & VU Meter">
+        <svg class="ic ic-sm" style="color:var(--accent-blue);"><use href="#ic-volume"/></svg>
+        <input type="range" id="masterVol" min="0" max="200" value="100" style="width:64px;" aria-label="Âm lượng Master" />
+        <canvas id="vuCanvas" width="136" height="20"></canvas>
+      </div>
+    </div>
+
+    <div class="tool-group">
+      <div class="mode-switch" title="Chế độ tương tác trên sóng âm">
+        <button id="btnModeSelect" class="mode-btn active" title="1 ngón kéo chọn vùng (tự cuộn khi chạm mép)">
+          <svg class="ic ic-sm"><use href="#ic-select"/></svg><span>Chọn</span>
+        </button>
+        <button id="btnModePan" class="mode-btn" title="Kéo chuột hoặc 1 ngón vuốt cuộn ngang có quán tính">
+          <svg class="ic ic-sm"><use href="#ic-pan"/></svg><span>Cuộn</span>
+        </button>
+      </div>
+      <button id="btnSnap" class="btn btn-icon btn-toggle active" title="Bật / Tắt hít nam châm theo lưới & mép clip (G — Giữ Alt để tắt tạm)" aria-label="Hít nam châm">
+        <svg class="ic ic-sm"><use href="#ic-magnet"/></svg>
+      </button>
+      <div class="divider-v"></div>
+
+      <button id="btnCut" class="btn btn-icon" disabled title="Cắt vào Clipboard & dịch trái (Ctrl+X)" aria-label="Cắt">
+        <svg class="ic"><use href="#ic-cut"/></svg>
+      </button>
+      <button id="btnCopy" class="btn btn-icon" disabled title="Sao chép vào Clipboard (Ctrl+C)" aria-label="Sao chép">
+        <svg class="ic"><use href="#ic-copy"/></svg>
+      </button>
+      <button id="btnPaste" class="btn btn-icon" disabled title="Dán từ Clipboard (Ctrl+V)" aria-label="Dán">
+        <svg class="ic"><use href="#ic-paste"/></svg>
+      </button>
+      <button id="btnDelete" class="btn btn-icon" disabled title="Xóa vùng chọn & dịch trái (Delete)" aria-label="Xóa vùng chọn">
+        <svg class="ic"><use href="#ic-delete"/></svg>
+      </button>
+      <button id="btnTrim" class="btn btn-icon" disabled title="Trim - Chỉ giữ vùng chọn (T)" aria-label="Trim giữ vùng chọn">
+        <svg class="ic"><use href="#ic-trim"/></svg>
+      </button>
+      <button id="btnSplit" class="btn btn-icon" disabled title="Split - Tách clip (S)" aria-label="Tách clip">
+        <svg class="ic"><use href="#ic-split"/></svg>
+      </button>
+      <div class="divider-v"></div>
+      <button id="btnUndo" class="btn btn-icon" disabled title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác">
+        <svg class="ic"><use href="#ic-undo"/></svg>
+      </button>
+      <button id="btnRedo" class="btn btn-icon" disabled title="Làm lại (Ctrl+Y)" aria-label="Làm lại">
+        <svg class="ic"><use href="#ic-redo"/></svg>
+      </button>
+      <div class="divider-v"></div>
+      <button id="btnZoomIn" class="btn btn-icon" disabled title="Phóng to sóng âm (+)" aria-label="Phóng to">
+        <svg class="ic"><use href="#ic-zoom-in"/></svg>
+      </button>
+      <button id="btnZoomOut" class="btn btn-icon" disabled title="Thu nhỏ sóng âm (-)" aria-label="Thu nhỏ">
+        <svg class="ic"><use href="#ic-zoom-out"/></svg>
+      </button>
+      <button id="btnZoomFit" class="btn btn-icon" disabled title="Thu vừa màn hình (0)" aria-label="Thu vừa màn hình">
+        <svg class="ic"><use href="#ic-zoom-fit"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       WORKSPACE
+       ======================================================================== -->
+  <main class="workspace">
+    <div id="emptyDropzone" class="empty-dropzone">
+      <div class="drop-icon-wrap">
+        <svg class="ic" style="width:32px;height:32px;"><use href="#ic-upload"/></svg>
+      </div>
+      <h2>Kéo thả Audio, Video hoặc Dự án .lap vào đây</h2>
+      <p>Hỗ trợ .mp3, .wav, .ogg, .m4a và tự động tách tiếng từ Video (.mp4, .webm, .mov).<br/>Hoạt động 100% offline • Lưu dự án nhị phân 32-bit float không suy hao.</p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <button id="dropBtnMedia" class="btn btn-gradient">
+          <svg class="ic"><use href="#ic-upload"/></svg> Chọn Audio / Video
+        </button>
+        <button id="dropBtnBgm" class="btn btn-purple">
+          <svg class="ic"><use href="#ic-music"/></svg> Chọn Nhạc nền
+        </button>
+        <button id="dropBtnRecord" class="btn btn-danger-soft">
+          <svg class="ic"><use href="#ic-mic"/></svg> Ghi âm Micro
+        </button>
+        <button id="dropBtnLoad" class="btn">
+          <svg class="ic"><use href="#ic-folder"/></svg> Mở dự án (.lap)
+        </button>
+      </div>
+    </div>
+
+    <div id="timelineShell" class="timeline-shell">
+      <div class="ruler-row">
+        <div class="ruler-corner">
+          <span>TIMELINE</span>
+          <span id="zoomLabel" style="color:var(--accent-blue);">60 px/s</span>
+        </div>
+        <div class="ruler-scroll" id="rulerScroll" title="Kéo để cuộn timeline, bấm để đặt Playhead">
+          <div class="ruler-spacer" id="rulerSpacer">
+            <canvas id="rulerCanvas" height="32"></canvas>
+            <div class="playhead-line" id="rulerPlayhead"></div>
+          </div>
+        </div>
+      </div>
+      <div class="tracks-container" id="tracksContainer"></div>
+    </div>
+  </main>
+
+  <!-- ========================================================================
+       BOTTOM SELECTION TOOLBAR
+       ======================================================================== -->
+  <footer class="selection-toolbar">
+    <div class="sel-inputs">
+      <div class="sel-field">
+        <label for="inSelStart">Bắt đầu</label>
+        <input type="number" id="inSelStart" step="0.01" min="0" value="0.00" />
+      </div>
+      <div class="sel-field">
+        <label for="inSelEnd">Kết thúc</label>
+        <input type="number" id="inSelEnd" step="0.01" min="0" value="0.00" />
+      </div>
+      <div class="sel-field">
+        <label for="inSelLen">Độ dài</label>
+        <input type="number" id="inSelLen" step="0.01" min="0" value="0.00" />
+      </div>
+      <div class="sel-field">
+        <label for="inCursor">Playhead</label>
+        <input type="number" id="inCursor" step="0.01" min="0" value="0.00" />
+      </div>
+      <select id="exportFormat" class="export-select" title="Định dạng xuất nhanh (có thể chỉnh chi tiết trong bảng Xuất file)" aria-label="Định dạng xuất âm thanh">
+        <option value="mp3-192" selected>MP3 192 kbps (Nhẹ)</option>
+        <option value="mp3-128">MP3 128 kbps (Rất nhẹ)</option>
+        <option value="mp3-320">MP3 320 kbps (Cao nhất)</option>
+        <option value="wav">WAV 16-bit (Không nén)</option>
+        <option value="m4a-192">M4A / AAC 192 kbps</option>
+        <option value="ogg-192">OGG / Opus 192 kbps</option>
+      </select>
+      <label class="norm-check" title="Chuẩn hóa âm lượng về -0.5 dBFS khi xuất MP3 / WAV">
+        <input type="checkbox" id="chkNormalize" /> Normalize (-0.5 dBFS)
+      </label>
+    </div>
+    <div class="status-pills">
+      <span class="status-pill" id="clipStatus">Clipboard: Trống</span>
+      <span class="status-pill" id="noiseStatus">Mẫu tạp âm: Chưa lấy</span>
+    </div>
+  </footer>
+
+  <!-- ========================================================================
+       CONTEXT MENU
+       ======================================================================== -->
+  <div id="contextMenu" class="context-menu">
+    <button class="ctx-item" data-ctx="cut"><span class="ctx-item-left"><svg class="ic ic-sm"><use href="#ic-cut"/></svg>Cắt (Cut)</span><span class="ctx-kbd">Ctrl+X</span></button>
+    <button class="ctx-item" data-ctx="copy"><span class="ctx-item-left"><svg class="ic ic-sm"><use href="#ic-copy"/></svg>Sao chép (Copy)</span><span class="ctx-kbd">Ctrl+C</span></button>
+    <button class="ctx-item" data-ctx="paste"><span class="ctx-item-left"><svg class="ic ic-sm"><use href="#ic-paste"/></svg>Dán (Paste)</span><span class="ctx-kbd">Ctrl+V</span></button>
+    <button class="ctx-item" data-ctx="delete"><span class="ctx-item-left"><svg class="ic ic-sm"><use href="#ic-delete"/></svg>Xóa (Delete)</span><span class="ctx-kbd">Del</span></button>
+    <div class="ctx-sep"></div>
+    <button class="ctx-item" data-ctx="trim"><span class="ctx-item-left"><svg class="ic ic-sm"><use href="#ic-trim"/></svg>Chỉ giữ vùng chọn (Trim)</span><span class="ctx-kbd">T</span></button>
+    <button class="ctx-item" data-ctx="split"><span class="ctx-item-left"><svg class="ic ic-sm"><use href="#ic-split"/></svg>Tách clip (Split)</span><span class="ctx-kbd">S</span></button>
+    <div class="ctx-sep"></div>
+    <button class="ctx-item" data-ctx="fx"><span class="ctx-item-left"><svg class="ic ic-sm"><use href="#ic-tune"/></svg>Hiệu ứng DSP &amp; EQ...</span></button>
+    <button class="ctx-item" data-ctx="removeSilence"><span class="ctx-item-left"><svg class="ic ic-sm"><use href="#ic-cut"/></svg>Xóa khoảng lặng tự động...</span></button>
+    <button class="ctx-item" data-ctx="autoDuck"><span class="ctx-item-left"><svg class="ic ic-sm"><use href="#ic-duck"/></svg>Auto-Ducking (Hạ nhạc nền)...</span></button>
+    <div class="ctx-sep"></div>
+    <button class="ctx-item" data-ctx="renameTrack"><span class="ctx-item-left"><svg class="ic ic-sm"><use href="#ic-rename"/></svg>Đổi tên track</span></button>
+    <button class="ctx-item" data-ctx="syncBgm"><span class="ctx-item-left"><svg class="ic ic-sm"><use href="#ic-sync"/></svg>Khớp lại nhạc nền</span></button>
+    <button class="ctx-item" data-ctx="exportClip"><span class="ctx-item-left"><svg class="ic ic-sm"><use href="#ic-download"/></svg><span id="ctxExportClipLabel">Xuất riêng clip (.MP3)</span></span></button>
+  </div>
+
+  <!-- ========================================================================
+       DSP EFFECTS MODAL
+       ======================================================================== -->
+  <div id="fxModalOverlay" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <svg class="ic" style="color:var(--accent-blue);"><use href="#ic-tune"/></svg>
+          <h3>Bộ Hiệu Ứng DSP Chuyên Sâu</h3>
+        </div>
+        <button id="btnCloseFx" class="btn btn-icon-sm" title="Đóng (Esc)" aria-label="Đóng bảng hiệu ứng"><svg class="ic ic-sm"><use href="#ic-close"/></svg></button>
+      </div>
+      <div class="fx-body">
+        <div class="fx-sidebar" id="fxSidebar">
+          <button class="fx-tab active" data-fx="reverb">1. Reverb (10 Preset)</button>
+          <button class="fx-tab" data-fx="distortion">2. Distortion (11-in-1)</button>
+          <button class="fx-tab" data-fx="compressor">3. Audio Compression</button>
+          <button class="fx-tab" data-fx="tempo">4. Tempo (WSOLA)</button>
+          <button class="fx-tab" data-fx="pitch">5. Pitch Shifting</button>
+          <button class="fx-tab" data-fx="denoise">6. Giảm tạp âm (FFT)</button>
+          <button class="fx-tab" data-fx="delay">7. Delay đa hồi âm</button>
+          <button class="fx-tab" data-fx="echo">8. Echo cổ điển</button>
+          <button class="fx-tab" data-fx="eq5">9. EQ 5 Băng tần</button>
+          <button class="fx-tab" data-fx="silence">10. Xóa khoảng lặng</button>
+          <button class="fx-tab" data-fx="ducking">11. Auto-Ducking (BGM)</button>
+        </div>
+        <div class="fx-content" id="fxContent"></div>
+      </div>
+      <div class="modal-footer">
+        <span id="fxTargetInfo" style="font-size:0.78rem;color:var(--text-sub);">Áp dụng cho: Vùng chọn hiện tại</span>
+        <div style="display:flex;gap:8px;">
+          <button id="btnFxPreview" class="btn btn-soft">
+            <svg class="ic ic-sm"><use href="#ic-play"/></svg> Nghe thử
+          </button>
+          <button id="btnFxApply" class="btn btn-gradient">
+            <svg class="ic ic-sm"><use href="#ic-check"/></svg> Áp dụng
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       USER GUIDE MODAL (6 SECTIONS)
+       ======================================================================== -->
+  <div id="guideModalOverlay" class="modal-overlay">
+    <div class="modal-card" style="max-width:760px;">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <svg class="ic" style="color:var(--accent-purple);"><use href="#ic-help"/></svg>
+          <h3>Hướng dẫn sử dụng Lathedo Audio Studio</h3>
+        </div>
+        <button id="btnCloseGuide" class="btn btn-icon-sm" title="Đóng (Esc)" aria-label="Đóng hướng dẫn"><svg class="ic ic-sm"><use href="#ic-close"/></svg></button>
+      </div>
+      <div class="guide-body">
+        <div class="guide-section">
+          <h4>1. Bắt đầu nhanh, Ghi âm Micro &amp; Nhạc nền thông minh</h4>
+          <ul>
+            <li>Kéo thả tệp Audio, Video hoặc dự án <strong>.lap</strong> vào <strong>bất kỳ vị trí nào</strong> trên trang, chọn qua nút <strong>Audio / Video</strong>, hoặc bấm <strong>Ghi âm</strong> (<span class="kbd">R</span>) để thu giọng trực tiếp từ Micro (hỗ trợ đếm ngược 3-2-1 và phát kèm nhạc nền khi thu).</li>
+            <li>Bấm <strong>Nhạc nền</strong>: tự động khớp độ dài theo giọng nói (lặp có crossfade chồng 30ms mượt mà), đặt âm lượng <strong>35%</strong> và <strong>Fade In/Out 1.5s</strong>. Bấm nút <strong>Auto-Ducking</strong> trên track BGM để tự động hạ nhạc nền mỗi khi có giọng nói.</li>
+            <li>Sau khi cắt ghép hoặc đổi tốc độ làm lệch độ dài giọng nói, bấm nút <strong>Khớp lại nhạc nền</strong> trên track BGM hoặc trong menu <strong>⋮</strong> để tự động căn lại.</li>
+          </ul>
+        </div>
+        <div class="guide-section">
+          <h4>2. Thao tác Timeline, Fade từng clip, Hít nam châm &amp; Mobile</h4>
+          <ul>
+            <li><strong>Fade In / Fade Out từng clip:</strong> Kéo 2 nút tròn nhỏ ở hai góc trên bên trái/phải của mỗi clip để tạo chuyển đoạn mượt mà độc lập với Fade cấp toàn track.</li>
+            <li><strong>Hít nam châm (Snap — <span class="kbd">G</span>):</strong> Tự động căn khớp khi kéo clip, cắt mép hoặc đặt Playhead gần lưới giây và mép clip khác. Giữ phím <span class="kbd">Alt</span> trong lúc kéo để tạm tắt hít.</li>
+            <li><strong>Đổi tên track:</strong> Bấm đúp trực tiếp vào tên track ở cột trái (hoặc chọn <em>Đổi tên track</em> trong menu <strong>⋮</strong>).</li>
+            <li><strong>Mobile &amp; Zoom:</strong> Chế độ <strong>Chọn</strong> dùng 1 ngón bôi đen; chế độ <strong>Cuộn</strong> hỗ trợ vuốt ngang có quán tính; 2 ngón tay để Pinch-to-Zoom; <span class="kbd">Ctrl + Cuộn chuột</span> để zoom tại vị trí con trỏ.</li>
+            <li><strong>Lưu ý thanh Tốc độ (Speed):</strong> Thanh tốc độ trên track chỉ co giãn riêng track đó. Để giữ đồng bộ đa track &amp; giữ nguyên cao độ, hãy dùng <strong>Tempo (WSOLA)</strong> trong Hiệu ứng DSP.</li>
+          </ul>
+        </div>
+        <div class="guide-section">
+          <h4>3. Lệnh biên tập &amp; Phím tắt nhanh</h4>
+          <ul>
+            <li><span class="kbd">Space</span> / <span class="kbd">K</span> Phát &amp; Tạm dừng &nbsp;|&nbsp; <span class="kbd">←</span> / <span class="kbd">→</span> Tua 1s (<span class="kbd">Shift + ←/→</span> hoặc <span class="kbd">J</span> / <span class="kbd">L</span> tua 5s) &nbsp;|&nbsp; <span class="kbd">Home</span> / <span class="kbd">End</span> Về đầu / cuối.</li>
+            <li><span class="kbd">G</span> Bật/tắt Hít nam châm &nbsp;|&nbsp; <span class="kbd">R</span> Ghi âm Micro &nbsp;|&nbsp; <span class="kbd">Esc</span> Đóng hộp thoại.</li>
+            <li><span class="kbd">Ctrl+X</span> Cắt &nbsp;|&nbsp; <span class="kbd">Ctrl+C</span> Sao chép &nbsp;|&nbsp; <span class="kbd">Ctrl+V</span> Dán &nbsp;|&nbsp; <span class="kbd">Delete</span> Xóa &nbsp;|&nbsp; <span class="kbd">T</span> Trim &nbsp;|&nbsp; <span class="kbd">S</span> Split.</li>
+            <li><span class="kbd">Ctrl+Z</span> / <span class="kbd">Ctrl+Y</span> Hoàn tác / Làm lại &nbsp;|&nbsp; <span class="kbd">+</span> / <span class="kbd">-</span> / <span class="kbd">0</span> Zoom.</li>
+          </ul>
+        </div>
+        <div class="guide-section">
+          <h4>4. Bộ 11 Hiệu ứng DSP &amp; Công cụ thông minh (Web Worker)</h4>
+          <ul>
+            <li><strong>Xử lý nền bằng Web Worker:</strong> 3 tác vụ nặng (<em>Giảm tạp âm FFT</em>, <em>Tempo WSOLA</em>, <em>Pitch Shifting Catmull-Rom Cubic</em>) chạy trong Web Worker tách biệt giúp giao diện luôn mượt kể cả với tệp dài 30–60 phút.</li>
+            <li><strong>EQ 5 Băng tần:</strong> Lọc cắt ù Low-Cut (60–120 Hz) cùng 5 băng tần (80 Hz, 220 Hz, 500 Hz giảm giọng mũi, 2.5 kHz rõ chữ, 6 kHz độ trong), hỗ trợ bật trực tiếp không phá hủy lên track hoặc ghi vào clip.</li>
+            <li><strong>Xóa khoảng lặng tự động (Jump Cut) &amp; Auto-Ducking:</strong> Tự động phát hiện và cắt gọn khoảng lặng trên giọng đọc kèm làm mượt điểm cắt; tự hạ nhạc nền mượt mà khi có lời nói.</li>
+            <li><strong>Reverb (10 Preset), Distortion (11-in-1), Compressor, Delay đa hồi âm &amp; Echo:</strong> Hỗ trợ nghe thử tức thì và đồng bộ vị trí các clip phía sau.</li>
+          </ul>
+        </div>
+        <div class="guide-section">
+          <h4>5. Lưu dự án nhị phân (.lap) & Xuất MP3 / WAV</h4>
+          <ul>
+            <li><strong>Lưu / Mở dự án (.lap — Lathedo Audio Project):</strong> Định dạng nhị phân v3 32-bit float không suy hao, có mã nhận dạng (Magic Header <code>LAPF</code>), kiểm tra phiên bản và căn biên 4 byte.</li>
+            <li><strong>Xuất MP3 nhẹ (128 / 192 / 320 kbps) &amp; WAV 16-bit PCM:</strong> Chọn định dạng ở thanh đáy trước khi bấm <strong>Xuất MP3 / WAV</strong> hoặc xuất riêng từng clip trong menu <strong>⋮</strong>. MP3 dùng <strong>Mediabunny + @mediabunny/mp3-encoder</strong> (WASM LAME 3.100 SIMD chạy trong Web Worker không làm đơ giao diện; ưu tiên nạp <code>js/mediabunny.min.cjs</code> &amp; <code>js/mediabunny-mp3-encoder.min.js</code> cục bộ để chạy offline, tự động dự phòng qua jsDelivr CDN khi có mạng).</li>
+            <li><strong>Master Limiter &amp; Normalize:</strong> Luôn đi qua Master Limiter kèm tầng chặn đỉnh an toàn (Safety Ceiling) chống vỡ tiếng, cùng tùy chọn <em>Normalize (-0.5 dBFS)</em>.</li>
+          </ul>
+        </div>
+        <div class="guide-section">
+          <h4>6. Ghi công thư viện mã nguồn mở &amp; Bản quyền</h4>
+          <ul>
+            <li><strong>Mediabunny</strong> (tác giả Vanilagy — <a href="https://github.com/Vanilagy/mediabunny" target="_blank" rel="noopener noreferrer">github.com/Vanilagy/mediabunny</a>): Giấy phép <strong>MPL-2.0</strong> (Mozilla Public License 2.0). Dùng để đóng gói container và xuất âm thanh MP3, M4A (AAC), OGG (Opus) trực tiếp trên trình duyệt.</li>
+            <li><strong>@mediabunny/mp3-encoder</strong> (tác giả Vanilagy — <a href="https://mediabunny.dev/guide/extensions/mp3-encoder" target="_blank" rel="noopener noreferrer">mediabunny.dev</a>): Giấy phép <strong>MPL-2.0</strong>. Tiện ích mở rộng mã hóa MP3 chạy WebAssembly trong Web Worker.</li>
+            <li><strong>LAME MP3 Encoder (v3.100)</strong> (<a href="https://lame.sourceforge.io" target="_blank" rel="noopener noreferrer">lame.sourceforge.io</a>): Giấy phép <strong>LGPL</strong>. Lõi mã hóa MP3 biên dịch WASM SIMD được tích hợp bên trong <code>@mediabunny/mp3-encoder</code>.</li>
+            <li><strong>Biểu tượng phong cách Material Icons</strong> (<a href="https://fonts.google.com/icons" target="_blank" rel="noopener noreferrer">Google Fonts Icons</a>): Giấy phép <strong>Apache-2.0</strong>.</li>
+            <li><strong>Lõi biên tập &amp; DSP Lathedo:</strong> Toàn bộ 11 hiệu ứng DSP &amp; công cụ (Freeverb, Distortion, Compressor, WSOLA Tempo, Pitch Shift Cubic, FFT Denoise trên Web Worker, Delay, Echo, EQ 5 băng tần, Xóa khoảng lặng, Auto-Ducking), Ghi âm Micro, bộ mã hóa WAV 16-bit PCM, Peak Cache phân cấp và định dạng dự án <code>.lap</code> được viết thuần bằng JavaScript &amp; Web Audio API không phụ thuộc thư viện ngoài.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span style="font-size:0.75rem;color:var(--text-sub);">Lathedo Audio Studio — 100% Offline</span>
+        <button id="btnOkGuide" class="btn btn-gradient">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       EXPORT FORMAT & QUALITY MODAL
+       ======================================================================== -->
+  <div id="exportModalOverlay" class="modal-overlay">
+    <div class="modal-card" style="max-width:600px;">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <svg class="ic" style="color:var(--accent-blue);"><use href="#ic-download"/></svg>
+          <h3 id="exportModalTitle">Xuất tệp âm thanh</h3>
+        </div>
+        <button id="btnCloseExport" class="btn btn-icon-sm" title="Đóng (Esc)" aria-label="Đóng bảng xuất file"><svg class="ic ic-sm"><use href="#ic-close"/></svg></button>
+      </div>
+      <div class="exp-body">
+        <div>
+          <label class="exp-label" for="expFileName">Tên tệp đầu ra</label>
+          <div class="exp-name-row">
+            <input type="text" id="expFileName" value="lathedo-audio-studio-mix" autocomplete="off" />
+            <span class="exp-ext-badge" id="expFileExt">.mp3</span>
+          </div>
+        </div>
+
+        <div>
+          <span class="exp-label">Định dạng xuất file</span>
+          <div class="exp-fmt-grid" id="expFmtGrid">
+            <button type="button" class="exp-fmt-card active" data-exp-fmt="mp3">
+              <div class="exp-fmt-head"><span>MP3</span><span class="exp-fmt-tag">Phổ biến • Nhẹ</span></div>
+              <div class="exp-fmt-desc">Tương thích mọi thiết bị, nhẹ hơn WAV 6–10 lần (Mediabunny + LAME WASM).</div>
+            </button>
+            <button type="button" class="exp-fmt-card" data-exp-fmt="wav">
+              <div class="exp-fmt-head"><span>WAV 16-bit</span><span class="exp-fmt-tag">Không nén</span></div>
+              <div class="exp-fmt-desc">PCM không suy hao, chạy 100% nội bộ trình duyệt không cần thư viện ngoài.</div>
+            </button>
+            <button type="button" class="exp-fmt-card" data-exp-fmt="m4a">
+              <div class="exp-fmt-head"><span>M4A (AAC)</span><span class="exp-fmt-tag">WebCodecs</span></div>
+              <div class="exp-fmt-desc">Nhẹ &amp; rõ nét, chỉ dùng lõi Mediabunny MPL-2.0 (cần trình duyệt hỗ trợ AAC).</div>
+            </button>
+            <button type="button" class="exp-fmt-card" data-exp-fmt="ogg">
+              <div class="exp-fmt-head"><span>OGG (Opus)</span><span class="exp-fmt-tag">Podcast</span></div>
+              <div class="exp-fmt-desc">Tối ưu dung lượng cho giọng nói, chỉ dùng lõi Mediabunny MPL-2.0.</div>
+            </button>
+          </div>
+        </div>
+
+        <div id="expQualSection">
+          <span class="exp-label" id="expQualLabel">Chất lượng nén (Bitrate)</span>
+          <div class="exp-qual-row" id="expQualRow">
+            <button type="button" class="exp-qual-btn" data-exp-kbps="128">
+              <span class="exp-qual-kbps">128 kbps</span>
+              <span class="exp-qual-sub">Rất nhẹ • Giọng nói</span>
+            </button>
+            <button type="button" class="exp-qual-btn active" data-exp-kbps="192">
+              <span class="exp-qual-kbps">192 kbps</span>
+              <span class="exp-qual-sub">Tiêu chuẩn • Khuyên dùng</span>
+            </button>
+            <button type="button" class="exp-qual-btn" data-exp-kbps="320">
+              <span class="exp-qual-kbps">320 kbps</span>
+              <span class="exp-qual-sub">Cao nhất • Sắc nét</span>
+            </button>
+          </div>
+          <div id="expWavNote" style="display:none;font-size:0.76rem;color:var(--text-sub);background:var(--bg-card);border:1px solid var(--border);border-radius:10px;padding:8px 11px;margin-top:6px;">
+            WAV xuất ở chuẩn <strong>16-bit PCM Stereo không nén</strong> (giữ nguyên tần số lấy mẫu của dự án, không áp dụng Bitrate).
+          </div>
+        </div>
+
+        <label class="fx-check-row" style="background:var(--bg-card);border:1px solid var(--border);padding:10px 12px;border-radius:12px;">
+          <input type="checkbox" id="expChkNormalize" />
+          <span>Chuẩn hóa âm lượng Normalize (-0.5 dBFS) sau Master Limiter</span>
+        </label>
+
+        <div class="exp-summary">
+          <div class="exp-sum-item"><span>Phạm vi:</span><strong id="expInfoTarget">Toàn bộ bản phối</strong></div>
+          <div class="exp-sum-item"><span>Thời lượng:</span><strong id="expInfoDur">00:00.00</strong></div>
+          <div class="exp-sum-item"><span>Ước tính dung lượng:</span><strong id="expInfoSize" style="color:var(--accent-blue);">~0 KB</strong></div>
+          <div class="exp-sum-item"><span>Bộ mã hóa:</span><strong id="expInfoEngine">Mediabunny MP3</strong></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span style="font-size:0.74rem;color:var(--text-sub);">Xử lý trực tiếp trên thiết bị của bạn</span>
+        <div style="display:flex;gap:8px;">
+          <button id="btnCancelExport" class="btn">Hủy</button>
+          <button id="btnConfirmExport" class="btn btn-gradient">
+            <svg class="ic ic-sm"><use href="#ic-download"/></svg> <span id="btnConfirmExportText">Xuất .MP3</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       VOICE RECORDER MODAL
+       ======================================================================== -->
+  <div id="recordModalOverlay" class="modal-overlay">
+    <div class="modal-card" style="max-width:560px;">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <svg class="ic" style="color:var(--danger);"><use href="#ic-mic"/></svg>
+          <h3>Ghi âm trực tiếp từ Micro</h3>
+        </div>
+        <button id="btnCloseRecord" class="btn btn-icon-sm" title="Đóng (Esc)" aria-label="Đóng cửa sổ ghi âm"><svg class="ic ic-sm"><use href="#ic-close"/></svg></button>
+      </div>
+      <div class="rec-body">
+        <div class="rec-top-status">
+          <span id="recStatusBadge" class="rec-badge idle">Sẵn sàng</span>
+          <span id="recStartPosPill" class="status-pill">Vị trí chèn: 00:00.00</span>
+        </div>
+
+        <div id="recTimer" class="rec-timer">00:00.00</div>
+        <canvas id="recWaveCanvas" class="rec-wave-canvas" width="520" height="96"></canvas>
+
+        <div>
+          <label class="exp-label" for="recDeviceSel">Thiết bị Micro đầu vào</label>
+          <select id="recDeviceSel" class="fx-select">
+            <option value="">Micro mặc định của hệ thống</option>
+          </select>
+        </div>
+
+        <div class="rec-options">
+          <label class="fx-check-row">
+            <input type="checkbox" id="recOverdub" checked />
+            <span>Phát nhạc nền / các track hiện có khi thu (nên đeo tai nghe)</span>
+          </label>
+          <label class="fx-check-row">
+            <input type="checkbox" id="recCountdown" checked />
+            <span>Đếm ngược 3 – 2 – 1 (kèm tiếng bíp) trước khi bắt đầu ghi</span>
+          </label>
+          <label class="fx-check-row">
+            <input type="checkbox" id="recCleanMic" checked />
+            <span>Bật lọc ồn &amp; chống vang cơ bản của trình duyệt</span>
+          </label>
+        </div>
+
+        <div class="rec-controls">
+          <button id="btnRecStart" class="btn btn-gradient">
+            <svg class="ic ic-sm"><use href="#ic-mic"/></svg> <span id="btnRecStartText">Bắt đầu ghi</span>
+          </button>
+          <button id="btnRecPause" class="btn" disabled>
+            <svg class="ic ic-sm"><use href="#ic-pause"/></svg> Tạm dừng
+          </button>
+          <button id="btnRecStop" class="btn btn-soft" disabled>
+            <svg class="ic ic-sm"><use href="#ic-check"/></svg> Dừng &amp; Chèn vào Timeline
+          </button>
+          <button id="btnRecDiscard" class="btn btn-danger-soft" disabled>
+            <svg class="ic ic-sm"><use href="#ic-delete"/></svg> Hủy bản thu
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Confirm Modal (No window.confirm) -->
+  <div id="confirmModalOverlay" class="modal-overlay">
+    <div class="modal-card" style="max-width:420px;">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <svg class="ic" style="color:var(--warn);"><use href="#ic-warn"/></svg>
+          <h3 id="confirmTitle">Xác nhận</h3>
+        </div>
+        <button id="btnCloseConfirm" class="btn btn-icon-sm" aria-label="Đóng xác nhận"><svg class="ic ic-sm"><use href="#ic-close"/></svg></button>
+      </div>
+      <div style="padding:18px;font-size:0.85rem;color:var(--text-sub);line-height:1.55;" id="confirmMessage"></div>
+      <div class="modal-footer" style="justify-content:flex-end;">
+        <button id="btnConfirmCancel" class="btn">Hủy</button>
+        <button id="btnConfirmOk" class="btn btn-gradient">Tiếp tục</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading / Progress Overlay -->
+  <div id="loadingOverlay" class="modal-overlay">
+    <div class="loading-box">
+      <div class="spinner"></div>
+      <h3 id="loadingTitle" style="font-size:0.98rem;margin-bottom:6px;">Đang xử lý...</h3>
+      <p id="loadingDesc" style="font-size:0.8rem;color:var(--text-sub);">Vui lòng chờ trong giây lát.</p>
+      <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+
+  <!-- ========================================================================
+       PRODUCTION-GRADE 100% OFFLINE AUDIO & VIRTUALIZED TIMELINE ENGINE
+       ======================================================================== -->
+  <!-- Functional Modules (classic scripts: works both offline via file:// and on web servers) -->
+  <script src="js/state.js"></script>
+  <script src="js/history.js"></script>
+  <script src="js/media.js"></script>
+  <script src="js/editing.js"></script>
+  <script src="js/playback.js"></script>
+  <script src="js/timeline.js"></script>
+  <script src="js/dsp.js"></script>
+  <script src="js/fx-modal.js"></script>
+  <script src="js/export-project.js"></script>
+  <script src="js/recorder.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
