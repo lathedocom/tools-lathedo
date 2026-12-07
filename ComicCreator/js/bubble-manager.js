@@ -61,7 +61,7 @@ class BubbleManager {
       borderWidth: st.borderWidth !== undefined ? st.borderWidth : 2.5,
       borderStyle: st.borderStyle || 'solid',
       text: st.defaultText || 'Lời thoại...',
-      fontFamily: '"Be Vietnam Pro", "Segoe UI", Roboto, Arial, sans-serif',
+      fontFamily: '"Be Vietnam Pro", "Segoe UI", Arial, sans-serif',
       fontSize: 15,
       fontWeight: st.fontWeight || '600',
       textColor: st.textColor || '#111111',
