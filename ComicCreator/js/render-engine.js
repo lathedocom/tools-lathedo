@@ -1,10 +1,10 @@
 /**
- * RenderEngine – Panel-Centric Two-Pass SVG Renderer + Pop-Out (Break Frame) Clipping Engine.
- * High-performance Mobile & Desktop Architecture:
- *   - Split <defs>, #svg-scene-layer, and #svg-overlay-layer so selection never rebuilds the scene
- *   - Unique idPrefix per SVG instance (prevents DOM ID collisions with Storyboard & Preview)
- *   - Zero full-SVG rebuild during move, resize, rotate, and bubble-tail dragging
- *   - Pre-cached snap targets, rotated-object resize math, touch/mouse double-fire guard, rAF coalescing
+ * RenderEngine – Panel-Centric Two-Pass SVG Renderer + Pop-Out Clipping Engine + Pro Tools:
+ *   - Panel Knife live cut line (horizontal, vertical, diagonal + Shift 45° snap)
+ *   - Eyedropper pixel sampler with floating color loupe
+ *   - SVG Image Color Grading filters (Manga B&W, Sepia, High Contrast, Brightness/Contrast/Saturate) + Outline
+ *   - Connected Bubbles seamless two-pass union rendering + 2-point Bézier tail handle
+ *   - Split #svg-scene-layer & #svg-overlay-layer for zero-lag selection and 60fps drag/resize/rotate
  */
 class RenderEngine {
   static POP_MODES = [
@@ -18,6 +18,8 @@ class RenderEngine {
     this.viewport = document.getElementById('canvas-viewport');
     this.stage = document.getElementById('canvas-stage');
     this.inlineEditor = document.getElementById('inline-text-editor');
+    this.modeBanner = document.getElementById('canvas-mode-banner');
+    this.loupeEl = document.getElementById('eyedropper-loupe');
 
     this.zoom = 0.72;
     this.panX = 60;
@@ -25,6 +27,12 @@ class RenderEngine {
     this.snapToGrid = true;
     this.snapToObjects = true;
     this.panMode = false;
+    this.knifeMode = false;
+    this.eyedropperMode = false;
+    this._eyedropperCallback = null;
+    this._eyedropperCanvas = null;
+    this._eyedropperCtx = null;
+
     this.gridSize = 10;
     this.editingPolygonId = null;
 
@@ -126,8 +134,86 @@ class RenderEngine {
     return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${panel.cornerRadius || 0}" ry="${panel.cornerRadius || 0}"${extraAttrs} />`;
   }
 
-  _buildBubbleInnerMarkup(obj) {
-    const { bodyMarkup, tailMarkup } = this.app.bubbleManager.buildBubbleSvgParts(obj);
+  // ============================================================================
+  // SVG IMAGE COLOR GRADING + CHARACTER OUTLINE FILTER
+  // ============================================================================
+  _hasImageEffects(obj) {
+    const preset = obj.filterPreset && obj.filterPreset !== 'none';
+    const b = obj.brightness !== undefined && obj.brightness !== 100;
+    const c = obj.contrast !== undefined && obj.contrast !== 100;
+    const s = obj.saturate !== undefined && obj.saturate !== 100;
+    const ow = (parseFloat(obj.outlineWidth) || 0) > 0;
+    return !!(preset || b || c || s || ow);
+  }
+
+  _buildImageFilterDef(obj, idPrefix = '') {
+    if (!this._hasImageEffects(obj)) return '';
+    const ow = parseFloat(obj.outlineWidth) || 0;
+    const oc = obj.outlineColor || '#ffffff';
+    const preset = obj.filterPreset || 'none';
+
+    let b = (obj.brightness !== undefined ? obj.brightness : 100) / 100;
+    let c = (obj.contrast !== undefined ? obj.contrast : 100) / 100;
+    let s = (obj.saturate !== undefined ? obj.saturate : 100) / 100;
+    let extraMatrix = null;
+
+    if (preset === 'manga-bw') {
+      s = 0;
+      c *= 1.38;
+      b *= 1.06;
+    } else if (preset === 'sepia') {
+      extraMatrix = '0.393 0.769 0.189 0 0  0.349 0.686 0.168 0 0  0.272 0.534 0.131 0 0  0 0 0 1 0';
+    } else if (preset === 'high-contrast') {
+      c *= 1.45;
+      s *= 1.18;
+    } else if (preset === 'warm-sunset') {
+      extraMatrix = '1.14 0.04 0 0 0.02  0 1.02 0 0 0.01  0 0 0.84 0 0  0 0 0 1 0';
+    } else if (preset === 'cool-night') {
+      extraMatrix = '0.84 0 0 0 0  0 0.94 0.04 0 0  0.04 0.06 1.18 0 0.02  0 0 0 1 0';
+    } else if (preset === 'dreamy') {
+      b *= 1.1;
+      c *= 0.88;
+      s *= 0.82;
+    }
+
+    let primitives = '';
+    let curIn = 'SourceGraphic';
+
+    if (Math.abs(s - 1) > 0.005) {
+      primitives += `<feColorMatrix in="${curIn}" type="saturate" values="${s.toFixed(3)}" result="SAT"/>`;
+      curIn = 'SAT';
+    }
+    if (extraMatrix) {
+      primitives += `<feColorMatrix in="${curIn}" type="matrix" values="${extraMatrix}" result="TONE"/>`;
+      curIn = 'TONE';
+    }
+    if (Math.abs(b - 1) > 0.005 || Math.abs(c - 1) > 0.005) {
+      const slope = (b * c).toFixed(4);
+      const intercept = (0.5 * (1 - c)).toFixed(4);
+      primitives +=
+        `<feComponentTransfer in="${curIn}" result="BC">` +
+        `<feFuncR type="linear" slope="${slope}" intercept="${intercept}"/>` +
+        `<feFuncG type="linear" slope="${slope}" intercept="${intercept}"/>` +
+        `<feFuncB type="linear" slope="${slope}" intercept="${intercept}"/>` +
+        `</feComponentTransfer>`;
+      curIn = 'BC';
+    }
+
+    if (ow > 0) {
+      primitives +=
+        `<feMorphology in="SourceAlpha" result="DILATED" operator="dilate" radius="${ow}"/>` +
+        `<feFlood flood-color="${oc}" flood-opacity="1" result="FLOOD"/>` +
+        `<feComposite in="FLOOD" in2="DILATED" operator="in" result="OUTLINE"/>` +
+        `<feMerge><feMergeNode in="OUTLINE"/><feMergeNode in="${curIn}"/></feMerge>`;
+    }
+
+    return (
+      `<filter id="${idPrefix}imgfilter_${obj.id}" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">` +
+      `${primitives}</filter>`
+    );
+  }
+
+  _buildBubbleTextMarkup(obj) {
     const pad = obj.padding || 14;
     const lines = this.wrapTextLines(obj.text, Math.max(40, obj.w - pad * 2), obj.fontSize || 15);
     const lh = (obj.fontSize || 15) * (obj.lineHeight || 1.35);
@@ -140,7 +226,69 @@ class RenderEngine {
       `<tspan x="${textX}" y="${(startY + i * lh).toFixed(1)}">${this.escapeXml(line)}</tspan>`
     ).join('');
 
-    return `${tailMarkup}${bodyMarkup}<text font-family="${this.escapeXml(obj.fontFamily)}" font-size="${obj.fontSize}" font-weight="${obj.fontWeight}" fill="${obj.textColor}" text-anchor="${anchor}">${tspans}</text>`;
+    return `<text font-family="${this.escapeXml(obj.fontFamily)}" font-size="${obj.fontSize}" font-weight="${obj.fontWeight}" fill="${obj.textColor}" text-anchor="${anchor}">${tspans}</text>`;
+  }
+
+  _buildBubbleInnerMarkup(obj) {
+    const { bodyMarkup, tailMarkup } = this.app.bubbleManager.buildBubbleSvgParts(obj, 'full');
+    return `${tailMarkup}${bodyMarkup}${this._buildBubbleTextMarkup(obj)}`;
+  }
+
+  /**
+   * Renders a connected bubble chain seamlessly (Pass 1 outer strokes + bridges, Pass 2 inner fills, Pass 3 interactive text).
+   */
+  _renderBubbleChainSvg(chainBubbles) {
+    if (!chainBubbles.length) return '';
+    const ref = chainBubbles[0];
+    const chainId = ref.bubbleChainId;
+    const dash = ref.borderStyle === 'dashed' ? 'stroke-dasharray="7 5"' :
+                 ref.borderStyle === 'dotted' ? 'stroke-dasharray="2 4"' : '';
+    const bw = (ref.borderWidth ?? 2.5) * 2;
+    const strokeAttrs = `fill="none" stroke="${ref.borderColor || '#111111'}" stroke-width="${bw}" stroke-linejoin="round" ${dash}`;
+    const fillAttrs = `fill="${ref.fill || '#ffffff'}" stroke="none"`;
+
+    let pass1 = '';
+    let pass2 = '';
+    let pass3 = '';
+
+    // Bridges between consecutive bubbles in the chain
+    for (let i = 0; i < chainBubbles.length - 1; i++) {
+      const b1 = chainBubbles[i];
+      const b2 = chainBubbles[i + 1];
+      pass1 += this.app.bubbleManager.buildConnectionBridge(b1, b2, strokeAttrs);
+      pass2 += this.app.bubbleManager.buildConnectionBridge(b1, b2, fillAttrs);
+    }
+
+    chainBubbles.forEach(b => {
+      const tf = this._getObjTransform(b);
+      const op = b.opacity !== undefined ? b.opacity : 1;
+      const stParts = this.app.bubbleManager.buildBubbleSvgParts(b, 'stroke-only');
+      const flParts = this.app.bubbleManager.buildBubbleSvgParts(b, 'fill-only');
+      pass1 += `<g opacity="${op}" transform="${tf}" pointer-events="none">${stParts.tailMarkup}${stParts.bodyMarkup}</g>`;
+      pass2 += `<g opacity="${op}" transform="${tf}" pointer-events="none">${flParts.tailMarkup}${flParts.bodyMarkup}</g>`;
+      const hitShape = this.app.bubbleManager._buildBodyOnly(b, 'fill="transparent" stroke="none"');
+      pass3 += `<g data-id="${b.id}" data-obj-group="${b.id}" data-chain-member="${chainId}" opacity="${op}" transform="${tf}">${hitShape}${this._buildBubbleTextMarkup(b)}</g>`;
+    });
+
+    return `<g data-bubble-chain="${chainId}">${pass1}${pass2}${pass3}</g>`;
+  }
+
+  _renderObjectListWithChains(objs, quality = 'preview', idPrefix = '') {
+    const renderedChains = new Set();
+    let out = '';
+    for (const o of objs) {
+      if (o.type === 'bubble' && o.bubbleChainId) {
+        if (renderedChains.has(o.bubbleChainId)) continue;
+        const members = objs.filter(m => m.type === 'bubble' && m.bubbleChainId === o.bubbleChainId && m.visible !== false);
+        if (members.length >= 2) {
+          renderedChains.add(o.bubbleChainId);
+          out += this._renderBubbleChainSvg(members);
+          continue;
+        }
+      }
+      out += this._renderChildObjectSvg(o, quality, idPrefix);
+    }
+    return out;
   }
 
   _renderChildObjectSvg(obj, quality = 'preview', idPrefix = '') {
@@ -152,8 +300,7 @@ class RenderEngine {
       const asset = this.app.assetManager.getById(obj.assetId);
       const href = asset ? this.app.assetManager.getDisplayUrl(asset, quality) : '';
       const flipScale = `translate(${obj.flipH ? obj.w : 0} ${obj.flipV ? obj.h : 0}) scale(${obj.flipH ? -1 : 1} ${obj.flipV ? -1 : 1})`;
-      const hasOutline = (obj.outlineWidth || 0) > 0 && href;
-      const filterAttr = hasOutline ? ` filter="url(#${idPrefix}imgoutline_${obj.id})"` : '';
+      const filterAttr = (href && this._hasImageEffects(obj)) ? ` filter="url(#${idPrefix}imgfilter_${obj.id})"` : '';
       const imgContent = href
         ? `<g${filterAttr}><image data-img-el="${obj.id}" href="${href}" x="0" y="0" width="${obj.w}" height="${obj.h}" preserveAspectRatio="none" transform="${flipScale}" clip-path="url(#${idPrefix}imgcrop_${obj.id})"/></g>`
         : `<rect x="0" y="0" width="${obj.w}" height="${obj.h}" fill="#334155" stroke="#ef4444" stroke-dasharray="6 4"/><text x="${obj.w / 2}" y="${obj.h / 2}" text-anchor="middle" fill="#fff" font-size="13">Thiếu ảnh</text>`;
@@ -216,7 +363,7 @@ class RenderEngine {
     }
 
     if (obj.type === 'gfx') {
-      const markup = this.app.graphicEffectManager.buildGfxSvgMarkup(obj);
+      const markup = this.app.graphicEffectManager.buildGfxSvgMarkup(obj, idPrefix);
       return `<g data-id="${obj.id}" data-obj-group="${obj.id}" opacity="${op}" transform="${transform}">${markup}</g>`;
     }
 
@@ -268,10 +415,15 @@ class RenderEngine {
         `<circle cx="0" cy="0" r="${isTouch ? 8.5 : 6.5}" fill="#f5c518" stroke="#111" stroke-width="1.8" pointer-events="none"/>` +
         `</g>`;
 
+      // 2-Point Bézier Tail Handles: Tip (Cyan) + Curve Control Midpoint (Purple)
       if (obj.type === 'bubble' && obj.hasTail) {
-        const tx = obj.tailX ?? obj.w * 0.25;
-        const ty = obj.tailY ?? obj.h + 42;
-        inner += `<g data-zoom-fixed="1" data-hdir="tail" data-hx="${tx}" data-hy="${ty}" data-handle="tail" data-target="${obj.id}" transform="translate(${tx} ${ty}) scale(${inv.toFixed(3)})" style="cursor:move">` +
+        const { bx, by, tx, ty, cx, cy } = this.app.bubbleManager.getTailControlPoint(obj);
+        inner += `<path data-tail-guide="1" d="M ${bx.toFixed(1)} ${by.toFixed(1)} L ${cx.toFixed(1)} ${cy.toFixed(1)} L ${tx.toFixed(1)} ${ty.toFixed(1)}" fill="none" stroke="#a855f7" stroke-width="${(1.2 * inv).toFixed(2)}" stroke-dasharray="4 3" opacity="0.8" pointer-events="none"/>`;
+        inner += `<g data-zoom-fixed="1" data-hdir="tail-ctrl" data-hx="${cx.toFixed(1)}" data-hy="${cy.toFixed(1)}" data-handle="tail-ctrl" data-target="${obj.id}" transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) scale(${inv.toFixed(3)})" style="cursor:move">` +
+          `<circle cx="0" cy="0" r="${hitR}" fill="transparent"/>` +
+          `<rect x="${-(isTouch ? 7.5 : 5.5)}" y="${-(isTouch ? 7.5 : 5.5)}" width="${isTouch ? 15 : 11}" height="${isTouch ? 15 : 11}" rx="2" transform="rotate(45)" fill="#a855f7" stroke="#ffffff" stroke-width="1.8" pointer-events="none"/>` +
+          `</g>`;
+        inner += `<g data-zoom-fixed="1" data-hdir="tail" data-hx="${tx.toFixed(1)}" data-hy="${ty.toFixed(1)}" data-handle="tail" data-target="${obj.id}" transform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${inv.toFixed(3)})" style="cursor:move">` +
           `<circle cx="0" cy="0" r="${hitR}" fill="transparent"/>` +
           `<circle cx="0" cy="0" r="${isTouch ? 9 : 7}" fill="#38bdf8" stroke="#111" stroke-width="2" pointer-events="none"/>` +
           `</g>`;
@@ -307,6 +459,7 @@ class RenderEngine {
     }
 
     overlay += `<g id="snap-guides-layer" pointer-events="none">${this._buildGuidesMarkup(page)}</g>`;
+    overlay += `<g id="knife-preview-layer" pointer-events="none"></g>`;
 
     this.app.selectedIds.forEach(id => {
       const obj = page.objects.find(o => o.id === id);
@@ -345,18 +498,8 @@ class RenderEngine {
         const cw = Math.max(1, obj.w - cl - cr);
         const ch = Math.max(1, obj.h - ct - cb);
         defs.push(`<clipPath id="${idPrefix}imgcrop_${obj.id}"><rect x="${cl}" y="${ct}" width="${cw}" height="${ch}"/></clipPath>`);
-        const ow = parseFloat(obj.outlineWidth) || 0;
-        if (ow > 0) {
-          const oc = obj.outlineColor || '#ffffff';
-          defs.push(
-            `<filter id="${idPrefix}imgoutline_${obj.id}" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">` +
-            `<feMorphology in="SourceAlpha" result="DILATED" operator="dilate" radius="${ow}"/>` +
-            `<feFlood flood-color="${oc}" flood-opacity="1" result="FLOOD"/>` +
-            `<feComposite in="FLOOD" in2="DILATED" operator="in" result="OUTLINE"/>` +
-            `<feMerge><feMergeNode in="OUTLINE"/><feMergeNode in="SourceGraphic"/></feMerge>` +
-            `</filter>`
-          );
-        }
+        const fDef = this._buildImageFilterDef(obj, idPrefix);
+        if (fDef) defs.push(fDef);
       }
       if (obj.type === 'sfx' && obj.useGradient) {
         defs.push(
@@ -414,7 +557,7 @@ class RenderEngine {
 
       if (clippedChildren.length) {
         const clipAttr = panel.clipping !== false ? ` clip-path="url(#${idPrefix}clip_${panel.id})"` : '';
-        layers.push(`<g${clipAttr}>${clippedChildren.map(c => this._renderChildObjectSvg(c, imgQuality, idPrefix)).join('')}</g>`);
+        layers.push(`<g${clipAttr}>${this._renderObjectListWithChains(clippedChildren, imgQuality, idPrefix)}</g>`);
       }
 
       if ((panel.borderWidth ?? 3) > 0) {
@@ -448,8 +591,24 @@ class RenderEngine {
       );
     });
 
-    // Stage 2: Global Pop-Out Pass
+    // Stage 2: Global Pop-Out Pass (grouped to keep connected bubble chains merged!)
+    const renderedPopChains = new Set();
     globalPopOuts.forEach(({ panel, child }) => {
+      if (child.type === 'bubble' && child.bubbleChainId) {
+        if (renderedPopChains.has(child.bubbleChainId)) return;
+        const chainEntries = globalPopOuts.filter(e => e.child.type === 'bubble' && e.child.bubbleChainId === child.bubbleChainId);
+        if (chainEntries.length >= 2) {
+          renderedPopChains.add(child.bubbleChainId);
+          const maskAttr = child.overlayOtherPanels ? '' : ` mask="url(#${idPrefix}mask_no_other_${panel.id})"`;
+          const chainSvg = this._renderBubbleChainSvg(chainEntries.map(e => e.child));
+          if (child.overflowMode === 'break-all' || panel.clipping === false) {
+            layers.push(maskAttr ? `<g${maskAttr}>${chainSvg}</g>` : chainSvg);
+          } else {
+            layers.push(`<g clip-path="url(#${idPrefix}clip_${panel.id}_${child.overflowMode})"${maskAttr}>${chainSvg}</g>`);
+          }
+          return;
+        }
+      }
       const maskAttr = child.overlayOtherPanels ? '' : ` mask="url(#${idPrefix}mask_no_other_${panel.id})"`;
       if (child.overflowMode === 'break-all' || panel.clipping === false) {
         layers.push(maskAttr
@@ -462,9 +621,7 @@ class RenderEngine {
 
     // Stage 3: Free Page-Level Objects (Ngoài khung)
     const freeObjs = page.objects.filter(o => o.type !== 'panel' && (!o.panelId || !panelIds.has(o.panelId)));
-    freeObjs.forEach(o => {
-      layers.push(this._renderChildObjectSvg(o, imgQuality, idPrefix));
-    });
+    layers.push(this._renderObjectListWithChains(freeObjs, imgQuality, idPrefix));
 
     // Stage 4: Automatic Page Numbering
     const showPageNum = proj.showPageNumber !== false && proj.pageNumberPos !== 'hidden';
@@ -538,7 +695,14 @@ class RenderEngine {
       rotate: [obj.w / 2, -rotStemDist]
     };
     if (obj.type === 'bubble' && obj.hasTail) {
-      posMap.tail = [obj.tailX ?? obj.w * 0.25, obj.tailY ?? obj.h + 42];
+      const { bx, by, tx, ty, cx, cy } = this.app.bubbleManager.getTailControlPoint(obj);
+      posMap.tail = [tx, ty];
+      posMap['tail-ctrl'] = [cx, cy];
+      const guide = sel.querySelector('[data-tail-guide]');
+      if (guide) {
+        guide.setAttribute('d', `M ${bx.toFixed(1)} ${by.toFixed(1)} L ${cx.toFixed(1)} ${cy.toFixed(1)} L ${tx.toFixed(1)} ${ty.toFixed(1)}`);
+        guide.setAttribute('stroke-width', (1.2 * inv).toFixed(2));
+      }
     }
 
     const showEdgeX = (obj.w * this.zoom) >= (isTouch ? 86 : 56);
@@ -590,14 +754,37 @@ class RenderEngine {
     });
   }
 
+  _updateBubbleChainLive(chainId) {
+    const page = this.app.projectManager.getCurrentPage();
+    if (!page) return;
+    const chainGroup = this.svg.querySelector(`[data-bubble-chain="${chainId}"]`);
+    if (!chainGroup) return;
+    const members = page.objects.filter(o => o.type === 'bubble' && o.bubbleChainId === chainId && o.visible !== false);
+    if (members.length < 2) return;
+    const newMarkup = this._renderBubbleChainSvg(members);
+    const inner = newMarkup.replace(/^<g[^>]*>/, '').replace(/<\/g>$/, '');
+    chainGroup.innerHTML = inner;
+  }
+
   _applyLiveMove(items, appliedDx, appliedDy) {
     const page = this.app.projectManager.getCurrentPage();
+    const updatedChains = new Set();
+
     items.forEach(({ obj }) => {
       const tf = this._getObjTransform(obj);
-      const grp = this.svg.querySelector(`[data-obj-group="${obj.id}"]`);
-      if (grp) grp.setAttribute('transform', tf);
       const sel = this.svg.querySelector(`[data-sel-id="${obj.id}"]`);
       if (sel) sel.setAttribute('transform', tf);
+
+      if (obj.type === 'bubble' && obj.bubbleChainId && this.svg.querySelector(`[data-bubble-chain="${obj.bubbleChainId}"]`)) {
+        if (!updatedChains.has(obj.bubbleChainId)) {
+          updatedChains.add(obj.bubbleChainId);
+          this._updateBubbleChainLive(obj.bubbleChainId);
+        }
+        return;
+      }
+
+      const grp = this.svg.querySelector(`[data-obj-group="${obj.id}"]`);
+      if (grp) grp.setAttribute('transform', tf);
 
       if (obj.type === 'panel') {
         const border = this.svg.querySelector(`[data-panel-border="${obj.id}"]`);
@@ -625,10 +812,14 @@ class RenderEngine {
 
   _applyLiveRotate(obj) {
     const tf = this._getObjTransform(obj);
-    const grp = this.svg.querySelector(`[data-obj-group="${obj.id}"]`);
-    if (grp) grp.setAttribute('transform', tf);
     const sel = this.svg.querySelector(`[data-sel-id="${obj.id}"]`);
     if (sel) sel.setAttribute('transform', tf);
+    if (obj.type === 'bubble' && obj.bubbleChainId && this.svg.querySelector(`[data-bubble-chain="${obj.bubbleChainId}"]`)) {
+      this._updateBubbleChainLive(obj.bubbleChainId);
+      return;
+    }
+    const grp = this.svg.querySelector(`[data-obj-group="${obj.id}"]`);
+    if (grp) grp.setAttribute('transform', tf);
     if (obj.type === 'panel') {
       const border = this.svg.querySelector(`[data-panel-border="${obj.id}"]`);
       if (border) border.setAttribute('transform', tf);
@@ -638,6 +829,11 @@ class RenderEngine {
   }
 
   _applyLiveResize(obj, orig) {
+    if (obj.type === 'bubble' && obj.bubbleChainId && this.svg.querySelector(`[data-bubble-chain="${obj.bubbleChainId}"]`)) {
+      this._updateBubbleChainLive(obj.bubbleChainId);
+      this._updateSelectionOverlayInPlace(obj);
+      return;
+    }
     const grp = this.svg.querySelector(`[data-obj-group="${obj.id}"]`);
     if (obj.type === 'image') {
       const tf = this._getObjTransform(obj);
@@ -681,14 +877,121 @@ class RenderEngine {
   }
 
   _applyLiveBubbleTail(obj) {
-    const grp = this.svg.querySelector(`[data-obj-group="${obj.id}"]`);
-    if (grp) grp.innerHTML = this._buildBubbleInnerMarkup(obj);
+    if (obj.bubbleChainId && this.svg.querySelector(`[data-bubble-chain="${obj.bubbleChainId}"]`)) {
+      this._updateBubbleChainLive(obj.bubbleChainId);
+    } else {
+      const grp = this.svg.querySelector(`[data-obj-group="${obj.id}"]`);
+      if (grp) grp.innerHTML = this._buildBubbleInnerMarkup(obj);
+    }
     this._updateSelectionOverlayInPlace(obj);
   }
 
-  /**
-   * Fast overlay-only redraw for selection/active-panel changes (0 scene DOM rebuild!)
-   */
+  // ============================================================================
+  // MODE CONTROLS: PAN, KNIFE, EYEDROPPER
+  // ============================================================================
+  _updateModeBanner() {
+    if (!this.modeBanner) return;
+    if (this.knifeMode) {
+      this.modeBanner.innerHTML = `<span class="ms">content_cut</span><span>Dao cắt khung: Kéo đường ngang, dọc hoặc chéo qua khung (giữ Shift để cắt thẳng • Esc để thoát)</span>`;
+      this.modeBanner.classList.remove('hidden');
+    } else if (this.eyedropperMode) {
+      this.modeBanner.innerHTML = `<span class="ms">colorize</span><span>Bút hút màu: Chạm vào bất kỳ vị trí nào trên trang để lấy màu (Esc để thoát)</span>`;
+      this.modeBanner.classList.remove('hidden');
+    } else {
+      this.modeBanner.classList.add('hidden');
+    }
+  }
+
+  setPanMode(enabled) {
+    this.panMode = !!enabled;
+    if (this.panMode) {
+      this.knifeMode = false;
+      this.stopEyedropper();
+    }
+    this.viewport.classList.toggle('pan-mode', this.panMode);
+    this.viewport.classList.toggle('knife-mode', this.knifeMode);
+    this._updateModeBanner();
+  }
+
+  setKnifeMode(enabled) {
+    this.knifeMode = !!enabled;
+    if (this.knifeMode) {
+      this.panMode = false;
+      this.stopEyedropper();
+    }
+    this.viewport.classList.toggle('knife-mode', this.knifeMode);
+    this.viewport.classList.toggle('pan-mode', this.panMode);
+    this._updateModeBanner();
+  }
+
+  async startEyedropper(onPickedCallback = null) {
+    this.panMode = false;
+    this.knifeMode = false;
+    this.eyedropperMode = true;
+    this._eyedropperCallback = onPickedCallback;
+    this.viewport.classList.remove('pan-mode', 'knife-mode');
+    this.viewport.classList.add('eyedropper-mode');
+    this._updateModeBanner();
+
+    try {
+      const page = this.app.projectManager.getCurrentPage();
+      if (page) {
+        this._eyedropperCanvas = await this.app.exportManager.renderPageToCanvas(page, 1, false, 'preview');
+        this._eyedropperCtx = this._eyedropperCanvas.getContext('2d', { willReadFrequently: true });
+      }
+    } catch (_) {
+      this._eyedropperCanvas = null;
+      this._eyedropperCtx = null;
+    }
+  }
+
+  stopEyedropper() {
+    this.eyedropperMode = false;
+    this._eyedropperCallback = null;
+    this._eyedropperCanvas = null;
+    this._eyedropperCtx = null;
+    this.viewport.classList.remove('eyedropper-mode');
+    if (this.loupeEl) this.loupeEl.classList.add('hidden');
+    this._updateModeBanner();
+  }
+
+  _sampleColorAtPage(x, y) {
+    if (!this._eyedropperCanvas || !this._eyedropperCtx) return null;
+    const ix = Math.max(0, Math.min(this._eyedropperCanvas.width - 1, Math.round(x)));
+    const iy = Math.max(0, Math.min(this._eyedropperCanvas.height - 1, Math.round(y)));
+    try {
+      const [r, g, b] = this._eyedropperCtx.getImageData(ix, iy, 1, 1).data;
+      const toHex = (v) => v.toString(16).padStart(2, '0');
+      return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  _updateEyedropperLoupe(clientX, clientY) {
+    if (!this.eyedropperMode || !this.loupeEl) return;
+    const pt = this.screenToPage(clientX, clientY);
+    const hex = this._sampleColorAtPage(pt.x, pt.y);
+    if (!hex) return;
+    const rect = this.viewport.getBoundingClientRect();
+    this.loupeEl.style.left = Math.min(rect.width - 110, Math.max(8, clientX - rect.left + 16)) + 'px';
+    this.loupeEl.style.top = Math.max(8, clientY - rect.top - 42) + 'px';
+    document.getElementById('loupe-swatch').style.background = hex;
+    document.getElementById('loupe-hex').textContent = hex.toUpperCase();
+    this.loupeEl.classList.remove('hidden');
+  }
+
+  _drawKnifePreview(x1, y1, x2, y2) {
+    const layer = this.svg.getElementById('knife-preview-layer');
+    if (!layer) return;
+    const inv = this._getInvZoom();
+    layer.innerHTML =
+      `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#111111" stroke-width="${(4.5 * inv).toFixed(1)}" stroke-linecap="round" opacity="0.6"/>` +
+      `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#f5c518" stroke-width="${(2.5 * inv).toFixed(1)}" stroke-dasharray="${(8 * inv).toFixed(1)} ${(5 * inv).toFixed(1)}" stroke-linecap="round"/>` +
+      `<circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="${(5 * inv).toFixed(1)}" fill="#f5c518" stroke="#111" stroke-width="${(1.5 * inv).toFixed(1)}"/>` +
+      `<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="${(5 * inv).toFixed(1)}" fill="#ef4444" stroke="#fff" stroke-width="${(1.5 * inv).toFixed(1)}"/>`;
+  }
+
   renderOverlayOnly() {
     const page = this.app.projectManager.getCurrentPage();
     if (!page) return;
@@ -745,11 +1048,6 @@ class RenderEngine {
     };
   }
 
-  setPanMode(enabled) {
-    this.panMode = !!enabled;
-    this.viewport.classList.toggle('pan-mode', this.panMode);
-  }
-
   _hitTestSelectedHandle(clientX, clientY) {
     if (this.app.selectedIds.length !== 1) return null;
     const obj = this.app.projectManager.getObjectById(this.app.selectedIds[0]);
@@ -787,7 +1085,9 @@ class RenderEngine {
       { mode: 'rotate', handle: 'rotate', x: obj.w / 2, y: -rotStemDist }
     ];
     if (obj.type === 'bubble' && obj.hasTail) {
-      priorityCandidates.push({ mode: 'tail', handle: 'tail', x: obj.tailX ?? obj.w * 0.25, y: obj.tailY ?? obj.h + 42 });
+      const { tx, ty, cx: tcx, cy: tcy } = this.app.bubbleManager.getTailControlPoint(obj);
+      priorityCandidates.push({ mode: 'tail', handle: 'tail', x: tx, y: ty });
+      priorityCandidates.push({ mode: 'tail-ctrl', handle: 'tail-ctrl', x: tcx, y: tcy });
     }
     if (obj.type === 'panel' && this.editingPolygonId === obj.id && obj.points) {
       obj.points.forEach(([px, py], idx) => {
@@ -877,6 +1177,23 @@ class RenderEngine {
     }
 
     const pt = this.screenToPage(clientX, clientY);
+
+    if (st.mode === 'knife') {
+      let ex = pt.x, ey = pt.y;
+      if (shiftKey) {
+        const dx = ex - st.startPt.x;
+        const dy = ey - st.startPt.y;
+        const dist = Math.hypot(dx, dy);
+        const angle = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+        ex = st.startPt.x + Math.cos(angle) * dist;
+        ey = st.startPt.y + Math.sin(angle) * dist;
+      }
+      st.endPt = { x: ex, y: ey };
+      st.moved = Math.hypot(ex - st.startPt.x, ey - st.startPt.y) >= 16;
+      this._drawKnifePreview(st.startPt.x, st.startPt.y, ex, ey);
+      return;
+    }
+
     const dx = pt.x - st.startPt.x;
     const dy = pt.y - st.startPt.y;
 
@@ -914,7 +1231,6 @@ class RenderEngine {
       if (Math.abs(dx) > 1 || Math.abs(dy) > 1) st.moved = true;
       const o = st.obj, orig = st.orig;
 
-      // Project drag delta into object's local unrotated axes so rotated objects resize naturally
       let ldx = dx, ldy = dy;
       if (orig.rotation) {
         const rad = (-orig.rotation * Math.PI) / 180;
@@ -962,6 +1278,12 @@ class RenderEngine {
       o.tailX = Math.round(pt.x - o.x);
       o.tailY = Math.round(pt.y - o.y);
       this._applyLiveBubbleTail(o);
+    } else if (st.mode === 'tail-ctrl') {
+      st.moved = true;
+      const o = st.obj;
+      o.tailCtrlX = Math.round(pt.x - o.x);
+      o.tailCtrlY = Math.round(pt.y - o.y);
+      this._applyLiveBubbleTail(o);
     } else if (st.mode === 'vertex') {
       st.moved = true;
       const o = st.obj;
@@ -986,8 +1308,26 @@ class RenderEngine {
   }
 
   _startPointerAt(target, clientX, clientY, shiftKey = false, button = 0) {
-    if (target === this.inlineEditor || target.closest('#canvas-nav-dock')) return;
+    if (target === this.inlineEditor || target.closest('#canvas-nav-dock') || target.closest('#canvas-mode-banner')) return;
     this.closeInlineEditor();
+
+    // 0a. Eyedropper Mode
+    if (this.eyedropperMode && button === 0) {
+      const pt = this.screenToPage(clientX, clientY);
+      const hex = this._sampleColorAtPage(pt.x, pt.y) || '#ffffff';
+      const cb = this._eyedropperCallback;
+      this.stopEyedropper();
+      this.app.handleSampledColor(hex, cb);
+      return;
+    }
+
+    // 0b. Panel Knife Mode
+    if (this.knifeMode && button === 0) {
+      const pt = this.screenToPage(clientX, clientY);
+      this.dragState = { mode: 'knife', startPt: pt, endPt: pt, moved: false };
+      this._drawKnifePreview(pt.x, pt.y, pt.x, pt.y);
+      return;
+    }
 
     if (button === 1 || (button === 0 && (this.app.spacePressed || this.panMode))) {
       this.dragState = { mode: 'pan', startX: clientX, startY: clientY, origPanX: this.panX, origPanY: this.panY, moved: false };
@@ -1018,8 +1358,9 @@ class RenderEngine {
       const obj = this.app.projectManager.getObjectById(targetId);
       if (!obj || obj.locked) return;
       const pt = this.screenToPage(clientX, clientY);
+      const modeMap = { rotate: 'rotate', tail: 'tail', 'tail-ctrl': 'tail-ctrl', vertex: 'vertex' };
       this.dragState = {
-        mode: handle === 'rotate' ? 'rotate' : (handle === 'tail' ? 'tail' : (handle === 'vertex' ? 'vertex' : 'resize')),
+        mode: modeMap[handle] || 'resize',
         handle,
         vertexIdx: parseInt(handleEl.getAttribute('data-vertex'), 10),
         obj,
@@ -1110,6 +1451,25 @@ class RenderEngine {
     this.guides = [];
     this._snapTargets = null;
     this.viewport.classList.remove('panning');
+
+    if (st.mode === 'knife') {
+      const layer = this.svg.getElementById('knife-preview-layer');
+      if (layer) layer.innerHTML = '';
+      if (st.moved && st.endPt) {
+        const count = this.app.projectManager.splitPanelsByLine(
+          st.startPt.x, st.startPt.y, st.endPt.x, st.endPt.y
+        );
+        if (count > 0) {
+          this.app.selectedIds = [];
+          this.app.commitChange('Cắt đôi khung');
+          this.app.uiManager.toast(`Đã cắt ${count} khung thành 2 phần kèm rãnh trắng!`);
+        } else {
+          this.app.uiManager.toast('Kéo đường cắt đi ngang qua khung (không khóa) để chia đôi.');
+        }
+      }
+      return;
+    }
+
     if (st.moved && st.mode !== 'pan') {
       this.app.commitChange('Chỉnh sửa đối tượng');
     } else if (st.mode !== 'pan') {
@@ -1146,14 +1506,13 @@ class RenderEngine {
       this.app.handleCanvasDrop(item, pt.x, pt.y);
     });
 
-    // Guard against synthetic mouse events fired by mobile browsers after touch events
     this.viewport.addEventListener('mousedown', (e) => {
       if (Date.now() - this._lastTouchTime < 500) return;
       this._startPointerAt(e.target, e.clientX, e.clientY, e.shiftKey, e.button);
     });
 
     this.viewport.addEventListener('dblclick', (e) => {
-      if (Date.now() - this._lastTouchTime < 500) return;
+      if (Date.now() - this._lastTouchTime < 500 || this.knifeMode || this.eyedropperMode) return;
       const objEl = e.target.closest('[data-id]');
       if (!objEl) return;
       const obj = this.app.projectManager.getObjectById(objEl.getAttribute('data-id'));
@@ -1163,7 +1522,12 @@ class RenderEngine {
     });
 
     window.addEventListener('mousemove', (e) => {
-      if (!this.dragState || Date.now() - this._lastTouchTime < 500) return;
+      if (Date.now() - this._lastTouchTime < 500) return;
+      if (this.eyedropperMode) {
+        this._updateEyedropperLoupe(e.clientX, e.clientY);
+        return;
+      }
+      if (!this.dragState) return;
       this._scheduleDragMove(e.clientX, e.clientY, e.shiftKey);
     });
 
@@ -1172,7 +1536,6 @@ class RenderEngine {
       this._endPointer();
     });
 
-    // Native Touch Support (rAF-throttled, zero synthetic MouseEvent double-fire)
     let touchPinch = null;
     let lastTapTime = 0;
     let lastTapId = null;
@@ -1180,7 +1543,7 @@ class RenderEngine {
     const mid = (t1, t2) => ({ x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2 });
 
     this.viewport.addEventListener('touchstart', (e) => {
-      if (e.target === this.inlineEditor || e.target.closest('#canvas-nav-dock')) return;
+      if (e.target === this.inlineEditor || e.target.closest('#canvas-nav-dock') || e.target.closest('#canvas-mode-banner')) return;
       this._lastTouchTime = Date.now();
       if (e.touches.length === 2) {
         e.preventDefault();
@@ -1197,22 +1560,24 @@ class RenderEngine {
       } else if (e.touches.length === 1) {
         touchPinch = null;
         const t = e.touches[0];
-        const objEl = e.target.closest('[data-id]');
-        const isHandle = e.target.closest('[data-handle]') || this._hitTestSelectedHandle(t.clientX, t.clientY);
-        const now = Date.now();
-        if (objEl && !isHandle && !this.panMode) {
-          const tid = objEl.getAttribute('data-id');
-          if (tid === lastTapId && now - lastTapTime < 320) {
-            const obj = this.app.projectManager.getObjectById(tid);
-            if (obj && (obj.type === 'bubble' || obj.type === 'text' || obj.type === 'sfx') && !obj.locked) {
-              e.preventDefault();
-              lastTapTime = 0;
-              this.openInlineEditor(obj);
-              return;
+        if (!this.knifeMode && !this.eyedropperMode && !this.panMode) {
+          const objEl = e.target.closest('[data-id]');
+          const isHandle = e.target.closest('[data-handle]') || this._hitTestSelectedHandle(t.clientX, t.clientY);
+          const now = Date.now();
+          if (objEl && !isHandle) {
+            const tid = objEl.getAttribute('data-id');
+            if (tid === lastTapId && now - lastTapTime < 320) {
+              const obj = this.app.projectManager.getObjectById(tid);
+              if (obj && (obj.type === 'bubble' || obj.type === 'text' || obj.type === 'sfx') && !obj.locked) {
+                e.preventDefault();
+                lastTapTime = 0;
+                this.openInlineEditor(obj);
+                return;
+              }
             }
+            lastTapId = tid;
+            lastTapTime = now;
           }
-          lastTapId = tid;
-          lastTapTime = now;
         }
         this._startPointerAt(e.target, t.clientX, t.clientY, false, 0);
       }
