@@ -1,5 +1,6 @@
 /**
- * ProjectManager – Quản lý dự án nhiều trang, khung Panel, lớp nội dung và nhóm đối tượng (100% Tiếng Việt).
+ * ProjectManager – Quản lý dự án nhiều trang, khung Panel, Dao cắt khung (Panel Knife),
+ * Rãnh khung đồng loạt (Gutter Spacing), Bong bóng đôi, Khóa nền & Kịch bản.
  */
 class ProjectManager {
   static ROLE_ORDER = {
@@ -53,7 +54,7 @@ class ProjectManager {
   createNewProject(name = 'Truyện Chưa Đặt Tên', presetKey = 'A4') {
     const preset = this.templateManager.pagePresets[presetKey] || this.templateManager.pagePresets.A4;
     this.project = {
-      version: '1.2',
+      version: '1.3',
       id: this.uid('proj'),
       name,
       pagePreset: presetKey,
@@ -62,6 +63,7 @@ class ProjectManager {
       showPageNumber: true,
       pageNumberPos: 'bottom-center',
       pageNumberStart: 1,
+      scriptText: '',
       createdAt: Date.now(),
       updatedAt: Date.now(),
       pages: [this.createPage('Trang 1', preset.width, preset.height)]
@@ -78,6 +80,7 @@ class ProjectManager {
       width: width || (this.project ? this.project.width : 794),
       height: height || (this.project ? this.project.height : 1123),
       background: '#ffffff',
+      gutterSize: 12,
       objects: []
     };
   }
@@ -120,10 +123,15 @@ class ProjectManager {
     clone.id = this.uid('page');
     clone.name = cur.name + ' (Bản sao)';
     const idMap = new Map();
+    const chainMap = new Map();
     clone.objects.forEach(o => {
       const nid = this.uid(o.type);
       idMap.set(o.id, nid);
       o.id = nid;
+      if (o.bubbleChainId) {
+        if (!chainMap.has(o.bubbleChainId)) chainMap.set(o.bubbleChainId, this.uid('bchain'));
+        o.bubbleChainId = chainMap.get(o.bubbleChainId);
+      }
     });
     clone.objects.forEach(o => {
       if (o.panelId && idMap.has(o.panelId)) o.panelId = idMap.get(o.panelId);
@@ -144,10 +152,15 @@ class ProjectManager {
     clone.id = this.uid('page');
     clone.name = clone.name + ' (Đã dán)';
     const idMap = new Map();
+    const chainMap = new Map();
     clone.objects.forEach(o => {
       const nid = this.uid(o.type);
       idMap.set(o.id, nid);
       o.id = nid;
+      if (o.bubbleChainId) {
+        if (!chainMap.has(o.bubbleChainId)) chainMap.set(o.bubbleChainId, this.uid('bchain'));
+        o.bubbleChainId = chainMap.get(o.bubbleChainId);
+      }
     });
     clone.objects.forEach(o => {
       if (o.panelId && idMap.has(o.panelId)) o.panelId = idMap.get(o.panelId);
@@ -177,6 +190,7 @@ class ProjectManager {
     if (options.replace) {
       page.objects = page.objects.filter(o => o.type !== 'panel');
     }
+    page.gutterSize = page.gutterSize ?? 12;
     const newPanels = tpl.panels.map((p, idx) => ({
       id: this.uid('panel'),
       type: 'panel',
@@ -225,6 +239,323 @@ class ProjectManager {
     };
   }
 
+  // ============================================================================
+  // PANEL KNIFE / GUTTER SPLIT (Sutherland-Hodgman Half-Plane Polygon Clipping)
+  // ============================================================================
+  _getPanelPolygonWorld(panel) {
+    const rawPts = (panel.points && panel.points.length >= 3)
+      ? panel.points.map(([px, py]) => [panel.x + px * panel.w, panel.y + py * panel.h])
+      : [
+          [panel.x, panel.y],
+          [panel.x + panel.w, panel.y],
+          [panel.x + panel.w, panel.y + panel.h],
+          [panel.x, panel.y + panel.h]
+        ];
+
+    if (!panel.rotation) return rawPts;
+    const cx = panel.x + panel.w / 2;
+    const cy = panel.y + panel.h / 2;
+    const rad = (panel.rotation * Math.PI) / 180;
+    const cos = Math.cos(rad), sin = Math.sin(rad);
+    return rawPts.map(([px, py]) => {
+      const dx = px - cx, dy = py - cy;
+      return [cx + dx * cos - dy * sin, cy + dx * sin + dy * cos];
+    });
+  }
+
+  _clipPolygonHalfPlane(poly, originX, originY, nx, ny, minSignedDist) {
+    if (!poly.length) return [];
+    const out = [];
+    const evalDist = (p) => (p[0] - originX) * nx + (p[1] - originY) * ny - minSignedDist;
+
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i];
+      const b = poly[(i + 1) % poly.length];
+      const da = evalDist(a);
+      const db = evalDist(b);
+      const aIn = da >= -1e-4;
+      const bIn = db >= -1e-4;
+
+      if (aIn && bIn) {
+        out.push(b);
+      } else if (aIn && !bIn) {
+        const t = da / (da - db);
+        out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+      } else if (!aIn && bIn) {
+        const t = da / (da - db);
+        out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+        out.push(b);
+      }
+    }
+    return out;
+  }
+
+  _polygonArea(poly) {
+    let area = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const [x1, y1] = poly[i];
+      const [x2, y2] = poly[(i + 1) % poly.length];
+      area += x1 * y2 - x2 * y1;
+    }
+    return Math.abs(area) * 0.5;
+  }
+
+  _pointInPolygon(px, py, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i];
+      const [xj, yj] = poly[j];
+      const intersect = ((yi > py) !== (yj > py)) &&
+        (px < ((xj - xi) * (py - yi)) / ((yj - yi) || 1e-9) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  _segmentIntersectsPolygon(x1, y1, x2, y2, poly) {
+    if (this._pointInPolygon(x1, y1, poly) || this._pointInPolygon(x2, y2, poly)) return true;
+    const cross = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    const segsHit = (ax, ay, bx, by, cx, cy, dx, dy) => {
+      const d1 = cross(cx, cy, dx, dy, ax, ay);
+      const d2 = cross(cx, cy, dx, dy, bx, by);
+      const d3 = cross(ax, ay, bx, by, cx, cy);
+      const d4 = cross(ax, ay, bx, by, dx, dy);
+      return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+    };
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i];
+      const b = poly[(i + 1) % poly.length];
+      if (segsHit(x1, y1, x2, y2, a[0], a[1], b[0], b[1])) return true;
+    }
+    return false;
+  }
+
+  _isAxisAlignedRect(poly, minX, minY, maxX, maxY) {
+    if (poly.length !== 4) return false;
+    const eps = 1.5;
+    return poly.every(([px, py]) =>
+      (Math.abs(px - minX) <= eps || Math.abs(px - maxX) <= eps) &&
+      (Math.abs(py - minY) <= eps || Math.abs(py - maxY) <= eps)
+    );
+  }
+
+  _polygonToPanel(basePanel, poly, nameSuffix) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    poly.forEach(([px, py]) => {
+      if (px < minX) minX = px;
+      if (py < minY) minY = py;
+      if (px > maxX) maxX = px;
+      if (py > maxY) maxY = py;
+    });
+    const w = Math.max(24, Math.round(maxX - minX));
+    const h = Math.max(24, Math.round(maxY - minY));
+    const isRect = this._isAxisAlignedRect(poly, minX, minY, maxX, maxY);
+    const normPts = isRect
+      ? null
+      : poly.map(([px, py]) => [
+          Number(Math.max(0, Math.min(1, (px - minX) / Math.max(1, maxX - minX))).toFixed(4)),
+          Number(Math.max(0, Math.min(1, (py - minY) / Math.max(1, maxY - minY))).toFixed(4))
+        ]);
+
+    return {
+      ...JSON.parse(JSON.stringify(basePanel)),
+      id: this.uid('panel'),
+      name: `${basePanel.name}${nameSuffix}`,
+      shape: isRect ? 'rect' : 'polygon',
+      x: Math.round(minX),
+      y: Math.round(minY),
+      w,
+      h,
+      rotation: 0,
+      points: normPts
+    };
+  }
+
+  /**
+   * Splits every unlocked visible panel intersected by segment (x1,y1)-(x2,y2) into 2 panels with a gutter.
+   * Returns count of split panels.
+   */
+  splitPanelsByLine(x1, y1, x2, y2, gutterSize = null) {
+    const page = this.getCurrentPage();
+    if (!page) return 0;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 16) return 0;
+
+    const nx = -dy / len;
+    const ny = dx / len;
+    const halfGutter = Math.max(2, (gutterSize !== null ? gutterSize : (page.gutterSize ?? 12)) / 2);
+
+    const panels = this.getPanels(page).filter(p => p.visible !== false && !p.locked);
+    let splitCount = 0;
+
+    for (const panel of panels) {
+      const worldPoly = this._getPanelPolygonWorld(panel);
+      if (!this._segmentIntersectsPolygon(x1, y1, x2, y2, worldPoly)) continue;
+
+      const polyA = this._clipPolygonHalfPlane(worldPoly, x1, y1, nx, ny, halfGutter);
+      const polyB = this._clipPolygonHalfPlane(worldPoly, x1, y1, -nx, -ny, halfGutter);
+      if (polyA.length < 3 || polyB.length < 3) continue;
+      if (this._polygonArea(polyA) < 400 || this._polygonArea(polyB) < 400) continue;
+
+      const panelA = this._polygonToPanel(panel, polyA, 'A');
+      const panelB = this._polygonToPanel(panel, polyB, 'B');
+
+      const idx = page.objects.findIndex(o => o.id === panel.id);
+      if (idx === -1) continue;
+      page.objects.splice(idx, 1, panelA, panelB);
+
+      // Reassign children to whichever split half contains their center
+      page.objects.forEach(child => {
+        if (child.type !== 'panel' && child.panelId === panel.id) {
+          const cx = child.x + child.w / 2;
+          const cy = child.y + child.h / 2;
+          const dSide = (cx - x1) * nx + (cy - y1) * ny;
+          child.panelId = dSide >= 0 ? panelA.id : panelB.id;
+        }
+      });
+
+      splitCount++;
+    }
+    return splitCount;
+  }
+
+  /**
+   * Uniformly adjusts interior gutter spacing between all panels on a page without drifting outer margins.
+   */
+  captureGutterSnapshot(page = null) {
+    const p = page || this.getCurrentPage();
+    if (!p) return null;
+    const panels = this.getPanels(p).filter(o => !o.locked);
+    if (panels.length < 2) return null;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    panels.forEach(pl => {
+      if (pl.x < minX) minX = pl.x;
+      if (pl.y < minY) minY = pl.y;
+      if (pl.x + pl.w > maxX) maxX = pl.x + pl.w;
+      if (pl.y + pl.h > maxY) maxY = pl.y + pl.h;
+    });
+    return {
+      baseGutter: p.gutterSize ?? 12,
+      bounds: { minX, minY, maxX, maxY },
+      items: panels.map(pl => ({ id: pl.id, x: pl.x, y: pl.y, w: pl.w, h: pl.h }))
+    };
+  }
+
+  applyGutterFromSnapshot(snapshot, newGutter, page = null) {
+    const p = page || this.getCurrentPage();
+    if (!p) return;
+    p.gutterSize = newGutter;
+    if (!snapshot || !snapshot.items.length) return;
+
+    const halfDelta = (newGutter - snapshot.baseGutter) / 2;
+    const { minX, minY, maxX, maxY } = snapshot.bounds;
+    const marginTol = 20;
+
+    snapshot.items.forEach(orig => {
+      const panel = p.objects.find(o => o.id === orig.id);
+      if (!panel) return;
+      let left = orig.x;
+      let top = orig.y;
+      let right = orig.x + orig.w;
+      let bottom = orig.y + orig.h;
+
+      if (left > minX + marginTol) left += halfDelta;
+      if (right < maxX - marginTol) right -= halfDelta;
+      if (top > minY + marginTol) top += halfDelta;
+      if (bottom < maxY - marginTol) bottom -= halfDelta;
+
+      if (right - left >= 30) {
+        panel.x = Math.round(left);
+        panel.w = Math.round(right - left);
+      }
+      if (bottom - top >= 30) {
+        panel.y = Math.round(top);
+        panel.h = Math.round(bottom - top);
+      }
+    });
+  }
+
+  // ============================================================================
+  // LOCK / UNLOCK BACKGROUND LAYERS IN ACTIVE PANEL (OR PAGE)
+  // ============================================================================
+  areBackgroundsLocked(panelId = null) {
+    const page = this.getCurrentPage();
+    if (!page) return false;
+    const bgs = page.objects.filter(o =>
+      o.type !== 'panel' && o.layerRole === 'background' && (!panelId || o.panelId === panelId)
+    );
+    return bgs.length > 0 && bgs.every(o => o.locked);
+  }
+
+  toggleLockBackgrounds(panelId = null) {
+    const page = this.getCurrentPage();
+    if (!page) return { count: 0, locked: false };
+    let bgs = page.objects.filter(o =>
+      o.type !== 'panel' && o.layerRole === 'background' && (!panelId || o.panelId === panelId)
+    );
+    if (!bgs.length && panelId) {
+      bgs = page.objects.filter(o => o.type !== 'panel' && o.layerRole === 'background');
+    }
+    if (!bgs.length) return { count: 0, locked: false };
+    const nextLock = !bgs.every(o => o.locked);
+    bgs.forEach(o => { o.locked = nextLock; });
+    return { count: bgs.length, locked: nextLock };
+  }
+
+  // ============================================================================
+  // CONNECTED BUBBLES (BONG BÓNG ĐÔI)
+  // ============================================================================
+  spawnConnectedBubble(sourceBubble) {
+    if (!sourceBubble || sourceBubble.type !== 'bubble') return null;
+    if (!sourceBubble.bubbleChainId) {
+      sourceBubble.bubbleChainId = this.uid('bchain');
+    }
+    const copy = JSON.parse(JSON.stringify(sourceBubble));
+    copy.id = this.uid('bubble');
+    copy.name = sourceBubble.name + ' (Nối)';
+    copy.x = Math.round(sourceBubble.x + sourceBubble.w * 0.68);
+    copy.y = Math.round(sourceBubble.y + sourceBubble.h * 0.52);
+    copy.text = 'Và câu tiếp theo...';
+    copy.hasTail = false;
+    copy.bubbleChainId = sourceBubble.bubbleChainId;
+    this.addObject(copy);
+    return copy;
+  }
+
+  connectBubbles(ids) {
+    const bubbles = ids
+      .map(id => this.getObjectById(id))
+      .filter(o => o && o.type === 'bubble');
+    if (bubbles.length < 2) return false;
+    const existingChain = bubbles.find(b => b.bubbleChainId)?.bubbleChainId;
+    const chainId = existingChain || this.uid('bchain');
+    const ref = bubbles[0];
+    bubbles.forEach((b, idx) => {
+      b.bubbleChainId = chainId;
+      b.panelId = ref.panelId;
+      b.overflowMode = ref.overflowMode;
+      b.overlayOtherPanels = ref.overlayOtherPanels;
+      if (idx > 0) b.hasTail = false;
+    });
+    return true;
+  }
+
+  disconnectBubble(id) {
+    const obj = this.getObjectById(id);
+    if (!obj || !obj.bubbleChainId) return false;
+    const oldChain = obj.bubbleChainId;
+    obj.bubbleChainId = null;
+    const page = this.getCurrentPage();
+    if (page) {
+      const remaining = page.objects.filter(o => o.bubbleChainId === oldChain);
+      if (remaining.length <= 1) {
+        remaining.forEach(r => { r.bubbleChainId = null; });
+      }
+    }
+    return true;
+  }
 
   createTextObject(presetId = 'plain', x = 140, y = 140, panelId = null) {
     const p = ProjectManager.TEXT_PRESETS.find(t => t.id === presetId) || ProjectManager.TEXT_PRESETS[0];
@@ -316,6 +647,7 @@ class ProjectManager {
       copy.name = copy.name + ' (Bản sao)';
       copy.x += 20;
       copy.y += 20;
+      if (copy.bubbleChainId) copy.bubbleChainId = null;
       page.objects.push(copy);
       created.push(copy.id);
     });
