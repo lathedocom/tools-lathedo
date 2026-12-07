@@ -2,6 +2,17 @@
   'use strict';
   const L = (window.Lathedo = window.Lathedo || {});
 
+  let arrowMoved = false;
+  let arrowCommitTimer = null;
+
+  function flushArrowHistory() {
+    if (!arrowMoved) return;
+    arrowMoved = false;
+    clearTimeout(arrowCommitTimer);
+    arrowCommitTimer = null;
+    L.commitHistory();
+  }
+
   function bindGlobalEvents() {
     // Chuyển tab Inspector & Thanh điều hướng di động
     document.querySelectorAll('.insp-tab').forEach((b) => {
@@ -90,8 +101,8 @@
       const files = [...(e.target.files || [])];
       for (const file of files) {
         try {
-          const { src, name, hasTransparency } = await L.compressUploadedImage(file);
-          L.addImageObjectToScene(src, name, hasTransparency ? 'none' : 'torn');
+          const { assetId, src, name, hasTransparency } = await L.compressUploadedImage(file);
+          L.addImageObjectToScene({ assetId, src }, name, hasTransparency ? 'none' : 'torn');
         } catch (_) {
           L.showToast('Không thể đọc ảnh: ' + file.name);
         }
@@ -124,10 +135,11 @@
       const file = e.target.files && e.target.files[0];
       if (file) {
         try {
-          const { src } = await L.compressUploadedImage(file, 1920);
+          const { assetId, src } = await L.compressUploadedImage(file, 1920);
           const sc = L.getActiveScene();
-          const oldBg = sc.bgImage;
-          sc.bgImage = src;
+          const oldBg = sc.bgAssetId || sc.bgImage;
+          sc.bgAssetId = assetId || null;
+          sc.bgImage = assetId ? null : src;
           sc.atmosphere = 'custom_image';
           L.releaseRawIfUnused(oldBg);
           L.commitHistory();
@@ -176,7 +188,7 @@
           if (im) {
             sc.images = sc.images.filter((i) => i.id !== im.id);
             L.clearImageCacheForId(im.id);
-            L.releaseRawIfUnused(im.src);
+            L.releaseRawIfUnused(im.assetId || im.src);
           }
         } else if (L.state.selectedType === 'sticker') {
           sc.stickers = (sc.stickers || []).filter((st) => st.id !== L.state.selectedId);
@@ -237,7 +249,16 @@
         if (e.key === 'ArrowDown') target.y += step;
         if (e.key === 'ArrowLeft') target.x -= step;
         if (e.key === 'ArrowRight') target.x += step;
+        arrowMoved = true;
+        clearTimeout(arrowCommitTimer);
+        arrowCommitTimer = setTimeout(flushArrowHistory, 350);
         L.requestRender();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        flushArrowHistory();
       }
     });
 
@@ -270,9 +291,13 @@
 
     const saved = await L.loadAutoSavedDraft();
     if (saved) {
-      try { L.applyProjectSnapshot(saved, false); } catch (_) {}
+      try { await L.applyProjectSnapshot(saved, false); } catch (_) {}
     }
+    if (L.restoreImageAssets) await L.restoreImageAssets();
     if (L.restoreAudioAssets) await L.restoreAudioAssets();
+    if (L.gcUnusedImageAssets) L.gcUnusedImageAssets();
+    if (L.gcUnusedAudioAssets) L.gcUnusedAudioAssets();
+
     L.commitHistory();
     L.syncRatioButtonsUI();
     L.syncExportUI();
