@@ -1,6 +1,6 @@
 /**
  * ZipEngine – Zero-dependency offline ZIP writer & reader (Store method + CRC32)
- * Supports .comicproj project archives and batch PNG/JPEG ZIP exports.
+ * Supports .lcp project archives and batch PNG/JPEG ZIP exports.
  */
 class ZipEngine {
   static crcTable = null;
@@ -126,7 +126,7 @@ class ZipEngine {
         break;
       }
     }
-    if (eocdOffset === -1) throw new Error('File ZIP / .comicproj không hợp lệ.');
+    if (eocdOffset === -1) throw new Error('File ZIP / .lcp không hợp lệ.');
 
     const entryCount = view.getUint16(eocdOffset + 10, true);
     let cdOffset = view.getUint32(eocdOffset + 16, true);
