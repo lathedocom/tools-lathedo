@@ -1,5 +1,5 @@
 /**
- * ExportManager – High-DPI PNG/JPEG (1x-4x), Multi-page PDF, Batch Pages ZIP, Batch Panels ZIP, and .comicproj ZIP.
+ * ExportManager – High-DPI PNG/JPEG (1x-4x), Multi-page PDF, Batch Pages ZIP, Batch Panels ZIP, and .lcp (Lathedo Comic Project).
  */
 class ExportManager {
   constructor(app) {
@@ -28,11 +28,11 @@ class ExportManager {
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
-  async renderPageToCanvas(page, scale = 2, transparentBg = false) {
+  async renderPageToCanvas(page, scale = 2, transparentBg = false, quality = 'full') {
     const svgStr = this.app.renderEngine.buildPageSvgString(page, {
       showSelection: false,
       transparentBg,
-      quality: 'full',
+      quality,
       idPrefix: 'exp_'
     });
     const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
@@ -140,9 +140,9 @@ class ExportManager {
   }
 
   /**
-   * Packages the entire project, assets, and custom templates into a .comicproj ZIP archive.
+   * Packages the entire project, assets, and custom templates into a .lcp (Lathedo Comic Project) ZIP archive.
    */
-  async exportComicProj() {
+  async exportLcp() {
     const project = this.app.projectManager.project;
     const files = [];
     const assetManifest = [];
@@ -167,19 +167,23 @@ class ExportManager {
     files.push({ name: 'templates/custom_templates.json', data: JSON.stringify(customTemplates, null, 2) });
     files.push({
       name: 'project.json',
-      data: JSON.stringify({ ...project, assetManifest }, null, 2)
+      data: JSON.stringify({ ...project, format: 'lcp', assetManifest }, null, 2)
     });
 
     const blob = ZipEngine.createZip(files);
     const safeName = this.sanitizeFilename(project.name, 'truyen_tranh');
-    this.downloadBlob(blob, `${safeName}.comicproj`);
+    this.downloadBlob(blob, `${safeName}.lcp`);
   }
 
-  async importComicProj(file) {
+  async exportComicProj() {
+    return this.exportLcp();
+  }
+
+  async importLcp(file) {
     const buffer = await file.arrayBuffer();
     const map = await ZipEngine.readZip(buffer);
     const projBytes = map.get('project.json');
-    if (!projBytes) throw new Error('Không tìm thấy project.json trong tệp .comicproj');
+    if (!projBytes) throw new Error('Không tìm thấy project.json trong tệp .lcp');
 
     const projData = JSON.parse(new TextDecoder('utf-8').decode(projBytes));
     const manifest = projData.assetManifest || [];
@@ -199,5 +203,9 @@ class ExportManager {
 
     delete projData.assetManifest;
     return projData;
+  }
+
+  async importComicProj(file) {
+    return this.importLcp(file);
   }
 }
