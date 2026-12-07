@@ -5,6 +5,26 @@
   let stageCanvas = null;
   let ctx = null;
   let renderScheduled = false;
+  let supportsCtxFilter = null;
+
+  function checkCtxFilterSupport(g) {
+    if (supportsCtxFilter === null) {
+      supportsCtxFilter = typeof g.filter === 'string';
+    }
+    return supportsCtxFilter;
+  }
+
+  function evictOldestCanvas(map, maxSize) {
+    while (map.size > maxSize) {
+      const oldestKey = map.keys().next().value;
+      const oldCanvas = map.get(oldestKey);
+      if (oldCanvas && typeof oldCanvas.width === 'number') {
+        oldCanvas.width = 0;
+        oldCanvas.height = 0;
+      }
+      map.delete(oldestKey);
+    }
+  }
 
   L.initRenderer = () => {
     stageCanvas = document.getElementById('stageCanvas');
@@ -12,10 +32,11 @@
     L.stageCanvas = stageCanvas;
   };
 
-  // Xử lý bộ lọc pixel & khung ảnh (giữ nguyên alpha 100%, tương thích Safari, siêu nét khi xuất 1080p)
+  // Xử lý bộ lọc & khung ảnh (ưu tiên tăng tốc GPU, giải phóng VRAM, siêu nét khi xuất 1080p)
   L.getProcessedImageCache = (im) => {
     const f = im.filters || {};
-    const raw = L.loadRawImage(im.src, () => L.requestRender());
+    const imgRef = im.assetId || im.src;
+    const raw = L.loadRawImage(imgRef, () => L.requestRender());
     if (!raw) return null;
 
     const maxBase = 640;
@@ -47,14 +68,32 @@
     const pixW = Math.round(imgW * texScale);
     const pixH = Math.round(imgH * texScale);
 
+    const bright = (im.brightness ?? 100) / 100;
+    const contr = (im.contrast ?? 100) / 100;
+    const needBasicFilter = !!(f.bw || f.stained || bright !== 1 || contr !== 1);
+    const needPixelFilter = !!(f.newspaper || f.noir);
+
     const imgCanvas = document.createElement('canvas');
     imgCanvas.width = pixW;
     imgCanvas.height = pixH;
-    const ig = imgCanvas.getContext('2d', { willReadFrequently: true });
+
+    // Chỉ bật willReadFrequently khi thực sự cần đọc pixel CPU (tránh vô hiệu hóa GPU trên Chromium)
+    const probeGpu = supportsCtxFilter !== false && !needPixelFilter;
+    const ig = imgCanvas.getContext('2d', probeGpu ? undefined : { willReadFrequently: true });
     ig.imageSmoothingEnabled = true;
     ig.imageSmoothingQuality = 'high';
 
+    const useGpuFilter = needBasicFilter && !needPixelFilter && checkCtxFilterSupport(ig);
+
     ig.save();
+    if (useGpuFilter) {
+      const flt = [];
+      if (contr !== 1) flt.push(`contrast(${contr})`);
+      if (bright !== 1) flt.push(`brightness(${bright})`);
+      if (f.bw) flt.push('grayscale(1)');
+      if (f.stained) flt.push('sepia(0.65)');
+      ig.filter = flt.join(' ');
+    }
     if (im.flipX) {
       ig.translate(pixW, 0);
       ig.scale(-1, 1);
@@ -62,10 +101,8 @@
     ig.drawImage(raw, 0, 0, pixW, pixH);
     ig.restore();
 
-    const bright = (im.brightness ?? 100) / 100;
-    const contr = (im.contrast ?? 100) / 100;
-    const needPixels = f.bw || f.stained || f.newspaper || f.noir || bright !== 1 || contr !== 1;
-    if (needPixels) {
+    const needCpuPixels = needPixelFilter || (needBasicFilter && !useGpuFilter);
+    if (needCpuPixels) {
       const idata = ig.getImageData(0, 0, pixW, pixH);
       const d = idata.data;
       for (let i = 0; i < d.length; i += 4) {
@@ -168,7 +205,6 @@
       // Viền xé giấy bám sát theo hình dáng đối tượng nền trong suốt
       const paperCol = f.stained && cColor === '#f7f4ec' ? '#efe3c8' : cColor;
 
-      // 1. Tạo bóng hình (silhouette) cùng màu giấy từ kênh alpha của đối tượng
       const silCanvas = document.createElement('canvas');
       silCanvas.width = imgW;
       silCanvas.height = imgH;
@@ -178,7 +214,6 @@
       sg.fillStyle = paperCol;
       sg.fillRect(0, 0, imgW, imgH);
 
-      // 2. Mở rộng viền bám theo dáng đối tượng với độ nham nhở tự nhiên như xé giấy
       const borderCanvas = document.createElement('canvas');
       borderCanvas.width = cw;
       borderCanvas.height = ch;
@@ -198,7 +233,6 @@
       }
       bg.drawImage(silCanvas, pad, pad, imgW, imgH);
 
-      // 3. Vẽ viền giấy kèm bóng đổ, sau đó đặt đối tượng sắc nét lên trên
       g.save();
       g.shadowColor = 'rgba(0,0,0,0.45)';
       g.shadowBlur = 14;
@@ -285,14 +319,12 @@
 
     imgCanvas.width = 0; imgCanvas.height = 0;
 
-    if (L.processedImgCache.size > 40) {
-      L.processedImgCache.delete(L.processedImgCache.keys().next().value);
-    }
     L.processedImgCache.set(key, out);
+    evictOldestCanvas(L.processedImgCache, 40);
     return out;
   };
 
-  // Sinh nền không khí đa ô nhớ đệm (sắc nét cho 1080p)
+  // Sinh nền không khí đa ô nhớ đệm (sắc nét cho 1080p, có giải phóng VRAM)
   L.getBackgroundCanvas = (atmosphere, W, H, s = 1) => {
     const key = `${atmosphere}|${W}|${H}|${s}`;
     if (L.bgCacheMap.has(key)) return L.bgCacheMap.get(key);
@@ -397,8 +429,8 @@
       }
     }
 
-    if (L.bgCacheMap.size > 4) L.bgCacheMap.delete(L.bgCacheMap.keys().next().value);
     L.bgCacheMap.set(key, c);
+    evictOldestCanvas(L.bgCacheMap, 4);
     return c;
   };
 
@@ -463,7 +495,7 @@
     });
   };
 
-  L.renderFrame = (renderScale = 1) => {
+  L.renderFrame = (renderScale = 1, opts = {}) => {
     if (!stageCanvas || !ctx) return;
     const state = L.state;
     const W = state.width;
@@ -475,7 +507,11 @@
       stageCanvas.height = targetH;
     }
 
-    const animating = state.isPlaying || state.isExporting || state.scrubPreview;
+    // Khi xuất PNG tĩnh: giữ nguyên chế độ scrubPreview hiện tại để xuất đúng cảnh & trạng thái đang xem
+    const animating = opts.staticPng
+      ? state.scrubPreview
+      : (state.isPlaying || state.isExporting || state.scrubPreview);
+
     let scene, localT;
     if (animating) {
       const info = L.getSceneAtTime(state.currentTime);
@@ -509,8 +545,9 @@
     ctx.translate(-W / 2, -H / 2);
 
     // 1. Ảnh nền (Preset hoặc Ảnh từ bộ nhớ máy)
-    if (scene.atmosphere === 'custom_image' && scene.bgImage) {
-      const rawBg = L.loadRawImage(scene.bgImage, () => L.requestRender());
+    const bgRef = scene.bgAssetId || scene.bgImage;
+    if (scene.atmosphere === 'custom_image' && bgRef) {
+      const rawBg = L.loadRawImage(bgRef, () => L.requestRender());
       if (rawBg) {
         const iw = rawBg.naturalWidth || W;
         const ih = rawBg.naturalHeight || H;
@@ -697,7 +734,7 @@
       }
       ctx.restore();
 
-      if (!animating && state.selectedType === 'image' && state.selectedId === im.id && (mot.type === 'move' || mot.type === 'move_stopmotion')) {
+      if (!animating && !state.isExporting && state.selectedType === 'image' && state.selectedId === im.id && (mot.type === 'move' || mot.type === 'move_stopmotion')) {
         ctx.save();
         ctx.strokeStyle = 'rgba(245, 158, 11, 0.8)';
         ctx.lineWidth = 2;
