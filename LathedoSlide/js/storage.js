@@ -23,7 +23,7 @@
     return new Promise((resolve, reject) => {
       if (!window.indexedDB) return reject(new Error('No IDB'));
       const req = indexedDB.open(IDB_NAME, IDB_VERSION);
-      req.onupgradeneeded = (e) => {
+      req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(IDB_STORE_DRAFTS)) {
           db.createObjectStore(IDB_STORE_DRAFTS);
@@ -146,7 +146,6 @@
   };
 
   // Nạp lại ObjectURL cho tất cả ảnh đang được dùng khi mở trang
- // Nạp lại ObjectURL cho tất cả ảnh đang được dùng khi mở trang
   L.restoreImageAssets = async () => {
     if (!L.state || !Array.isArray(L.state.scenes)) return;
     const neededIds = new Set();
@@ -194,6 +193,7 @@
       }
     }
   };
+
   // =========================================================================
   // 2. SNAPSHOT NỘI BỘ SIÊU NHẸ (DÙNG CHO UNDO / REDO & AUTOSAVE)
   // =========================================================================
@@ -205,7 +205,9 @@
     exportFilename: L.state.exportFilename,
     scenes: L.state.scenes,
     audioTracks: L.state.audioTracks || [],
-    audioLaneMute: L.state.audioLaneMute || { bgm: false, voice: false, sfx: false }
+    audioLaneMute: L.state.audioLaneMute || { bgm: false, voice: false, sfx: false },
+    audioDucking: !!L.state.audioDucking,
+    audioDuckLevel: typeof L.state.audioDuckLevel === 'number' ? L.state.audioDuckLevel : 25
   });
 
   // Tải file .json độc lập đầy đủ Base64 (mang sang máy khác không mất tài nguyên)
@@ -238,7 +240,9 @@
       exportFilename: L.state.exportFilename,
       scenes: scenesCopy,
       audioTracks: L.state.audioTracks || [],
-      audioLaneMute: L.state.audioLaneMute || { bgm: false, voice: false, sfx: false }
+      audioLaneMute: L.state.audioLaneMute || { bgm: false, voice: false, sfx: false },
+      audioDucking: !!L.state.audioDucking,
+      audioDuckLevel: typeof L.state.audioDuckLevel === 'number' ? L.state.audioDuckLevel : 25
     }, null, 2);
   };
 
@@ -253,7 +257,6 @@
     if (data.exportFormat) L.state.exportFormat = data.exportFormat;
     L.state.exportFilename = data.exportFilename || 'lathedo_slide';
 
-    // Chuẩn hóa và tách Base64 sang Asset store
     const normalizedScenes = [];
     for (const rawSc of data.scenes) {
       const sc = L.normalizeScene(rawSc);
@@ -281,6 +284,8 @@
     L.state.audioLaneMute = (data.audioLaneMute && typeof data.audioLaneMute === 'object')
       ? { bgm: !!data.audioLaneMute.bgm, voice: !!data.audioLaneMute.voice, sfx: !!data.audioLaneMute.sfx }
       : { bgm: false, voice: false, sfx: false };
+    L.state.audioDucking = !!data.audioDucking;
+    L.state.audioDuckLevel = typeof data.audioDuckLevel === 'number' ? data.audioDuckLevel : 25;
 
     if (!preserveIdx) L.state.activeSceneIdx = 0;
     L.state.activeSceneIdx = L.clamp(L.state.activeSceneIdx, 0, L.state.scenes.length - 1);
@@ -294,6 +299,7 @@
     if (L.syncExportUI) L.syncExportUI();
     if (L.renderAllUI) L.renderAllUI();
     if (L.renderAudioDock) L.renderAudioDock();
+    if (L.renderMiniTimeline) L.renderMiniTimeline();
     if (L.requestRender) L.requestRender();
   };
 
