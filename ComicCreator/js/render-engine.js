@@ -1,9 +1,10 @@
 /**
  * RenderEngine – Panel-Centric Two-Pass SVG Renderer + Pop-Out (Break Frame) Clipping Engine.
- * Optimized for 60fps Mobile & Desktop interaction:
- *   - Zero full-SVG rebuild during move, resize (image/bubble/text/sfx/gfx/panel), and rotate
- *   - Zoom-compensated handles with 48px touch hit targets on mobile + proximity hit fallback
- *   - requestAnimationFrame coalescing & GPU translate3d viewport panning/pinch-zooming
+ * High-performance Mobile & Desktop Architecture:
+ *   - Split <defs>, #svg-scene-layer, and #svg-overlay-layer so selection never rebuilds the scene
+ *   - Unique idPrefix per SVG instance (prevents DOM ID collisions with Storyboard & Preview)
+ *   - Zero full-SVG rebuild during move, resize, rotate, and bubble-tail dragging
+ *   - Pre-cached snap targets, rotated-object resize math, touch/mouse double-fire guard, rAF coalescing
  */
 class RenderEngine {
   static POP_MODES = [
@@ -30,8 +31,10 @@ class RenderEngine {
     this.dragState = null;
     this.guides = [];
     this._hadGuides = false;
+    this._snapTargets = null;
     this._rafId = null;
     this._pendingMove = null;
+    this._lastTouchTime = 0;
 
     this._bindEvents();
   }
@@ -140,7 +143,7 @@ class RenderEngine {
     return `${tailMarkup}${bodyMarkup}<text font-family="${this.escapeXml(obj.fontFamily)}" font-size="${obj.fontSize}" font-weight="${obj.fontWeight}" fill="${obj.textColor}" text-anchor="${anchor}">${tspans}</text>`;
   }
 
-  _renderChildObjectSvg(obj, quality = 'preview') {
+  _renderChildObjectSvg(obj, quality = 'preview', idPrefix = '') {
     if (obj.visible === false) return '';
     const transform = this._getObjTransform(obj);
     const op = obj.opacity !== undefined ? obj.opacity : 1;
@@ -150,9 +153,9 @@ class RenderEngine {
       const href = asset ? this.app.assetManager.getDisplayUrl(asset, quality) : '';
       const flipScale = `translate(${obj.flipH ? obj.w : 0} ${obj.flipV ? obj.h : 0}) scale(${obj.flipH ? -1 : 1} ${obj.flipV ? -1 : 1})`;
       const hasOutline = (obj.outlineWidth || 0) > 0 && href;
-      const filterAttr = hasOutline ? ` filter="url(#imgoutline_${obj.id})"` : '';
+      const filterAttr = hasOutline ? ` filter="url(#${idPrefix}imgoutline_${obj.id})"` : '';
       const imgContent = href
-        ? `<g${filterAttr}><image data-img-el="${obj.id}" href="${href}" x="0" y="0" width="${obj.w}" height="${obj.h}" preserveAspectRatio="none" transform="${flipScale}" clip-path="url(#imgcrop_${obj.id})"/></g>`
+        ? `<g${filterAttr}><image data-img-el="${obj.id}" href="${href}" x="0" y="0" width="${obj.w}" height="${obj.h}" preserveAspectRatio="none" transform="${flipScale}" clip-path="url(#${idPrefix}imgcrop_${obj.id})"/></g>`
         : `<rect x="0" y="0" width="${obj.w}" height="${obj.h}" fill="#334155" stroke="#ef4444" stroke-dasharray="6 4"/><text x="${obj.w / 2}" y="${obj.h / 2}" text-anchor="middle" fill="#fff" font-size="13">Thiếu ảnh</text>`;
       return `<g data-id="${obj.id}" data-obj-group="${obj.id}" opacity="${op}" transform="${transform}">${imgContent}</g>`;
     }
@@ -186,7 +189,7 @@ class RenderEngine {
 
     if (obj.type === 'sfx') {
       const skew = obj.skew ? ` skewX(${obj.skew})` : '';
-      const fillPaint = obj.useGradient ? `url(#grad_${obj.id})` : obj.color;
+      const fillPaint = obj.useGradient ? `url(#${idPrefix}grad_${obj.id})` : obj.color;
       let bgMarkup = '';
       if (obj.bgShape === 'burst') {
         const pts = [];
@@ -236,7 +239,7 @@ class RenderEngine {
     if (!obj.locked && this.app.selectedIds.length === 1) {
       const visSize = isTouch ? 15 : 10;
       const half = visSize / 2;
-      const hitR = isTouch ? 24 : 13; // 48px touch target diameter on mobile!
+      const hitR = isTouch ? 24 : 13;
       const rotStemDist = (isTouch ? 34 : 26) * inv;
 
       const screenW = obj.w * this.zoom;
@@ -259,7 +262,6 @@ class RenderEngine {
           `</g>`;
       });
 
-      // Rotation handle + stem
       inner += `<line data-rot-stem="1" x1="${obj.w / 2}" y1="0" x2="${obj.w / 2}" y2="${(-rotStemDist).toFixed(1)}" stroke="#4f9cff" stroke-width="${(1.6 * inv).toFixed(2)}" pointer-events="none"/>`;
       inner += `<g data-zoom-fixed="1" data-hdir="rotate" data-hx="${obj.w / 2}" data-hy="${(-rotStemDist).toFixed(1)}" data-handle="rotate" data-target="${obj.id}" transform="translate(${obj.w / 2} ${(-rotStemDist).toFixed(1)}) scale(${inv.toFixed(3)})" style="cursor:grab">` +
         `<circle cx="0" cy="0" r="${hitR}" fill="transparent"/>` +
@@ -289,8 +291,35 @@ class RenderEngine {
     return inner;
   }
 
-  buildPageSvgString(page, options = { showSelection: true, transparentBg: false, quality: 'preview' }) {
+  _buildOverlayMarkup(page) {
+    const panels = page.objects.filter(o => o.type === 'panel');
+    let overlay = '';
+    if (this.app.activePanelId) {
+      const ap = panels.find(p => p.id === this.app.activePanelId && p.visible !== false);
+      if (ap) {
+        const transform = this._getObjTransform(ap);
+        overlay += `<g data-active-halo="${ap.id}" transform="${transform}" pointer-events="none">` +
+          `<rect x="-4" y="-4" width="${ap.w + 8}" height="${ap.h + 8}" rx="${(ap.cornerRadius || 0) + 3}" fill="none" stroke="#f5c518" stroke-width="2" stroke-dasharray="6 4" opacity="0.85"/>` +
+          `<rect x="0" y="-22" width="84" height="18" rx="4" fill="#f5c518"/>` +
+          `<text x="42" y="-9" text-anchor="middle" font-size="10.5" font-weight="800" fill="#111">${this.escapeXml(ap.name)}</text>` +
+          `</g>`;
+      }
+    }
+
+    overlay += `<g id="snap-guides-layer" pointer-events="none">${this._buildGuidesMarkup(page)}</g>`;
+
+    this.app.selectedIds.forEach(id => {
+      const obj = page.objects.find(o => o.id === id);
+      if (!obj) return;
+      const transform = this._getObjTransform(obj);
+      overlay += `<g data-sel-id="${obj.id}" transform="${transform}">${this._buildSelectionGroupInner(obj)}</g>`;
+    });
+    return overlay;
+  }
+
+  _buildPageParts(page, options = { showSelection: true, transparentBg: false, quality: 'preview', idPrefix: '' }) {
     const imgQuality = options.quality || 'preview';
+    const idPrefix = options.idPrefix || '';
     const defs = [];
     const layers = [];
 
@@ -301,9 +330,9 @@ class RenderEngine {
       const cx = panel.x + panel.w / 2;
       const cy = panel.y + panel.h / 2;
       const tf = panel.rotation ? ` transform="rotate(${panel.rotation} ${cx} ${cy})"` : '';
-      defs.push(`<clipPath id="clip_${panel.id}">${this.panelShapePath(panel, true, tf)}</clipPath>`);
+      defs.push(`<clipPath id="${idPrefix}clip_${panel.id}">${this.panelShapePath(panel, true, tf)}</clipPath>`);
       RenderEngine.POP_MODES.forEach(mode => {
-        defs.push(`<clipPath id="clip_${panel.id}_${mode}">${this.panelExtendedClipPath(panel, mode, tf)}</clipPath>`);
+        defs.push(`<clipPath id="${idPrefix}clip_${panel.id}_${mode}">${this.panelExtendedClipPath(panel, mode, tf)}</clipPath>`);
       });
     });
 
@@ -315,12 +344,12 @@ class RenderEngine {
         const cr = (obj.cropRight || 0) / 100 * obj.w;
         const cw = Math.max(1, obj.w - cl - cr);
         const ch = Math.max(1, obj.h - ct - cb);
-        defs.push(`<clipPath id="imgcrop_${obj.id}"><rect x="${cl}" y="${ct}" width="${cw}" height="${ch}"/></clipPath>`);
+        defs.push(`<clipPath id="${idPrefix}imgcrop_${obj.id}"><rect x="${cl}" y="${ct}" width="${cw}" height="${ch}"/></clipPath>`);
         const ow = parseFloat(obj.outlineWidth) || 0;
         if (ow > 0) {
           const oc = obj.outlineColor || '#ffffff';
           defs.push(
-            `<filter id="imgoutline_${obj.id}" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">` +
+            `<filter id="${idPrefix}imgoutline_${obj.id}" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">` +
             `<feMorphology in="SourceAlpha" result="DILATED" operator="dilate" radius="${ow}"/>` +
             `<feFlood flood-color="${oc}" flood-opacity="1" result="FLOOD"/>` +
             `<feComposite in="FLOOD" in2="DILATED" operator="in" result="OUTLINE"/>` +
@@ -331,7 +360,7 @@ class RenderEngine {
       }
       if (obj.type === 'sfx' && obj.useGradient) {
         defs.push(
-          `<linearGradient id="grad_${obj.id}" x1="0%" y1="0%" x2="0%" y2="100%">` +
+          `<linearGradient id="${idPrefix}grad_${obj.id}" x1="0%" y1="0%" x2="0%" y2="100%">` +
           `<stop offset="0%" stop-color="${obj.color}"/>` +
           `<stop offset="100%" stop-color="${obj.gradientEnd || '#ffffff'}"/>` +
           `</linearGradient>`
@@ -347,20 +376,19 @@ class RenderEngine {
 
     // Watermark cố định "lathedo" màu gradient kem vàng nghiêng 45 độ in chìm dưới các panel
     defs.push(
-      `<linearGradient id="lathedo_wm_grad" x1="0%" y1="0%" x2="100%" y2="100%">` +
+      `<linearGradient id="${idPrefix}lathedo_wm_grad" x1="0%" y1="0%" x2="100%" y2="100%">` +
       `<stop offset="0%" stop-color="#fff4c2"/>` +
       `<stop offset="50%" stop-color="#f5c518"/>` +
       `<stop offset="100%" stop-color="#f8df81"/>` +
       `</linearGradient>` +
-      `<pattern id="lathedo_wm_pattern" width="190" height="108" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">` +
-      `<text x="12" y="40" font-family='"Be Vietnam Pro", Arial, sans-serif' font-size="21" font-weight="800" letter-spacing="3" fill="url(#lathedo_wm_grad)" opacity="0.34">lathedo</text>` +
-      `<text x="106" y="94" font-family='"Be Vietnam Pro", Arial, sans-serif' font-size="21" font-weight="800" letter-spacing="3" fill="url(#lathedo_wm_grad)" opacity="0.34">lathedo</text>` +
+      `<pattern id="${idPrefix}lathedo_wm_pattern" width="190" height="108" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">` +
+      `<text x="12" y="40" font-family='"Be Vietnam Pro", Arial, sans-serif' font-size="21" font-weight="800" letter-spacing="3" fill="url(#${idPrefix}lathedo_wm_grad)" opacity="0.34">lathedo</text>` +
+      `<text x="106" y="94" font-family='"Be Vietnam Pro", Arial, sans-serif' font-size="21" font-weight="800" letter-spacing="3" fill="url(#${idPrefix}lathedo_wm_grad)" opacity="0.34">lathedo</text>` +
       `</pattern>`
     );
-    layers.push(`<rect x="0" y="0" width="${page.width}" height="${page.height}" fill="url(#lathedo_wm_pattern)" pointer-events="none"/>`);
+    layers.push(`<rect x="0" y="0" width="${page.width}" height="${page.height}" fill="url(#${idPrefix}lathedo_wm_pattern)" pointer-events="none"/>`);
 
-    // Stage 1: Render every Panel (Fill -> Clipped Children -> Panel Border)
-    // Collect pop-out children to render in Stage 2 ABOVE all panels (enables cross-panel overflow!)
+    // Stage 1: Panels (Fill -> Clipped Children -> Panel Border)
     const globalPopOuts = [];
 
     panels.forEach(panel => {
@@ -385,8 +413,8 @@ class RenderEngine {
       const popOutChildren = children.filter(c => c.overflowMode && c.overflowMode !== 'clipped');
 
       if (clippedChildren.length) {
-        const clipAttr = panel.clipping !== false ? ` clip-path="url(#clip_${panel.id})"` : '';
-        layers.push(`<g${clipAttr}>${clippedChildren.map(c => this._renderChildObjectSvg(c, imgQuality)).join('')}</g>`);
+        const clipAttr = panel.clipping !== false ? ` clip-path="url(#${idPrefix}clip_${panel.id})"` : '';
+        layers.push(`<g${clipAttr}>${clippedChildren.map(c => this._renderChildObjectSvg(c, imgQuality, idPrefix)).join('')}</g>`);
       }
 
       if ((panel.borderWidth ?? 3) > 0) {
@@ -396,7 +424,7 @@ class RenderEngine {
       popOutChildren.forEach(c => globalPopOuts.push({ panel, child: c }));
     });
 
-    // Register exclusion masks for panels that have pop-out children with overlayOtherPanels = false
+    // Exclusion masks for pop-out children with overlayOtherPanels = false
     const builtMasks = new Set();
     globalPopOuts.forEach(({ panel, child }) => {
       if (child.overlayOtherPanels) return;
@@ -414,31 +442,31 @@ class RenderEngine {
         })
         .join('');
       defs.push(
-        `<mask id="mask_no_other_${panel.id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${page.width}" height="${page.height}">` +
+        `<mask id="${idPrefix}mask_no_other_${panel.id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${page.width}" height="${page.height}">` +
         `<rect x="0" y="0" width="${page.width}" height="${page.height}" fill="#ffffff"/>` +
         `${otherCutouts}</mask>`
       );
     });
 
     // Stage 2: Global Pop-Out Pass
-    //  - overlayOtherPanels = true  -> overlaps any other panel freely
-    //  - overlayOtherPanels = false -> pops over its own panel border & white gutters, masked away from other panels
     globalPopOuts.forEach(({ panel, child }) => {
-      const maskAttr = child.overlayOtherPanels ? '' : ` mask="url(#mask_no_other_${panel.id})"`;
+      const maskAttr = child.overlayOtherPanels ? '' : ` mask="url(#${idPrefix}mask_no_other_${panel.id})"`;
       if (child.overflowMode === 'break-all' || panel.clipping === false) {
-        layers.push(maskAttr ? `<g${maskAttr}>${this._renderChildObjectSvg(child, imgQuality)}</g>` : this._renderChildObjectSvg(child, imgQuality));
+        layers.push(maskAttr
+          ? `<g${maskAttr}>${this._renderChildObjectSvg(child, imgQuality, idPrefix)}</g>`
+          : this._renderChildObjectSvg(child, imgQuality, idPrefix));
       } else {
-        layers.push(`<g clip-path="url(#clip_${panel.id}_${child.overflowMode})"${maskAttr}>${this._renderChildObjectSvg(child, imgQuality)}</g>`);
+        layers.push(`<g clip-path="url(#${idPrefix}clip_${panel.id}_${child.overflowMode})"${maskAttr}>${this._renderChildObjectSvg(child, imgQuality, idPrefix)}</g>`);
       }
     });
 
     // Stage 3: Free Page-Level Objects (Ngoài khung)
     const freeObjs = page.objects.filter(o => o.type !== 'panel' && (!o.panelId || !panelIds.has(o.panelId)));
     freeObjs.forEach(o => {
-      layers.push(this._renderChildObjectSvg(o, imgQuality));
+      layers.push(this._renderChildObjectSvg(o, imgQuality, idPrefix));
     });
 
-    // Stage 4: Automatic Page Numbering (skip on tiny storyboard thumbnails if desired, or keep crisp)
+    // Stage 4: Automatic Page Numbering
     const showPageNum = proj.showPageNumber !== false && proj.pageNumberPos !== 'hidden';
     if (showPageNum && imgQuality !== 'thumb') {
       const pagesArr = proj.pages || [];
@@ -460,31 +488,17 @@ class RenderEngine {
       );
     }
 
-    let overlay = '';
-    if (options.showSelection) {
-      if (this.app.activePanelId) {
-        const ap = panels.find(p => p.id === this.app.activePanelId && p.visible !== false);
-        if (ap) {
-          const transform = this._getObjTransform(ap);
-          overlay += `<g data-active-halo="${ap.id}" transform="${transform}" pointer-events="none">` +
-            `<rect x="-4" y="-4" width="${ap.w + 8}" height="${ap.h + 8}" rx="${(ap.cornerRadius || 0) + 3}" fill="none" stroke="#f5c518" stroke-width="2" stroke-dasharray="6 4" opacity="0.85"/>` +
-            `<rect x="0" y="-22" width="84" height="18" rx="4" fill="#f5c518"/>` +
-            `<text x="42" y="-9" text-anchor="middle" font-size="10.5" font-weight="800" fill="#111">${this.escapeXml(ap.name)}</text>` +
-            `</g>`;
-        }
-      }
+    const overlay = options.showSelection ? this._buildOverlayMarkup(page) : '';
+    return {
+      defs: defs.join(''),
+      scene: layers.join(''),
+      overlay
+    };
+  }
 
-      overlay += `<g id="snap-guides-layer" pointer-events="none">${this._buildGuidesMarkup(page)}</g>`;
-
-      this.app.selectedIds.forEach(id => {
-        const obj = page.objects.find(o => o.id === id);
-        if (!obj) return;
-        const transform = this._getObjTransform(obj);
-        overlay += `<g data-sel-id="${obj.id}" transform="${transform}">${this._buildSelectionGroupInner(obj)}</g>`;
-      });
-    }
-
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${page.width}" height="${page.height}" viewBox="0 0 ${page.width} ${page.height}"><defs>${defs.join('')}</defs>${layers.join('')}${overlay}</svg>`;
+  buildPageSvgString(page, options = { showSelection: true, transparentBg: false, quality: 'preview', idPrefix: '' }) {
+    const { defs, scene, overlay } = this._buildPageParts(page, options);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${page.width}" height="${page.height}" viewBox="0 0 ${page.width} ${page.height}"><defs>${defs}</defs>${scene}${overlay}</svg>`;
   }
 
   _buildGuidesMarkup(page) {
@@ -495,9 +509,6 @@ class RenderEngine {
     ).join('');
   }
 
-  /**
-   * Updates handle & selection box positions in-place with ZERO innerHTML allocation.
-   */
   _updateSelectionOverlayInPlace(obj) {
     const sel = this.svg.querySelector(`[data-sel-id="${obj.id}"]`);
     if (!sel) return;
@@ -552,9 +563,6 @@ class RenderEngine {
     }
   }
 
-  /**
-   * Keeps handles constant physical size on screen whenever zoom changes (zero full rebuild).
-   */
   _syncHandleZoomScales() {
     const inv = this._getInvZoom();
     const isTouch = this._isTouchDevice();
@@ -582,9 +590,6 @@ class RenderEngine {
     });
   }
 
-  /**
-   * Zero-rebuild live DOM update for smooth 60fps Move on mobile & desktop
-   */
   _applyLiveMove(items, appliedDx, appliedDy) {
     const page = this.app.projectManager.getCurrentPage();
     items.forEach(({ obj }) => {
@@ -618,9 +623,6 @@ class RenderEngine {
     }
   }
 
-  /**
-   * Zero-rebuild live DOM update for Rotate
-   */
   _applyLiveRotate(obj) {
     const tf = this._getObjTransform(obj);
     const grp = this.svg.querySelector(`[data-obj-group="${obj.id}"]`);
@@ -635,10 +637,6 @@ class RenderEngine {
     }
   }
 
-  /**
-   * Zero-rebuild live DOM update for ALL object types during Resize (image, bubble, text, sfx, gfx, panel).
-   * Full crisp vector re-layout happens once on pointer release.
-   */
   _applyLiveResize(obj, orig) {
     const grp = this.svg.querySelector(`[data-obj-group="${obj.id}"]`);
     if (obj.type === 'image') {
@@ -682,13 +680,24 @@ class RenderEngine {
     this._updateSelectionOverlayInPlace(obj);
   }
 
-  /**
-   * Local-only update for dragging a bubble tail (doesn't touch any images or other SVG elements).
-   */
   _applyLiveBubbleTail(obj) {
     const grp = this.svg.querySelector(`[data-obj-group="${obj.id}"]`);
     if (grp) grp.innerHTML = this._buildBubbleInnerMarkup(obj);
     this._updateSelectionOverlayInPlace(obj);
+  }
+
+  /**
+   * Fast overlay-only redraw for selection/active-panel changes (0 scene DOM rebuild!)
+   */
+  renderOverlayOnly() {
+    const page = this.app.projectManager.getCurrentPage();
+    if (!page) return;
+    const overlayLayer = this.svg.getElementById('svg-overlay-layer');
+    if (!overlayLayer) {
+      this.render();
+      return;
+    }
+    overlayLayer.innerHTML = this._buildOverlayMarkup(page);
   }
 
   render() {
@@ -698,9 +707,14 @@ class RenderEngine {
     this.svg.setAttribute('height', page.height);
     this.svg.setAttribute('viewBox', `0 0 ${page.width} ${page.height}`);
 
-    const fullSvg = this.buildPageSvgString(page, { showSelection: true, transparentBg: false });
-    const innerMatch = fullSvg.match(/<svg[^>]*>([\s\S]*)<\/svg>/);
-    this.svg.innerHTML = innerMatch ? innerMatch[1] : '';
+    const { defs, scene, overlay } = this._buildPageParts(page, {
+      showSelection: true,
+      transparentBg: false,
+      quality: 'preview',
+      idPrefix: ''
+    });
+
+    this.svg.innerHTML = `<defs id="svg-defs">${defs}</defs><g id="svg-scene-layer">${scene}</g><g id="svg-overlay-layer">${overlay}</g>`;
     this.applyViewportTransform();
   }
 
@@ -736,10 +750,6 @@ class RenderEngine {
     this.viewport.classList.toggle('pan-mode', this.panMode);
   }
 
-  /**
-   * Proximity hit-test in screen pixels for the currently selected object's handles.
-   * Ensures effortless grabbing of corner/edge/rotate/tail handles on mobile even at low zoom.
-   */
   _hitTestSelectedHandle(clientX, clientY) {
     if (this.app.selectedIds.length !== 1) return null;
     const obj = this.app.projectManager.getObjectById(this.app.selectedIds[0]);
@@ -749,7 +759,6 @@ class RenderEngine {
     const cx = obj.x + obj.w / 2;
     const cy = obj.y + obj.h / 2;
 
-    // Transform pointer into object's unrotated local coordinates
     let lx = pt.x - cx;
     let ly = pt.y - cy;
     if (obj.rotation) {
@@ -770,7 +779,6 @@ class RenderEngine {
     const edgeRadiusPage = (isTouch ? 20 : 12) * inv;
     const rotStemDist = (isTouch ? 34 : 26) * inv;
 
-    // Tier 1 (Highest priority): 4 corners, rotate, bubble tail, polygon vertices
     const priorityCandidates = [
       { mode: 'resize', handle: 'nw', x: 0, y: 0 },
       { mode: 'resize', handle: 'ne', x: obj.w, y: 0 },
@@ -798,7 +806,6 @@ class RenderEngine {
     }
     if (best) return { ...best, obj };
 
-    // Tier 2: Side edge handles (only when object is large enough on screen)
     const showEdgeX = (obj.w * this.zoom) >= (isTouch ? 86 : 56);
     const showEdgeY = (obj.h * this.zoom) >= (isTouch ? 86 : 56);
     const edgeCandidates = [];
@@ -822,6 +829,42 @@ class RenderEngine {
     return best ? { ...best, obj } : null;
   }
 
+  _buildSnapTargets(excludeId) {
+    const page = this.app.projectManager.getCurrentPage();
+    const xs = [];
+    const ys = [];
+    if (!page) return { xs, ys };
+    for (const peer of page.objects) {
+      if (peer.id === excludeId || !peer.visible) continue;
+      xs.push(peer.x, peer.x + peer.w / 2, peer.x + peer.w);
+      ys.push(peer.y, peer.y + peer.h / 2, peer.y + peer.h);
+    }
+    return { xs, ys };
+  }
+
+  _snapToCachedTargets(obj, x, y) {
+    if (!this._snapTargets) return { x, y };
+    const threshold = 6;
+    let sx = x, sy = y;
+    const { xs, ys } = this._snapTargets;
+    const myX0 = x, myXm = x + obj.w / 2, myX1 = x + obj.w;
+    const myY0 = y, myYm = y + obj.h / 2, myY1 = y + obj.h;
+
+    for (let i = 0; i < xs.length; i++) {
+      const px = xs[i];
+      if (Math.abs(myX0 - px) <= threshold) { sx = px; this.guides.push({ type: 'v', pos: px }); break; }
+      if (Math.abs(myXm - px) <= threshold) { sx = px - obj.w / 2; this.guides.push({ type: 'v', pos: px }); break; }
+      if (Math.abs(myX1 - px) <= threshold) { sx = px - obj.w; this.guides.push({ type: 'v', pos: px }); break; }
+    }
+    for (let i = 0; i < ys.length; i++) {
+      const py = ys[i];
+      if (Math.abs(myY0 - py) <= threshold) { sy = py; this.guides.push({ type: 'h', pos: py }); break; }
+      if (Math.abs(myYm - py) <= threshold) { sy = py - obj.h / 2; this.guides.push({ type: 'h', pos: py }); break; }
+      if (Math.abs(myY1 - py) <= threshold) { sy = py - obj.h; this.guides.push({ type: 'h', pos: py }); break; }
+    }
+    return { x: sx, y: sy };
+  }
+
   _processDragMove(clientX, clientY, shiftKey) {
     if (!this.dragState) return;
     const st = this.dragState;
@@ -838,7 +881,6 @@ class RenderEngine {
     const dy = pt.y - st.startPt.y;
 
     if (st.mode === 'move') {
-      // Deadzone in screen pixels prevents accidental moves when tapping or grabbing corners
       if (!st.dragUnlocked) {
         const screenDist = Math.hypot(clientX - st.startClientX, clientY - st.startClientY);
         const deadzone = this._isTouchDevice() ? 9 : 4;
@@ -856,7 +898,7 @@ class RenderEngine {
         ny = Math.round(ny / this.gridSize) * this.gridSize;
       }
       if (this.snapToObjects && st.items.length === 1) {
-        const snapped = this._snapToPeers(first.obj, nx, ny);
+        const snapped = this._snapToCachedTargets(first.obj, nx, ny);
         nx = snapped.x;
         ny = snapped.y;
       }
@@ -871,13 +913,23 @@ class RenderEngine {
     } else if (st.mode === 'resize') {
       if (Math.abs(dx) > 1 || Math.abs(dy) > 1) st.moved = true;
       const o = st.obj, orig = st.orig;
+
+      // Project drag delta into object's local unrotated axes so rotated objects resize naturally
+      let ldx = dx, ldy = dy;
+      if (orig.rotation) {
+        const rad = (-orig.rotation * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        ldx = dx * cos - dy * sin;
+        ldy = dx * sin + dy * cos;
+      }
+
       const isCorner = st.handle.length === 2;
       let x = orig.x, y = orig.y, w = orig.w, h = orig.h;
 
       if (isCorner && orig.w > 0 && orig.h > 0) {
-        // Preserve aspect ratio on all 4 corner handles with accurate opposite-corner anchor
-        const rawW = st.handle.includes('e') ? (orig.w + dx) : (orig.w - dx);
-        const rawH = st.handle.includes('s') ? (orig.h + dy) : (orig.h - dy);
+        const rawW = st.handle.includes('e') ? (orig.w + ldx) : (orig.w - ldx);
+        const rawH = st.handle.includes('s') ? (orig.h + ldy) : (orig.h - ldy);
         const sx = rawW / orig.w;
         const sy = rawH / orig.h;
         const scale = Math.abs(sx - 1) >= Math.abs(sy - 1) ? sx : sy;
@@ -888,11 +940,10 @@ class RenderEngine {
         x = st.handle.includes('w') ? (orig.x + orig.w - w) : orig.x;
         y = st.handle.includes('n') ? (orig.y + orig.h - h) : orig.y;
       } else {
-        // 4 side handles (n, s, e, w) ALWAYS stretch width or height independently for all object types
-        if (st.handle === 'e') w = Math.max(24, orig.w + dx);
-        if (st.handle === 's') h = Math.max(24, orig.h + dy);
-        if (st.handle === 'w') { w = Math.max(24, orig.w - dx); x = orig.x + (orig.w - w); }
-        if (st.handle === 'n') { h = Math.max(24, orig.h - dy); y = orig.y + (orig.h - h); }
+        if (st.handle === 'e') w = Math.max(24, orig.w + ldx);
+        if (st.handle === 's') h = Math.max(24, orig.h + ldy);
+        if (st.handle === 'w') { w = Math.max(24, orig.w - ldx); x = orig.x + (orig.w - w); }
+        if (st.handle === 'n') { h = Math.max(24, orig.h - ldy); y = orig.y + (orig.h - h); }
       }
       o.x = Math.round(x); o.y = Math.round(y);
       o.w = Math.round(w); o.h = Math.round(h);
@@ -945,7 +996,6 @@ class RenderEngine {
     }
     if (button !== 0) return;
 
-    // 1. Proximity hit with strict corner-first priority BEFORE body/edge hits
     const proxHit = this._hitTestSelectedHandle(clientX, clientY);
     if (proxHit) {
       const pt = this.screenToPage(clientX, clientY);
@@ -980,7 +1030,6 @@ class RenderEngine {
       return;
     }
 
-    // 2. Object selection / drag
     const objEl = target.closest('[data-id]');
     if (objEl) {
       const id = objEl.getAttribute('data-id');
@@ -1024,6 +1073,8 @@ class RenderEngine {
             });
           }
         });
+        const items = Array.from(moveMap.values()).map(o => ({ obj: o, origX: o.x, origY: o.y }));
+        this._snapTargets = items.length === 1 ? this._buildSnapTargets(items[0].obj.id) : null;
         const pt = this.screenToPage(clientX, clientY);
         this.dragState = {
           mode: 'move',
@@ -1031,7 +1082,7 @@ class RenderEngine {
           startClientX: clientX,
           startClientY: clientY,
           dragUnlocked: false,
-          items: Array.from(moveMap.values()).map(o => ({ obj: o, origX: o.x, origY: o.y })),
+          items,
           moved: false
         };
       }
@@ -1057,15 +1108,20 @@ class RenderEngine {
     const st = this.dragState;
     this.dragState = null;
     this.guides = [];
+    this._snapTargets = null;
     this.viewport.classList.remove('panning');
     if (st.moved && st.mode !== 'pan') {
       this.app.commitChange('Chỉnh sửa đối tượng');
     } else if (st.mode !== 'pan') {
-      this.render();
+      this.renderOverlayOnly();
     }
   }
 
   _bindEvents() {
+    this.inlineEditor.addEventListener('blur', () => {
+      this.closeInlineEditor();
+    });
+
     this.viewport.addEventListener('wheel', (e) => {
       e.preventDefault();
       const factor = e.deltaY < 0 ? 1.1 : 0.9;
@@ -1090,11 +1146,14 @@ class RenderEngine {
       this.app.handleCanvasDrop(item, pt.x, pt.y);
     });
 
+    // Guard against synthetic mouse events fired by mobile browsers after touch events
     this.viewport.addEventListener('mousedown', (e) => {
+      if (Date.now() - this._lastTouchTime < 500) return;
       this._startPointerAt(e.target, e.clientX, e.clientY, e.shiftKey, e.button);
     });
 
     this.viewport.addEventListener('dblclick', (e) => {
+      if (Date.now() - this._lastTouchTime < 500) return;
       const objEl = e.target.closest('[data-id]');
       if (!objEl) return;
       const obj = this.app.projectManager.getObjectById(objEl.getAttribute('data-id'));
@@ -1104,15 +1163,16 @@ class RenderEngine {
     });
 
     window.addEventListener('mousemove', (e) => {
-      if (!this.dragState) return;
+      if (!this.dragState || Date.now() - this._lastTouchTime < 500) return;
       this._scheduleDragMove(e.clientX, e.clientY, e.shiftKey);
     });
 
     window.addEventListener('mouseup', () => {
+      if (Date.now() - this._lastTouchTime < 500) return;
       this._endPointer();
     });
 
-    // Native Touch Support (Zero synthetic MouseEvent overhead, rAF-throttled)
+    // Native Touch Support (rAF-throttled, zero synthetic MouseEvent double-fire)
     let touchPinch = null;
     let lastTapTime = 0;
     let lastTapId = null;
@@ -1121,6 +1181,7 @@ class RenderEngine {
 
     this.viewport.addEventListener('touchstart', (e) => {
       if (e.target === this.inlineEditor || e.target.closest('#canvas-nav-dock')) return;
+      this._lastTouchTime = Date.now();
       if (e.touches.length === 2) {
         e.preventDefault();
         this.dragState = null;
@@ -1136,7 +1197,6 @@ class RenderEngine {
       } else if (e.touches.length === 1) {
         touchPinch = null;
         const t = e.touches[0];
-        // Double-tap on mobile to edit text / bubble (skip if tapping a handle)
         const objEl = e.target.closest('[data-id]');
         const isHandle = e.target.closest('[data-handle]') || this._hitTestSelectedHandle(t.clientX, t.clientY);
         const now = Date.now();
@@ -1160,6 +1220,7 @@ class RenderEngine {
 
     this.viewport.addEventListener('touchmove', (e) => {
       if (e.target === this.inlineEditor) return;
+      this._lastTouchTime = Date.now();
       if (e.touches.length === 2 && touchPinch) {
         e.preventDefault();
         const curDist = dist(e.touches[0], e.touches[1]);
@@ -1181,6 +1242,7 @@ class RenderEngine {
     }, { passive: false });
 
     this.viewport.addEventListener('touchend', (e) => {
+      this._lastTouchTime = Date.now();
       if (e.touches.length < 2) touchPinch = null;
       if (e.touches.length === 0) {
         this._endPointer();
@@ -1188,36 +1250,10 @@ class RenderEngine {
     });
 
     this.viewport.addEventListener('touchcancel', () => {
+      this._lastTouchTime = Date.now();
       touchPinch = null;
       this._endPointer();
     });
-  }
-
-  _snapToPeers(obj, x, y) {
-    const page = this.app.projectManager.getCurrentPage();
-    const threshold = 6;
-    let sx = x, sy = y;
-    const myXs = [x, x + obj.w / 2, x + obj.w];
-    const myYs = [y, y + obj.h / 2, y + obj.h];
-
-    for (const peer of page.objects) {
-      if (peer.id === obj.id || !peer.visible) continue;
-      const pXs = [peer.x, peer.x + peer.w / 2, peer.x + peer.w];
-      const pYs = [peer.y, peer.y + peer.h / 2, peer.y + peer.h];
-      for (let i = 0; i < 3; i++) {
-        for (let j = 0; j < 3; j++) {
-          if (Math.abs(myXs[i] - pXs[j]) <= threshold) {
-            sx = x + (pXs[j] - myXs[i]);
-            this.guides.push({ type: 'v', pos: pXs[j] });
-          }
-          if (Math.abs(myYs[i] - pYs[j]) <= threshold) {
-            sy = y + (pYs[j] - myYs[i]);
-            this.guides.push({ type: 'h', pos: pYs[j] });
-          }
-        }
-      }
-    }
-    return { x: sx, y: sy };
   }
 
   openInlineEditor(obj) {
@@ -1236,12 +1272,13 @@ class RenderEngine {
 
   closeInlineEditor() {
     if (!this.editingTextObj) return;
-    const newText = this.inlineEditor.innerText.replace(/\r/g, '').trim();
-    if (newText !== this.editingTextObj.text) {
-      this.editingTextObj.text = newText;
-      this.app.commitChange('Sửa văn bản');
-    }
+    const target = this.editingTextObj;
     this.editingTextObj = null;
     this.inlineEditor.classList.add('hidden');
+    const newText = this.inlineEditor.innerText.replace(/\r/g, '').trim();
+    if (newText !== target.text) {
+      target.text = newText;
+      this.app.commitChange('Sửa văn bản');
+    }
   }
 }
