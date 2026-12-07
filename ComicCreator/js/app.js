@@ -78,7 +78,7 @@ class ComicCreatorApp {
   setActivePanel(panelId, rerender = true) {
     this.activePanelId = panelId || null;
     if (rerender) {
-      this.renderEngine.render();
+      this.renderEngine.renderOverlayOnly();
       this.uiManager.renderHeaderState();
       this.uiManager.renderRightSidebar();
     }
@@ -100,30 +100,42 @@ class ComicCreatorApp {
     return obj && obj.type === 'panel' ? obj : null;
   }
 
-  commitChange(label = 'Thay đổi') {
+  _scheduleAutosave() {
+    this.hasUnsavedChanges = true;
+    const status = document.getElementById('save-status');
+    if (status) {
+      status.textContent = 'Đang lưu...';
+      status.classList.add('unsaved');
+    }
+    clearTimeout(this.autosaveTimer);
+    this.autosaveTimer = setTimeout(async () => {
+      try {
+        await this.storage.saveActiveProject(this.projectManager.project);
+        this.hasUnsavedChanges = false;
+        if (status) {
+          status.textContent = 'Đã lưu';
+          status.classList.remove('unsaved');
+        }
+      } catch (err) {
+        if (status) status.textContent = 'Lỗi lưu';
+        this.uiManager.toast('Không thể tự động lưu (bộ nhớ trình duyệt đầy). Hãy bấm Đóng gói (.comicproj).');
+      }
+    }, 600);
+  }
+
+  commitChange(label = 'Thay đổi', opts = {}) {
     this.syncActivePanelForCurrentPage();
     this.projectManager.project.updatedAt = Date.now();
     this.history.push(this.projectManager.project, label);
-    this.hasUnsavedChanges = true;
-    const status = document.getElementById('save-status');
-    status.textContent = 'Đang lưu...';
-    status.classList.add('unsaved');
 
     this.renderEngine.render();
-    this.uiManager.renderAll();
-
-    clearTimeout(this.autosaveTimer);
-    this.autosaveTimer = setTimeout(async () => {
-      await this.storage.saveActiveProject(this.projectManager.project);
-      this.hasUnsavedChanges = false;
-      status.textContent = 'Đã lưu';
-      status.classList.remove('unsaved');
-    }, 600);
+    this.uiManager.renderWorkspaceUI(opts);
+    this._scheduleAutosave();
   }
 
   selectObjects(ids) {
     this.selectedIds = ids;
-    this.renderEngine.render();
+    this.renderEngine.renderOverlayOnly();
     this.uiManager.renderHeaderState();
     this.uiManager.renderRightSidebar();
   }
@@ -177,7 +189,7 @@ class ComicCreatorApp {
             this.projectManager.applyPageTemplate(tpl, { newPage: true, replace: true });
             this.syncActivePanelForCurrentPage();
             this.uiManager.closeModal();
-            this.commitChange(`Trang mới: ${tpl.name}`);
+            this.commitChange(`Trang mới: ${tpl.name}`, { fullStoryboard: true });
           }
         }
       ]
@@ -446,7 +458,7 @@ class ComicCreatorApp {
       `
       <div class="prop-row single">
         <div class="field"><label>Tên tệp xuất</label>
-          <input id="exp-filename" type="text" value="${curName}" placeholder="Nhập tên tệp..." />
+          <input id="exp-filename" type="text" value="${this.uiManager.esc(curName)}" placeholder="Nhập tên tệp..." />
         </div>
       </div>
       <div class="prop-row">
@@ -504,7 +516,7 @@ class ComicCreatorApp {
 
   openPreviewModal() {
     const page = this.projectManager.getCurrentPage();
-    const svg = this.renderEngine.buildPageSvgString(page, { showSelection: false, transparentBg: false });
+    const svg = this.renderEngine.buildPageSvgString(page, { showSelection: false, transparentBg: false, quality: 'preview', idPrefix: 'pv_' });
     this.uiManager.openModal(
       `Xem trước – ${page.name}`,
       `<div style="display:flex;justify-content:center;background:#0e1015;padding:12px;border-radius:10px;max-height:70dvh;overflow:auto;">${svg}</div>`,
@@ -541,7 +553,7 @@ class ComicCreatorApp {
               this.syncActivePanelForCurrentPage();
               this.selectObjects([]);
               this.history.clear();
-              this.commitChange('Dự án mới');
+              this.commitChange('Dự án mới', { fullStoryboard: true });
               this.renderEngine.fitCanvas();
               this.uiManager.closeModal();
             }
@@ -561,7 +573,7 @@ class ComicCreatorApp {
         this.syncActivePanelForCurrentPage();
         this.selectObjects([]);
         this.history.clear();
-        this.commitChange('Mở dự án');
+        this.commitChange('Mở dự án', { fullStoryboard: true, refreshLibrary: true });
         this.renderEngine.fitCanvas();
         this.uiManager.toast(`Đã mở dự án "${proj.name}"`);
       } catch (err) {
@@ -627,13 +639,13 @@ class ComicCreatorApp {
       this.projectManager.addPage();
       this.syncActivePanelForCurrentPage();
       this.selectObjects([]);
-      this.commitChange('Thêm trang');
+      this.commitChange('Thêm trang', { fullStoryboard: true });
     };
     document.getElementById('btn-dup-page').onclick = () => {
       this.projectManager.duplicateCurrentPage();
       this.syncActivePanelForCurrentPage();
       this.selectObjects([]);
-      this.commitChange('Nhân bản trang');
+      this.commitChange('Nhân bản trang', { fullStoryboard: true });
     };
     document.getElementById('btn-copy-page').onclick = () => {
       this.projectManager.copyCurrentPage();
@@ -643,7 +655,7 @@ class ComicCreatorApp {
       if (this.projectManager.pastePage()) {
         this.syncActivePanelForCurrentPage();
         this.selectObjects([]);
-        this.commitChange('Dán trang');
+        this.commitChange('Dán trang', { fullStoryboard: true });
       } else {
         this.uiManager.toast('Chưa có trang nào được sao chép.');
       }
@@ -652,7 +664,7 @@ class ComicCreatorApp {
       if (this.projectManager.deletePage(this.projectManager.currentPageIndex)) {
         this.syncActivePanelForCurrentPage();
         this.selectObjects([]);
-        this.commitChange('Xóa trang');
+        this.commitChange('Xóa trang', { fullStoryboard: true });
       } else {
         this.uiManager.toast('Dự án cần giữ lại ít nhất 1 trang.');
       }
@@ -699,9 +711,10 @@ class ComicCreatorApp {
     if (!prev) return;
     this.projectManager.project = prev;
     this.syncActivePanelForCurrentPage();
-    this.selectObjects([]);
+    this.selectedIds = [];
     this.renderEngine.render();
-    this.uiManager.renderAll();
+    this.uiManager.renderWorkspaceUI({ fullStoryboard: true });
+    this._scheduleAutosave();
   }
 
   redo() {
@@ -709,9 +722,10 @@ class ComicCreatorApp {
     if (!next) return;
     this.projectManager.project = next;
     this.syncActivePanelForCurrentPage();
-    this.selectObjects([]);
+    this.selectedIds = [];
     this.renderEngine.render();
-    this.uiManager.renderAll();
+    this.uiManager.renderWorkspaceUI({ fullStoryboard: true });
+    this._scheduleAutosave();
   }
 
   _nudgeSelected(dx, dy) {
