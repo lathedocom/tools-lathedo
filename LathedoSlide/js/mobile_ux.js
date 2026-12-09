@@ -319,7 +319,7 @@
       canvas.style.height = 'auto';
       canvas.style.touchAction = panMode ? 'pan-x pan-y' : 'none';
 
-      if (recenter && parent) {
+            if (recenter && parent) {
         requestAnimationFrame(() => {
           parent.scrollLeft = Math.max(0, (parent.scrollWidth - parent.clientWidth) / 2);
           parent.scrollTop = Math.max(0, (parent.scrollHeight - parent.clientHeight) / 2);
@@ -327,8 +327,19 @@
       }
     }
 
+    const zBtn = document.getElementById('btnMobZoom');
+    const pBtn = document.getElementById('btnMobPan');
+    if (zBtn) zBtn.textContent = canvasZoom === 1 ? '1x' : canvasZoom + 'x';
+    if (pBtn) {
+      pBtn.className = panMode
+        ? 'w-8 h-8 rounded-lg bg-amber-500 text-zinc-950 border border-amber-300 flex items-center justify-center shadow-lg'
+        : 'w-8 h-8 rounded-lg bg-zinc-900/90 text-zinc-300 border border-zinc-700 flex items-center justify-center shadow-lg';
+      pBtn.classList.toggle('hidden', canvasZoom <= 1);
+    }
+  }
 
   function ensureMobileZoomFab() {
+
     if (document.getElementById('mobZoomFab')) return;
     const wrap = document.createElement('div');
     wrap.id = 'mobZoomFab';
