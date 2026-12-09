@@ -362,20 +362,21 @@
     const header = sheet.firstElementChild;
     if (!header) return;
 
-    const pill = document.createElement('div');
-    pill.className = 'mob-drag-pill lg:hidden';
-    header.insertBefore(pill, header.firstChild);
+        const pillWrap = document.createElement('div');
+    pillWrap.className = 'mob-drag-wrap lg:hidden';
+    pillWrap.innerHTML = '<div class="mob-drag-pill"></div>';
+    sheet.insertBefore(pillWrap, header);
 
     let startY = 0;
     let tracking = false;
 
-    header.addEventListener('touchstart', (e) => {
+    const onTouchStart = (e) => {
       if (window.innerWidth >= 1024 || e.touches.length !== 1) return;
       startY = e.touches[0].clientY;
       tracking = true;
-    }, { passive: true });
+    };
 
-    header.addEventListener('touchend', (e) => {
+    const onTouchEnd = (e) => {
       if (!tracking) return;
       tracking = false;
       const endY = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0].clientY : startY;
@@ -386,7 +387,13 @@
       } else if (dy < -48) {
         if (!L.state.mobileSheetTall && L.toggleMobileSheetHeight) L.toggleMobileSheetHeight();
       }
-    }, { passive: true });
+    };
+
+    [pillWrap, header].forEach((el) => {
+      el.addEventListener('touchstart', onTouchStart, { passive: true });
+      el.addEventListener('touchend', onTouchEnd, { passive: true });
+    });
+
   }
 
   // Bọc các hàm điều khiển để đồng bộ thanh nổi & tự ẩn Sheet khi chọn tâm trên Canvas
