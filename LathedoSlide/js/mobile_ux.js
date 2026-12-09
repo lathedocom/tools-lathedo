@@ -284,35 +284,49 @@
   // =========================================================================
   // 4. PHÓNG TO KHUNG CANVAS TRÊN MOBILE (1x / 1.5x / 2x) + LIA KHUNG
   // =========================================================================
-  function applyMobileCanvasZoom() {
+     function applyMobileCanvasZoom(recenter = false) {
     const canvas = document.getElementById('stageCanvas');
     if (!canvas) return;
     const parent = canvas.parentElement;
     if (window.innerWidth >= 1024 || canvasZoom <= 1) {
       canvas.style.width = '';
+      canvas.style.height = '';
       canvas.style.maxWidth = '';
+      canvas.style.maxHeight = '';
+      canvas.style.flexShrink = '';
+      canvas.style.margin = '';
       canvas.style.touchAction = 'none';
-      if (parent) parent.style.overflow = '';
+      if (parent) {
+        parent.style.overflow = '';
+        parent.style.justifyContent = '';
+        parent.style.alignItems = '';
+        parent.scrollLeft = 0;
+        parent.scrollTop = 0;
+      }
       panMode = false;
     } else {
       if (parent) {
         parent.style.overflow = 'auto';
         parent.style.webkitOverflowScrolling = 'touch';
+        parent.style.justifyContent = 'flex-start';
+        parent.style.alignItems = 'flex-start';
       }
       canvas.style.maxWidth = 'none';
+      canvas.style.maxHeight = 'none';
+      canvas.style.flexShrink = '0';
+      canvas.style.margin = 'auto';
       canvas.style.width = Math.round(canvasZoom * 100) + '%';
+      canvas.style.height = 'auto';
       canvas.style.touchAction = panMode ? 'pan-x pan-y' : 'none';
+
+      if (recenter && parent) {
+        requestAnimationFrame(() => {
+          parent.scrollLeft = Math.max(0, (parent.scrollWidth - parent.clientWidth) / 2);
+          parent.scrollTop = Math.max(0, (parent.scrollHeight - parent.clientHeight) / 2);
+        });
+      }
     }
-    const zBtn = document.getElementById('btnMobZoom');
-    const pBtn = document.getElementById('btnMobPan');
-    if (zBtn) zBtn.textContent = canvasZoom === 1 ? '1x' : canvasZoom + 'x';
-    if (pBtn) {
-      pBtn.classList.toggle('hidden', canvasZoom <= 1);
-      pBtn.className = panMode
-        ? 'w-8 h-8 rounded-lg bg-amber-500 text-zinc-950 border border-amber-300 flex items-center justify-center shadow-lg'
-        : 'w-8 h-8 rounded-lg bg-zinc-900/90 text-zinc-300 border border-zinc-700 flex items-center justify-center shadow-lg';
-    }
-  }
+
 
   function ensureMobileZoomFab() {
     if (document.getElementById('mobZoomFab')) return;
