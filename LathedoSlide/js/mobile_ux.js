@@ -341,10 +341,10 @@
     `;
     document.body.appendChild(wrap);
 
-    document.getElementById('btnMobZoom').onclick = () => {
+        document.getElementById('btnMobZoom').onclick = () => {
       canvasZoom = canvasZoom === 1 ? 1.5 : (canvasZoom === 1.5 ? 2 : 1);
       if (canvasZoom === 1) panMode = false;
-      applyMobileCanvasZoom();
+      applyMobileCanvasZoom(true);
       L.showToast(canvasZoom === 1 ? 'Thu phóng khung: 100%' : `Phóng to khung: ${Math.round(canvasZoom * 100)}%`);
     };
 
