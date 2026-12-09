@@ -66,14 +66,21 @@
           -webkit-overflow-scrolling: touch;
           overscroll-behavior: contain;
         }
-        /* Thanh vạch kéo trực quan trên đỉnh Bottom Sheet */
+                /* Thanh vạch kéo tách riêng 1 hàng trên đỉnh Bottom Sheet */
+        .mob-drag-wrap {
+          width: 100%;
+          padding: 8px 0 2px;
+          display: flex;
+          justify-content: center;
+          flex-shrink: 0;
+        }
         .mob-drag-pill {
           width: 40px;
           height: 4px;
           border-radius: 999px;
           background: rgba(161, 161, 170, 0.45);
-          margin: 0 auto 6px;
         }
+
       }
       /* Thanh thao tác nhanh nổi trên Mobile */
       #mobQuickBar {
