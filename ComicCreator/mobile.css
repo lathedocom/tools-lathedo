@@ -1,0 +1,362 @@
+/* ==========================================================================
+   LATHEDO COMIC CREATOR – MOBILE EDITING UX ENHANCEMENTS
+   Bottom Sheets (Peek/Expand), Contextual Action Bar, Nudge Pad, Safe Area
+   ========================================================================== */
+
+.mobile-only { display: none; }
+.sheet-drag-handle { display: none; }
+
+/* Luôn hiện nút sửa/xóa trên thẻ tài nguyên ở thiết bị cảm ứng không có hover */
+@media (hover: none), (pointer: coarse) {
+  .lib-card .card-hover-actions {
+    display: flex;
+    opacity: 0.92;
+  }
+  .card-mini-act {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* ==========================================================================
+   MOBILE LAYOUT & ERGONOMICS (<= 768px)
+   ========================================================================== */
+@media (max-width: 768px) {
+  :root {
+    --mob-nav-h: 58px;
+    --mob-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --mob-safe-top: env(safe-area-inset-top, 0px);
+  }
+
+  .mobile-only { display: inline-flex; }
+
+  /* 1. TOPBAR GỌN GÀNG: Ẩn nhóm file vào Menu dự án, ghim chặt Undo/Redo */
+  .topbar {
+    height: calc(50px + var(--mob-safe-top));
+    padding-top: var(--mob-safe-top);
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .topbar .file-actions-group,
+  .topbar #btn-guide,
+  .topbar .brand-logo {
+    display: none;
+  }
+  .topbar-left {
+    overflow-x: visible;
+    gap: 6px;
+  }
+  .topbar .icon-btn,
+  .topbar .pill-btn {
+    height: 36px;
+    min-width: 36px;
+  }
+
+  /* 2. FLOATING BAR TRÊN CANVAS GỌN HƠN (chuyển nhóm sửa nhanh xuống Contextual Bar) */
+  .canvas-floating-bar {
+    min-height: 40px;
+    padding: 4px 8px;
+    gap: 6px;
+  }
+  .canvas-floating-bar .floating-actions {
+    display: none;
+  }
+  .active-panel-pill {
+    height: 32px;
+    flex: 1;
+    max-width: 170px;
+  }
+  .active-panel-pill select {
+    width: 100%;
+    max-width: none;
+    font-size: 13px;
+  }
+  .floating-tools-group {
+    margin-left: auto;
+  }
+  .floating-tools-group .mini-btn {
+    height: 32px;
+    padding: 0 9px;
+  }
+
+  /* 3. CỤM ZOOM / PAN / FIT ĐẨY LÊN TRÁNH VƯỚNG CONTEXTUAL BAR */
+  .canvas-nav-dock {
+    right: 10px;
+    bottom: 12px;
+    padding: 4px 6px;
+    transition: bottom 0.2s ease;
+  }
+  body.mob-has-selection .canvas-nav-dock {
+    bottom: 66px;
+  }
+  .zoom-label {
+    min-width: 40px;
+    cursor: pointer;
+  }
+
+  /* 4. BACKDROP MỜ NHẸ ĐỂ NHÌN THẤY CANVAS CẬP NHẬT LIVE KHI KÉO SLIDER */
+  .drawer-backdrop {
+    background: rgba(0, 0, 0, 0.32);
+  }
+
+  /* 5. CHUYỂN SIDEBAR THÀNH BOTTOM SHEET (PEEK 52dvh / EXPANDED 84dvh) */
+  .left-sidebar,
+  .right-sidebar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: calc(var(--mob-nav-h) + var(--mob-safe-bottom));
+    width: 100%;
+    height: 52dvh;
+    max-height: calc(100dvh - 60px - var(--mob-nav-h) - var(--mob-safe-bottom));
+    border-left: none;
+    border-right: none;
+    border-top: 1px solid var(--border-light);
+    border-radius: 18px 18px 0 0;
+    flex-direction: column;
+    transform: translateY(120%);
+    transition: transform 0.24s cubic-bezier(0.2, 0, 0, 1), height 0.22s ease;
+    z-index: 42;
+    box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.55);
+  }
+  .left-sidebar.open,
+  .right-sidebar.open {
+    transform: translateY(0);
+  }
+  .left-sidebar.sheet-expanded,
+  .right-sidebar.sheet-expanded {
+    height: 84dvh;
+  }
+
+  /* Thanh nắm kéo (Drag Handle) của Bottom Sheet */
+  .sheet-drag-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    height: 26px;
+    flex-shrink: 0;
+    cursor: grab;
+    touch-action: none;
+    border-radius: 18px 18px 0 0;
+  }
+  .sheet-drag-handle::before {
+    content: "";
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-light);
+  }
+  .sheet-expand-btn {
+    position: absolute;
+    right: 10px;
+    top: 3px;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    border: none;
+    background: transparent;
+    color: var(--text-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .sheet-expand-btn .ms { font-size: 18px; }
+
+  /* Chuyển Left Tabs thành dải cuộn ngang để Grid chiếm 100% chiều rộng */
+  .left-tabs {
+    width: 100%;
+    flex-direction: row;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding: 4px 8px 8px;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .left-tabs::-webkit-scrollbar { display: none; }
+  .tab-btn {
+    flex-direction: row;
+    padding: 6px 10px;
+    gap: 5px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-2);
+  }
+  .tab-btn .ms { font-size: 17px; }
+  .tab-btn span:last-child { font-size: 11px; }
+
+  .left-content .card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .left-content .card-grid.single-col {
+    grid-template-columns: 1fr;
+  }
+
+  /* Storyboard Bottom Sheet + Safe Area */
+  .storyboard-bar {
+    bottom: calc(var(--mob-nav-h) + var(--mob-safe-bottom));
+    border-radius: 16px 16px 0 0;
+    z-index: 42;
+  }
+
+  /* Bottom Navigation Bar + Safe Area */
+  .mobile-bottom-nav {
+    height: calc(var(--mob-nav-h) + var(--mob-safe-bottom));
+    padding-bottom: var(--mob-safe-bottom);
+  }
+
+  /* Chống iOS Safari tự động zoom khi focus input/select/textarea */
+  .field input[type="text"],
+  .field input[type="number"],
+  .field select,
+  .field textarea,
+  .search-box input,
+  .script-editor-area {
+    font-size: 16px;
+    padding: 8px 10px;
+  }
+  .field input[type="range"] {
+    height: 28px;
+  }
+  .layer-act {
+    width: 30px;
+    height: 30px;
+  }
+  .layer-item {
+    padding: 7px 8px;
+  }
+
+  /* 6. THANH THAO TÁC NGỮ CẢNH (CONTEXTUAL SELECTION BAR) */
+  .mob-selection-bar {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 10px;
+    height: 48px;
+    background: rgba(23, 26, 34, 0.96);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(10px);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    z-index: 22;
+    animation: fadeSlide 0.16s ease;
+  }
+  .mob-selection-bar::-webkit-scrollbar { display: none; }
+  .mob-sel-btn {
+    height: 34px;
+    padding: 0 10px;
+    border-radius: var(--radius-pill);
+    border: 1px solid transparent;
+    background: var(--bg-2);
+    color: var(--text-0);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .mob-sel-btn .ms { font-size: 17px; }
+  .mob-sel-btn.primary {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .mob-sel-btn.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .mob-sel-btn.danger {
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+
+  /* 7. BÀN PHÍM DỊCH CHUYỂN TINH (FINE NUDGE D-PAD) */
+  .mob-nudge-pad {
+    position: absolute;
+    left: 10px;
+    bottom: 66px;
+    background: rgba(23, 26, 34, 0.95);
+    border: 1px solid var(--border-light);
+    border-radius: 16px;
+    padding: 8px;
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(10px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    z-index: 23;
+  }
+  .mob-nudge-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .mob-nudge-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-2);
+    color: var(--text-0);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mob-nudge-btn:active {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .mob-nudge-step {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 800;
+    font-family: inherit;
+  }
+
+  /* 8. MENU DỰ ÁN MOBILE */
+  .mob-menu-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .mob-menu-card {
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    color: var(--text-0);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+  }
+  .mob-menu-card .ms {
+    font-size: 20px;
+    color: var(--accent);
+  }
+
+  .toast-container {
+    bottom: calc(74px + var(--mob-safe-bottom));
+  }
+}
