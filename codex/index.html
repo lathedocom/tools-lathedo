@@ -245,7 +245,7 @@
         </div>
 
         <!-- Live Preview Pane (Desktop Split / Mobile Fullscreen Overlay) -->
-        <div id="preview-pane" class="hidden fixed inset-0 z-40 md:static md:z-auto md:w-[44%] bg-[#141518] md:border-l border-[#2B2F36] flex flex-col">
+        <div id="preview-pane" class="hidden fixed inset-0 w-full h-full z-50 md:static md:z-auto md:w-[44%] bg-[#141518] md:border-l border-[#2B2F36] flex flex-col">
           <div class="h-11 md:h-9 bg-[#1C1E22] border-b border-[#2B2F36] px-3 flex items-center justify-between shrink-0">
             <div class="flex items-center gap-2 text-xs font-medium text-[#E2E8F0] min-w-0">
               <span class="material-symbols-rounded text-[18px] text-[#CBD5E1] shrink-0">web</span>
@@ -260,7 +260,7 @@
               </button>
             </div>
           </div>
-          <iframe id="preview-iframe" class="flex-1 w-full h-full min-h-0 bg-[#141518] border-0" sandbox="allow-scripts allow-modals allow-forms allow-popups"></iframe>
+          <iframe id="preview-iframe" class="flex-1 block w-full h-full min-w-0 min-h-0 bg-[#141518] border-0" style="display:block;width:100%;height:100%;border:0;" sandbox="allow-scripts allow-modals allow-forms allow-popups"></iframe>
         </div>
 
       </div>
