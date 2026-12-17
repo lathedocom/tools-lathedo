@@ -70,14 +70,7 @@
   /* -------------------------------------------------------
      2. Live Preview Renderers (HTML/CSS/JS, XML, SVG, Markdown)
      ------------------------------------------------------- */
-  let lastPreviewBlobUrl = null;
-
   function setPreviewHtml(html) {
-    if (lastPreviewBlobUrl) {
-      URL.revokeObjectURL(lastPreviewBlobUrl);
-      lastPreviewBlobUrl = null;
-    }
-
     const darkScrollStyle = `<style id="pcs-dark-scroll">
       :root { color-scheme: dark; }
       ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -97,10 +90,8 @@
       finalDoc = `${darkScrollStyle}${finalDoc}`;
     }
 
-    const blob = new Blob([finalDoc], { type: 'text/html;charset=utf-8' });
-    lastPreviewBlobUrl = URL.createObjectURL(blob);
-    PCS.el.previewIframe.removeAttribute('srcdoc');
-    PCS.el.previewIframe.src = lastPreviewBlobUrl;
+    PCS.el.previewIframe.removeAttribute('src');
+    PCS.el.previewIframe.srcdoc = `${finalDoc}\n<!-- pcs-render:${Date.now()} -->`;
   }
 
   function renderSimpleMarkdown(md) {
