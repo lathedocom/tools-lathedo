@@ -84,11 +84,11 @@ const VALID_COMBINATIONS = {
   'Ø':  { 'a':'a','o':'o','e':'e','ai':'ai','ei':'ei','ao':'ao','ou':'ou','an':'an','en':'en','ang':'ang','eng':'eng','er':'er' }
 };
 
-// Dữ liệu Bước 3 (Tab Bắt Đầu): 6 Vận mẫu đơn nền tảng
+// Dữ liệu Bước 3 (Tab Bắt Đầu): 6 Vận mẫu đơn nền tảng (dùng chữ Hán đơn âm 100% chuẩn TTS)
 const BEGINNER_SIMPLE_FINALS = [
   { fin: 'a', ipa: '[a]', py: 'ā', hz: '啊', lips: 'Mở rộng tự nhiên, không tròn môi', tongue: 'Hạ thấp phẳng ở đáy khoang miệng', tip: 'Mở hàm rõ ràng để âm thanh vang và sáng.' },
-  { fin: 'o', ipa: '[ɔ]', py: 'ō', hz: '哦', lips: 'Chu tròn vừa phải, hơi nhô ra trước', tongue: 'Lùi về phía sau, nâng mức trung bình', tip: 'Giữ môi tròn đều trong suốt lúc phát âm.' },
-  { fin: 'e', ipa: '[ɤ]', py: 'ē', hz: '阿', lips: 'Kéo nhẹ hai khóe môi dẹt sang ngang', tongue: 'Lùi sâu phía sau, nâng mức trung-cao', tip: 'Khác với "o": giữ nguyên lưỡi phía sau nhưng làm dẹt môi.' },
+  { fin: 'o', ipa: '[ɔ]', py: 'ō', hz: '噢', lips: 'Chu tròn vừa phải, hơi nhô ra trước', tongue: 'Lùi về phía sau, nâng mức trung bình', tip: 'Giữ môi tròn đều trong suốt lúc phát âm.' },
+  { fin: 'e', ipa: '[ɤ]', py: 'ē', hz: '婀', lips: 'Kéo nhẹ hai khóe môi dẹt sang ngang', tongue: 'Lùi sâu phía sau, nâng mức trung-cao', tip: 'Khác với "o": giữ nguyên lưỡi phía sau nhưng làm dẹt môi.' },
   { fin: 'i', ipa: '[i]', py: 'yī', hz: '一', lips: 'Dẹt ngang như đang mỉm cười nhẹ', tongue: 'Mặt lưỡi đẩy cao về phía trước sát ngạc cứng', tip: 'Khi đứng đầu âm tiết được viết thành "yi".' },
   { fin: 'u', ipa: '[u]', py: 'wū', hz: '屋', lips: 'Chu tròn nhỏ nhất, nhô rõ về phía trước', tongue: 'Gốc lưỡi rút sâu về sau và nâng cao', tip: 'Khi đứng đầu âm tiết được viết thành "wu".' },
   { fin: 'ü', ipa: '[y]', py: 'yū', hz: '淤', lips: 'Chu tròn nhỏ giống "u"', tongue: 'Đặt cao phía trước giống hệt "i"', tip: 'Phát âm "i" rồi giữ yên lưỡi, từ từ chu tròn hai môi lại.' }
@@ -333,7 +333,7 @@ const PINYIN_HANZI_DICT = {
   'b':'玻','p':'坡','m':'摸','f':'佛','d':'得','t':'特','n':'呢','l':'勒',
   'g':'哥','k':'科','h':'喝','j':'基','q':'欺','x':'希',
   'zh':'知','ch':'吃','sh':'诗','r':'日','z':'资','c':'雌','s':'思','y':'衣','w':'屋',
-  'ā':'啊','á':'啊','ǎ':'啊','à':'啊','ō':'哦','ó':'哦','ǒ':'哦','ò':'哦','ē':'阿','é':'鹅','ě':'恶','è':'饿',
+  'ā':'啊','á':'啊','ǎ':'啊','à':'啊','ō':'噢','ó':'哦','ǒ':'哦','ò':'哦','ē':'婀','é':'鹅','ě':'噁','è':'饿',
   'bā':'八','bá':'拔','bǎ':'把','bà':'爸','ba':'吧','bō':'波','bó':'伯','bǒ':'跛','bò':'薄',
   'pā':'趴','pá':'爬','pà':'怕','pō':'坡','pó':'婆','pǒ':'颇','pò':'破',
   'mā':'妈','má':'麻','mǎ':'马','mà':'骂','ma':'吗','mō':'摸','mó':'磨','mǒ':'抹','mò':'墨',
@@ -344,7 +344,7 @@ const PINYIN_HANZI_DICT = {
   'lā':'拉','lá':'啦','lǎ':'喇','là':'辣','lù':'路','lǜ':'绿','lǎo':'老','le':'了',
   'gē':'哥','gé':'格','gě':'葛','gè':'个','gāo':'高','gǎo':'搞','gào':'告',
   'kē':'科','ké':'咳','kě':'可','kè':'客','kāi':'开','kàn':'看','kǒu':'口',
-  'hē':'喝','hé':'和','hě':'荷','hè':'贺','hǎo':'好','hào':'号','hěn':'很',
+  'hē':'喝','hé':'和','hě':'荷','hè':'贺','hǎo':'好','hào':'浩','hěn':'很',
   'jī':'鸡','jí':'急','jǐ':'几','jì':'记','jū':'居','jú':'局','jǔ':'举','jù':'句',
   'qī':'七','qí':'奇','qǐ':'起','qì':'气','qū':'区','qú':'渠','qǔ':'取','qù':'去',
   'xī':'西','xí':'习','xǐ':'洗','xì':'戏','xū':'需','xú':'徐','xǔ':'许','xù':'续',
@@ -366,23 +366,23 @@ const PINYIN_HANZI_DICT = {
 // Bảng chữ Hán chuẩn (đơn âm, tránh chữ đa âm) theo đúng 4 thanh điệu [Thanh 1, Thanh 2, Thanh 3, Thanh 4]
 // Ký tự '-' nghĩa là thanh điệu đó không tồn tại trong tiếng Trung phổ thông
 const TONE_HANZI_TABLE = {
-  'a':'吖嗄--','o':'噢--哦','e':'婀鹅噁饿','ai':'哀癌矮爱','ei':'诶---','ao':'凹熬袄傲','ou':'欧-偶沤','an':'安-俺暗','en':'恩--摁','ang':'肮昂-盎','eng':'----','er':'-儿耳二',
+  'a':'啊---','o':'噢--哦','e':'婀鹅噁饿','ai':'哀癌矮爱','ei':'诶---','ao':'凹熬袄傲','ou':'欧-偶沤','an':'安-俺暗','en':'恩--摁','ang':'肮昂-盎','eng':'----','er':'-儿耳二',
   'ba':'八拔把爸','bo':'波博跛檗','bai':'掰白百拜','bei':'杯-北倍','bao':'包雹宝报','ban':'班-板半','ben':'奔-本笨','bang':'帮-绑棒','beng':'崩甭-蹦','bi':'逼鼻笔币','biao':'标-表鳔','bie':'憋别瘪-','bian':'边-贬变','bin':'宾--鬓','bing':'冰-饼病','bu':'逋-补步',
   'pa':'趴爬-怕','po':'坡婆叵破','pai':'拍牌-派','pei':'胚赔-配','pao':'抛袍跑炮','pou':'剖---','pan':'攀盘-判','pen':'喷盆--','pang':'乓旁-胖','peng':'烹朋捧碰','pi':'批皮匹屁','piao':'飘瓢瞟票','pie':'氕-苤-','pian':'偏骈-骗','pin':'拼贫品聘','ping':'乒平--','pu':'扑葡普瀑',
   'ma':'妈麻马骂','mo':'摸膜-墨','me':'----','mai':'-埋买卖','mei':'-梅美妹','mao':'猫毛卯帽','mou':'-谋某-','man':'-蛮满慢','men':'-门-焖','mang':'-忙莽-','meng':'-盟猛梦','mi':'眯迷米密','miao':'喵苗秒妙','mie':'咩--灭','miu':'---谬','mian':'-棉免面','min':'-民敏-','ming':'-明茗命','mu':'--母木',
   'fa':'发罚法珐','fo':'-佛--','fei':'飞肥匪费','fou':'--否-','fan':'翻烦反饭','fen':'分坟粉奋','fang':'方房访放','feng':'风逢讽凤','fu':'夫福府父',
   'da':'搭达打大','de':'-德--','dai':'呆-歹代','dei':'----','dao':'刀-岛到','dou':'兜-抖豆','dan':'单-胆蛋','den':'---扽','dang':'当-挡荡','deng':'灯-等凳','dong':'东-懂动','di':'低敌底弟','dia':'--嗲-','diao':'雕--掉','die':'爹叠--','diu':'丢---','dian':'颠-点电','ding':'丁-顶定','du':'督读堵度','duo':'多夺朵剁','dui':'堆--对','duan':'端-短段','dun':'吨-盹盾',
-  'ta':'他-塔踏','te':'---特','tai':'胎台-太','tao':'涛逃讨套','tou':'偷头-透','tan':'滩谈坦炭','tang':'汤糖躺烫','teng':'-疼--','tong':'通同桶痛','ti':'梯题体替','tiao':'恌条窕跳','tie':'贴-铁-','tian':'天田舔-','ting':'听停挺-','tu':'突图土兔','tuo':'拖驼妥拓','tui':'推颓腿退','tuan':'湍团--','tun':'吞屯--',
+  'ta':'他-塔踏','te':'---特','tai':'胎台-太','tao':'涛逃讨套','tou':'偷头-透','tan':'滩谈坦炭','tang':'汤糖躺烫','teng':'-疼--','tong':'通同桶痛','ti':'梯题体替','tiao':'挑条窕跳','tie':'贴-铁-','tian':'天田舔-','ting':'听停挺-','tu':'突图土兔','tuo':'拖驼妥拓','tui':'推颓腿退','tuan':'湍团--','tun':'吞屯--',
   'na':'-拿哪那','ne':'---讷','nai':'--奶耐','nei':'--馁内','nao':'-挠脑闹','nou':'---耨','nan':'-南腩-','nen':'---嫩','nang':'-囊攮-','neng':'-能--','nong':'-农-弄','ni':'妮泥你逆','niao':'--鸟尿','nie':'捏--镊','niu':'妞牛扭-','nian':'蔫年碾念','nin':'-您--','niang':'-娘-酿','ning':'-宁-泞','nu':'-奴努怒','nuo':'-挪-诺','nuan':'--暖-','nv':'--女-','nve':'---虐',
   'la':'拉-喇辣','le':'---乐','lai':'-来-赖','lei':'-雷垒类','lao':'捞劳老涝','lou':'-楼篓漏','lan':'-蓝懒烂','lang':'-狼朗浪','leng':'-棱冷愣','long':'-龙拢-','li':'哩梨李力','lia':'--俩-','liao':'-聊-料','lie':'---列','liu':'溜刘柳六','lian':'-连脸练','lin':'-林凛吝','liang':'-凉两亮','ling':'-零岭令','lu':'撸卢鲁路','luo':'啰罗裸落','luan':'-峦卵乱','lun':'抡轮-论','lv':'-驴旅绿','lve':'---略',
   'ga':'嘎--尬','ge':'哥格葛个','gai':'该-改盖','gei':'--给-','gao':'高-搞告','gou':'沟-狗够','gan':'肝-感赣','gen':'根--亘','gang':'钢-港杠','geng':'耕-梗更','gong':'工-巩共','gu':'姑-古故','gua':'瓜-寡挂','guo':'锅国果过','guai':'乖-拐怪','gui':'归-鬼贵','guan':'关-管贯','gun':'--滚棍','guang':'光-广逛',
   'ka':'咖-卡-','ke':'科咳可客','kai':'开-凯慨','kei':'----','kao':'--考靠','kou':'抠-口扣','kan':'刊-砍看','ken':'--肯-','kang':'康扛-抗','keng':'坑---','kong':'空-孔控','ku':'哭-苦库','kua':'夸-垮跨','kuo':'---阔','kuai':'---快','kui':'亏葵傀愧','kuan':'宽-款-','kun':'昆-捆困','kuang':'框狂-矿',
-  'ha':'哈蛤--','he':'喝河-贺','hai':'嗨孩海害','hei':'黑---','hao':'蒿毫好号','hou':'齁猴吼后','han':'酣寒喊汉','hen':'-痕很恨','hang':'-航--','heng':'哼恒--','hong':'轰红--','hu':'呼湖虎户','hua':'花华-画','huo':'豁活火货','huai':'-怀-坏','hui':'灰回毁会','huan':'欢环缓换','hun':'婚魂-混','huang':'荒黄谎晃',
-  'ji':'鸡急几记','jia':'家颊甲价','jiao':'交嚼脚叫','jie':'街节姐借','jiu':'究-九就','jian':'尖-简见','jin':'金-紧进','jiang':'江-讲酱','jing':'京-井静','jiong':'--窘-','ju':'居局举句','jue':'撅绝--','juan':'捐-卷倦','jun':'军--俊',
+  'ha':'哈---','he':'喝河-贺','hai':'嗨孩海害','hei':'黑---','hao':'蒿毫好浩','hou':'齁猴吼后','han':'酣寒喊汉','hen':'-痕很恨','hang':'-航--','heng':'哼恒--','hong':'轰红--','hu':'呼湖虎户','hua':'花华-画','huo':'豁活火货','huai':'-怀-坏','hui':'灰回毁会','huan':'欢环缓换','hun':'婚魂-混','huang':'荒黄谎晃',
+  'ji':'鸡急几记','jia':'家颊甲价','jiao':'交-脚叫','jie':'街节姐借','jiu':'究-九就','jian':'尖-简见','jin':'金-紧进','jiang':'江-讲酱','jing':'京-井静','jiong':'--窘-','ju':'居局举句','jue':'撅绝--','juan':'捐-卷倦','jun':'军--俊',
   'qi':'七奇起气','qia':'掐--洽','qiao':'敲桥巧俏','qie':'切茄且窃','qiu':'秋球糗-','qian':'千钱浅欠','qin':'亲琴寝沁','qiang':'枪墙抢呛','qing':'清晴请庆','qiong':'-穷--','qu':'区渠取去','que':'缺瘸-确','quan':'圈全犬劝','qun':'-群--',
   'xi':'西习洗戏','xia':'瞎峡-下','xiao':'消-小笑','xie':'些鞋写谢','xiu':'休-朽袖','xian':'先闲显现','xin':'心--信','xiang':'香祥想象','xing':'星刑醒姓','xiong':'胸雄--','xu':'需徐许续','xue':'靴学雪血','xuan':'宣玄选炫','xun':'熏寻-训',
   'za':'匝杂--','ze':'-则-仄','zi':'资-紫字','zai':'灾-宰在','zei':'-贼--','zao':'糟凿早造','zou':'邹-走奏','zan':'簪咱-赞','zen':'--怎-','zang':'赃--葬','zeng':'增--赠','zong':'宗-总纵','zu':'租足组-','zuo':'-昨左坐','zui':'--嘴最','zuan':'钻-纂-','zun':'尊---',
-  'ca':'擦---','ce':'---测','ci':'疵词此次','cai':'猜才彩菜','cao':'操曹草-','cou':'---凑','can':'餐残惨灿','cen':'-岑--','cang':'仓藏--','ceng':'噌层-蹭','cong':'聪从--','cu':'粗--醋','cuo':'搓痤-错','cui':'催-璀脆','cuan':'蹿攒-窜','cun':'村存-寸',
+  'ca':'擦---','ce':'---测','ci':'疵词此次','cai':'猜才彩菜','cao':'操曹草-','cou':'---凑','can':'餐残惨灿','cen':'-岑--','cang':'仓藏--','ceng':'噌层-蹭','cong':'聪从--','cu':'粗--醋','cuo':'搓痤-错','cui':'催-璀脆','cuan':'蹿--窜','cun':'村存-寸',
   'sa':'撒-洒萨','se':'---色','si':'思-死四','sai':'腮--赛','sao':'骚-扫臊','sou':'搜-叟嗽','san':'三-伞散','sen':'森---','sang':'桑-嗓丧','seng':'僧---','song':'松-耸送','su':'苏俗-素','suo':'缩-所-','sui':'虽随髓岁','suan':'酸--算','sun':'孙-损-',
   'zha':'渣闸眨炸','zhe':'遮哲者这','zhi':'知直纸制','zhai':'摘宅窄债','zhao':'招-找照','zhou':'周轴肘皱','zhan':'沾-展站','zhen':'真-枕镇','zhang':'张-掌丈','zheng':'争-整正','zhong':'中-肿众','zhu':'猪竹主住','zhua':'抓-爪-','zhuo':'桌卓--','zhuai':'拽---','zhui':'追--坠','zhuan':'专-转赚','zhun':'谆-准-','zhuang':'装--壮',
   'cha':'插茶-岔','che':'车-扯彻','chi':'吃池尺赤','chai':'拆柴--','chao':'超潮炒-','chou':'抽仇丑臭','chan':'搀蝉产颤','chen':'嗔陈-衬','chang':'昌常厂唱','cheng':'撑成逞秤','chong':'冲崇宠铳','chu':'出除楚处','chua':'欻---','chuo':'戳--辍','chuai':'--揣踹','chui':'吹垂--','chuan':'穿船喘串','chun':'春纯蠢-','chuang':'窗床闯创',
@@ -455,7 +455,6 @@ const SYLLABLE_HOMOPHONES = {
 };
 
 // Xây dựng bảng tra cứu ngược: Chữ Hán -> Danh sách Pinyin gốc (phục vụ chấm đồng âm STT)
-// Tối ưu hiệu năng: khởi tạo lười (lazy-init) khi cần hoặc lúc trình duyệt rảnh
 const HANZI_TO_PINYIN = {};
 let reverseHanziMapBuilt = false;
 
