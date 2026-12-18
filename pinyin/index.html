@@ -5,8 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Pinyin Master Pro - Học Phát Âm Tiếng Trung Chuẩn</title>
 
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Favicon SVG nội tuyến (tránh lỗi 404 favicon.ico) -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23fa5252'/><text y='.88em' x='50%' text-anchor='middle' font-size='62' fill='white' font-family='sans-serif' font-weight='bold'>拼</text></svg>" />
+
+  <!-- Tailwind CSS v4 Browser CDN qua unpkg.com (tương thích CSP trên domain) -->
+  <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
 
   <!-- Google Fonts: Nunito (Rounded), Noto Sans SC, Material Symbols Rounded -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -14,32 +17,38 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0" rel="stylesheet" />
 
-  <!-- Cấu hình màu sắc & font mở rộng cho Tailwind -->
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Nunito"', 'sans-serif'],
-            chinese: ['"Noto Sans SC"', 'sans-serif'],
-          },
-          colors: {
-            coral: {
-              50: '#fff5f5', 100: '#ffe3e3', 200: '#ffc9c9',
-              500: '#ff6b6b', 600: '#fa5252', 700: '#e03131', 800: '#c92a2a'
-            },
-            jade: {
-              50: '#e6fcf5', 100: '#c3fae8', 200: '#96f2d7',
-              500: '#20c997', 600: '#12b886', 700: '#0ca678', 800: '#099268'
-            },
-            amberTone: {
-              50: '#fff9db', 100: '#fff3bf', 400: '#fcc419', 500: '#fab005', 600: '#f59f00'
-            }
-          }
-        }
-      }
-    };
-  </script>
+  <!-- Cấu hình màu sắc & font mở rộng cho Tailwind v4 -->
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "Nunito", sans-serif;
+      --font-chinese: "Noto Sans SC", sans-serif;
+      --color-coral-50: #fff5f5;
+      --color-coral-100: #ffe3e3;
+      --color-coral-200: #ffc9c9;
+      --color-coral-300: #ffa8a8;
+      --color-coral-400: #ff8787;
+      --color-coral-500: #ff6b6b;
+      --color-coral-600: #fa5252;
+      --color-coral-700: #e03131;
+      --color-coral-800: #c92a2a;
+      --color-coral-900: #a61e1e;
+      --color-jade-50: #e6fcf5;
+      --color-jade-100: #c3fae8;
+      --color-jade-200: #96f2d7;
+      --color-jade-300: #63e6be;
+      --color-jade-400: #38d9a9;
+      --color-jade-500: #20c997;
+      --color-jade-600: #12b886;
+      --color-jade-700: #0ca678;
+      --color-jade-800: #099268;
+      --color-jade-900: #087f5b;
+      --color-amberTone-50: #fff9db;
+      --color-amberTone-100: #fff3bf;
+      --color-amberTone-400: #fcc419;
+      --color-amberTone-500: #fab005;
+      --color-amberTone-600: #f59f00;
+    }
+  </style>
 
   <!-- CSS tùy chỉnh -->
   <link rel="stylesheet" href="style.css" />
