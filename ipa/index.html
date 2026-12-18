@@ -1,0 +1,3219 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>American Accent IPA — Lộ trình phát âm chuẩn giọng Mỹ</title>
+
+<!-- Google Fonts: Be Vietnam Pro, Noto Sans (IPA Unicode), Material Symbols Rounded Filled -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..700,1,0" rel="stylesheet">
+
+<style>
+  :root {
+    --bg-page: #f6f8fb;
+    --bg-card: #ffffff;
+    --bg-subtle: #f1f5f9;
+    --bg-soft-red: #fff5f5;
+    --bg-soft-green: #ecfdf5;
+    --bg-soft-yellow: #fefce8;
+    --bg-soft-blue: #eff6ff;
+    --bg-soft-purple: #f5f3ff;
+
+    --brand: #e14949;
+    --brand-hover: #c93838;
+    --brand-soft: #fef2f2;
+
+    --teal: #10b981;
+    --teal-hover: #059669;
+    --teal-soft: #d1fae5;
+    --teal-text: #065f46;
+
+    --amber: #f59e0b;
+    --amber-soft: #fef3c7;
+    --amber-text: #92400e;
+
+    --blue: #2563eb;
+    --blue-soft: #dbeafe;
+    --blue-text: #1e40af;
+
+    --purple: #7c3aed;
+    --purple-soft: #ede9fe;
+
+    --text-main: #1e293b;
+    --text-sub: #475569;
+    --text-muted: #64748b;
+
+    --border: #e2e8f0;
+    --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
+    --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.07);
+
+    --radius-xl: 22px;
+    --radius-lg: 16px;
+    --radius-md: 12px;
+    --radius-pill: 9999px;
+    --safe-bottom: env(safe-area-inset-bottom, 10px);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--bg-page);
+    color: var(--text-main);
+    line-height: 1.6;
+    min-height: 100vh;
+    padding-bottom: calc(84px + var(--safe-bottom));
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Font chuyên dụng cho ký tự IPA chuẩn Unicode */
+  .ipa-font {
+    font-family: 'Noto Sans', 'Charis SIL', 'Gentium Plus', 'Segoe UI', 'Lucida Sans Unicode', 'Arial Unicode MS', sans-serif !important;
+    letter-spacing: 0.015em;
+  }
+
+  /* Google Material Symbols Rounded Filled */
+  .msr {
+    font-family: 'Material Symbols Rounded';
+    font-weight: normal;
+    font-style: normal;
+    font-size: 20px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    user-select: none;
+    font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+  }
+  .msr-sm { font-size: 17px; }
+  .msr-xs { font-size: 15px; }
+  .msr-lg { font-size: 24px; }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+
+  /* ================= HEADER GỌN GÀNG ================= */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+  }
+
+  .header-inner {
+    max-width: 1160px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .brand-logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #ef4444, #e14949);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 14px;
+    box-shadow: 0 3px 10px rgba(225, 73, 73, 0.25);
+  }
+
+  .brand-name {
+    font-size: 16.5px;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: -0.02em;
+  }
+
+  /* Desktop Top Nav: Lộ trình, Luyện phát âm, Luyện tai */
+  .desktop-nav {
+    display: none;
+    align-items: center;
+    gap: 6px;
+  }
+  @media (min-width: 820px) { .desktop-nav { display: flex; } }
+
+  .top-nav-btn {
+    padding: 9px 16px;
+    border-radius: var(--radius-pill);
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: all 0.18s;
+  }
+  .top-nav-btn:hover { background: var(--bg-subtle); color: var(--text-main); }
+  .top-nav-btn.active { background: var(--brand-soft); color: var(--brand); font-weight: 700; }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .pill-stat {
+    background: var(--amber-soft);
+    color: var(--amber-text);
+    padding: 6px 12px;
+    border-radius: var(--radius-pill);
+    font-size: 12.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .pill-stat .msr { color: var(--amber); font-size: 17px; }
+
+  .pill-speed {
+    background: var(--teal-soft);
+    color: var(--teal-text);
+    border: none;
+    padding: 6px 11px;
+    border-radius: var(--radius-pill);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .icon-circle-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+    color: var(--text-sub);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .icon-circle-btn:hover { background: #e2e8f0; color: var(--text-main); }
+
+  /* ================= CONTAINER ================= */
+  .container {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 16px 14px 28px;
+  }
+
+  /* ================= THANH CHỌN 7 CHƯƠNG CÂN ĐỐI & TINH GỌN ================= */
+  .chapter-bar-shell {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    padding: 8px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .chapter-nav {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    padding: 2px;
+  }
+  .chapter-nav::-webkit-scrollbar { display: none; }
+
+  .chap-pill {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+    padding: 9px 14px;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-sub);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: all 0.18s ease;
+  }
+
+  .chap-pill:hover {
+    background: var(--bg-subtle);
+    color: var(--text-main);
+  }
+
+  .chap-pill.active {
+    background: var(--brand);
+    color: #ffffff;
+    font-weight: 700;
+    box-shadow: 0 3px 10px rgba(225, 73, 73, 0.22);
+  }
+
+  .chap-num {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--bg-subtle);
+    color: var(--text-sub);
+    font-size: 11px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .chap-pill.active .chap-num {
+    background: rgba(255, 255, 255, 0.24);
+    color: #ffffff;
+  }
+
+  /* Trên màn hình rộng: 7 thẻ chia đều cân đối 1 hàng duy nhất */
+  @media (min-width: 1020px) {
+    .chapter-nav {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      overflow-x: visible;
+    }
+    .chap-pill {
+      padding: 10px 8px;
+      font-size: 12.5px;
+      border-radius: 14px;
+      flex-direction: column;
+      gap: 4px;
+      white-space: normal;
+      text-align: center;
+      line-height: 1.25;
+    }
+    .chap-num { display: none; }
+  }
+
+  /* ================= CARDS ================= */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    padding: 18px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 16px;
+  }
+
+  .banner-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .step-badge {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--amber-soft);
+    color: var(--amber-text);
+    font-weight: 800;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .banner-header h2 {
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--text-main);
+    margin-bottom: 3px;
+  }
+
+  .banner-header p {
+    font-size: 13.5px;
+    color: var(--text-sub);
+  }
+
+  /* IPA Grid */
+  .ipa-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  @media (min-width: 640px) {
+    .ipa-grid {
+      grid-template-columns: repeat(auto-fill, minmax(114px, 1fr));
+      gap: 11px;
+    }
+  }
+
+  .ipa-card {
+    background: var(--bg-card);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 12px 6px 10px;
+    text-align: center;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.12s, border-color 0.16s, box-shadow 0.16s;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ipa-card:active { transform: scale(0.96); }
+  .ipa-card.selected {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+    box-shadow: 0 0 0 2px rgba(225, 73, 73, 0.16);
+  }
+
+  .ipa-symbol {
+    font-size: 23px;
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.25;
+  }
+
+  .ipa-word {
+    font-size: 12.5px;
+    color: var(--brand);
+    font-weight: 700;
+    margin-top: 2px;
+  }
+
+  /* Tỷ lệ phát âm đúng / tổng số lần trên thẻ âm */
+  .ratio-badge {
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-subtle);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .ratio-badge.high { background: var(--teal-soft); color: var(--teal-text); }
+  .ratio-badge.mid { background: var(--amber-soft); color: var(--amber-text); }
+  .ratio-badge.low { background: var(--brand-soft); color: var(--brand); }
+
+  /* Detail Panel */
+  .detail-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  @media (min-width: 860px) {
+    .detail-layout {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+  }
+
+  .sound-hero {
+    background: var(--bg-soft-red);
+    border: 1px solid #fecaca;
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+
+  .sound-hero-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .big-symbol-box {
+    min-width: 68px;
+    height: 68px;
+    padding: 0 12px;
+    border-radius: 18px;
+    background: #ffffff;
+    border: 1.5px solid #fca5a5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--brand);
+  }
+
+  .hero-word { font-size: 21px; font-weight: 800; color: var(--text-main); line-height: 1.2; }
+  .hero-ipa { font-size: 14.5px; color: var(--text-sub); margin-top: 2px; }
+  .hero-tag {
+    display: inline-block;
+    margin-top: 5px;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    background: #ffffff;
+    color: var(--brand);
+    border: 1px solid #fecaca;
+  }
+
+  /* Hộp thống kê Đúng / Tổng lần (không gắn mác "Đã thuộc") */
+  .stats-status-box {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 11px 14px;
+    min-width: 225px;
+    flex: 1;
+    max-width: 330px;
+  }
+
+  .stats-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+
+  .progress-bar-bg {
+    width: 100%;
+    height: 8px;
+    border-radius: var(--radius-pill);
+    background: #e2e8f0;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(90deg, #10b981, #34d399);
+    transition: width 0.3s ease;
+  }
+
+  .section-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .anatomy-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  @media (min-width: 540px) { .anatomy-grid { grid-template-columns: 1fr 1fr; } }
+
+  .anatomy-box {
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+  }
+  .anatomy-box.lips { background: var(--bg-soft-red); border-color: #fee2e2; }
+  .anatomy-box.tongue { background: var(--bg-soft-green); border-color: #d1fae5; }
+  .anatomy-box.jaw { background: var(--bg-soft-yellow); border-color: #fef08a; }
+  .anatomy-box.air { background: var(--bg-soft-blue); border-color: #dbeafe; }
+
+  .anatomy-head {
+    font-size: 12.5px;
+    font-weight: 800;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-main);
+  }
+  .anatomy-body { font-size: 13.5px; color: var(--text-sub); line-height: 1.5; }
+
+  .vn-tip {
+    background: var(--bg-soft-yellow);
+    border: 1px solid #fde047;
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    font-size: 13.5px;
+    color: #713f12;
+    margin-bottom: 14px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .vn-tip .msr { color: #d97706; margin-top: 2px; }
+
+  .contrast-box {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 13px;
+  }
+
+  .pair-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  @media (min-width: 520px) { .pair-grid { grid-template-columns: 1fr 1fr; } }
+
+  .pair-btn {
+    min-height: 44px;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 12px;
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    text-align: left;
+  }
+  .pair-btn:hover { border-color: var(--teal); }
+  .pair-btn .msr { color: var(--teal); }
+
+  /* Practice Panel */
+  .practice-panel {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .word-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+
+  .word-chip {
+    min-height: 38px;
+    padding: 6px 12px;
+    border-radius: var(--radius-pill);
+    background: #ffffff;
+    border: 1.5px solid var(--border);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.14s;
+  }
+  .word-chip:hover { border-color: var(--teal); }
+  .word-chip.active { background: var(--teal-soft); border-color: var(--teal); color: var(--teal-text); }
+  .word-chip .ipa-mini { color: var(--text-muted); font-size: 12px; }
+  .word-chip.active .ipa-mini { color: var(--teal-text); }
+
+  .active-target-card {
+    background: #ffffff;
+    border: 1.5px solid var(--border);
+    border-radius: 16px;
+    padding: 15px;
+  }
+
+  .target-label { font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 4px; }
+  .target-phrase { font-size: 18px; font-weight: 800; color: var(--text-main); line-height: 1.4; }
+  .target-ipa { font-size: 14.5px; color: var(--teal-text); margin-top: 4px; font-weight: 600; }
+
+  .btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .btn-row .btn-mic { grid-column: 1 / -1; }
+  @media (min-width: 520px) {
+    .btn-row { grid-template-columns: 1fr 1fr 1.25fr; }
+    .btn-row .btn-mic { grid-column: auto; }
+  }
+
+  .btn {
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: var(--radius-pill);
+    border: none;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: transform 0.1s, background 0.15s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-teal { background: var(--teal); color: #ffffff; }
+  .btn-teal:hover { background: var(--teal-hover); }
+  .btn-light { background: var(--bg-subtle); color: var(--text-main); border: 1px solid var(--border); }
+  .btn-light:hover { background: #e2e8f0; }
+  .btn-mic { background: var(--brand); color: #ffffff; box-shadow: 0 3px 10px rgba(225, 73, 73, 0.25); }
+  .btn-mic:hover { background: var(--brand-hover); }
+  .btn-mic.recording { animation: pulse-red 1.2s infinite; }
+
+  @keyframes pulse-red {
+    0% { box-shadow: 0 0 0 0 rgba(225, 73, 73, 0.55); }
+    70% { box-shadow: 0 0 0 12px rgba(225, 73, 73, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(225, 73, 73, 0); }
+  }
+
+  /* Feedback Box */
+  .feedback-box {
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-size: 13.5px;
+    display: none;
+    line-height: 1.5;
+  }
+  .feedback-box.good { background: var(--bg-soft-green); border: 1px solid #6ee7b7; color: #065f46; }
+  .feedback-box.warn { background: var(--bg-soft-yellow); border: 1px solid #fde047; color: #854d0e; }
+  .feedback-box.err { background: var(--bg-soft-red); border: 1px solid #fca5a5; color: #991b1b; }
+
+  .word-eval-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .eval-word { padding: 3px 10px; border-radius: var(--radius-pill); font-size: 12.5px; font-weight: 700; }
+  .eval-word.ok { background: #d1fae5; color: #065f46; }
+  .eval-word.miss { background: #fee2e2; color: #991b1b; text-decoration: underline wavy; }
+
+  /* ================= RULE CARDS ================= */
+  .rule-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    padding: 18px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .rule-badge-title { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+  .rule-tag-pill {
+    padding: 4px 12px;
+    border-radius: var(--radius-pill);
+    font-size: 12.5px;
+    font-weight: 800;
+    background: var(--brand-soft);
+    color: var(--brand);
+  }
+  .rule-card h3 { font-size: 16px; font-weight: 800; color: var(--text-main); }
+  .rule-desc { font-size: 14px; color: var(--text-sub); margin-bottom: 14px; }
+
+  .rule-ex-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  @media (min-width: 680px) { .rule-ex-grid { grid-template-columns: 1fr 1fr; } }
+
+  .rule-ex-item {
+    background: var(--bg-page);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .rule-ex-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .rule-ex-word { font-size: 15.5px; font-weight: 800; color: var(--text-main); line-height: 1.4; }
+  .rule-ex-ipa { font-size: 14px; color: var(--teal-text); font-weight: 600; margin-top: 3px; line-height: 1.45; }
+  .rule-ex-note { font-size: 12.5px; color: var(--text-muted); margin-top: 4px; }
+
+  .intonation-arrow {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: var(--radius-pill);
+    font-size: 12px;
+    font-weight: 800;
+    margin-left: 4px;
+  }
+  .arrow-up { background: var(--blue-soft); color: var(--blue-text); }
+  .arrow-down { background: var(--amber-soft); color: var(--amber-text); }
+  .link-mark { color: var(--brand); font-weight: 800; }
+
+  .mini-btn-group { display: flex; gap: 6px; flex-shrink: 0; }
+  .mini-icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: #ffffff;
+    color: var(--teal);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+  .mini-icon-btn:active { transform: scale(0.92); }
+  .mini-icon-btn.mic { color: var(--brand); border-color: #fecaca; background: var(--brand-soft); }
+
+  /* ================= TAB LUYỆN PHÁT ÂM (CÂU MẪU & TỰ DO) ================= */
+  .subtab-bar {
+    display: inline-flex;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    padding: 5px;
+    border-radius: var(--radius-pill);
+    gap: 6px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .subtab-btn {
+    padding: 9px 18px;
+    border-radius: var(--radius-pill);
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.16s;
+  }
+  .subtab-btn.active { background: var(--brand); color: #ffffff; }
+
+  .sample-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 15px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow-sm);
+  }
+  .sample-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .sample-sentence { font-size: 16.5px; font-weight: 800; color: var(--text-main); line-height: 1.4; }
+  .sample-ipa { font-size: 14.5px; color: var(--teal-text); font-weight: 600; margin-top: 4px; }
+  .sample-guide { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .guide-tag {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .guide-tag.tone { background: var(--blue-soft); color: var(--blue-text); }
+  .guide-tag.link { background: var(--brand-soft); color: var(--brand); }
+  .guide-tag.focus { background: var(--amber-soft); color: var(--amber-text); }
+
+  .studio-textarea {
+    width: 100%;
+    background: var(--bg-page);
+    border: 1.5px solid var(--border);
+    border-radius: 16px;
+    padding: 14px;
+    font-family: inherit;
+    font-size: 16px;
+    color: var(--text-main);
+    resize: vertical;
+    min-height: 84px;
+    margin-bottom: 12px;
+  }
+  .studio-textarea:focus { outline: none; border-color: var(--teal); background: #ffffff; }
+
+  .analyzer-box {
+    background: var(--bg-page);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 15px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .analyzer-ipa-line {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 16.5px;
+    font-weight: 600;
+    color: var(--teal-text);
+    line-height: 1.65;
+  }
+
+  .analyzer-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  @media (min-width: 680px) { .analyzer-grid { grid-template-columns: 1fr 1fr; } }
+
+  .analyzer-card {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 13.5px;
+    color: var(--text-sub);
+  }
+  .analyzer-card h4 {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--text-main);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .analyzer-list { list-style: none; display: flex; flex-direction: column; gap: 5px; }
+  .analyzer-list li { padding-left: 10px; border-left: 3px solid var(--teal); }
+
+  /* ================= LUYỆN TAI NÂNG CAO (ĐA CHẾ ĐỘ) ================= */
+  .quiz-box { text-align: center; padding: 24px 16px; }
+  .quiz-cat-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--purple-soft);
+    color: var(--purple);
+    font-size: 12px;
+    font-weight: 800;
+    margin-bottom: 10px;
+  }
+  .quiz-prompt {
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--text-main);
+    margin-bottom: 14px;
+  }
+  .quiz-options {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    max-width: 560px;
+    margin: 18px auto;
+  }
+  @media (min-width: 500px) { .quiz-options { grid-template-columns: 1fr 1fr; } }
+
+  .quiz-opt {
+    min-height: 54px;
+    padding: 13px 14px;
+    border-radius: 16px;
+    background: var(--bg-page);
+    border: 1.5px solid var(--border);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .quiz-opt:hover { border-color: var(--teal); }
+  .quiz-opt.correct { background: var(--bg-soft-green); border-color: var(--teal); color: var(--teal-text); }
+  .quiz-opt.wrong { background: var(--bg-soft-red); border-color: var(--brand); color: var(--brand); }
+
+  /* ================= MOBILE BOTTOM BAR ================= */
+  .bottom-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-around;
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
+    z-index: 50;
+  }
+  @media (min-width: 820px) {
+    .bottom-bar { display: none; }
+    body { padding-bottom: 32px; }
+  }
+
+  .nav-tab {
+    flex: 1;
+    max-width: 150px;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    padding: 6px 4px;
+    border-radius: 14px;
+    min-height: 50px;
+  }
+  .nav-tab.active { color: var(--brand); background: var(--brand-soft); }
+
+  /* ================= MODAL ================= */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(4px);
+    z-index: 80;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-box {
+    background: #ffffff;
+    border-radius: var(--radius-xl);
+    max-width: 540px;
+    width: 100%;
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: 22px;
+    box-shadow: var(--shadow-md);
+  }
+  .modal-box h2 { font-size: 18px; color: var(--brand); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .modal-box h4 { font-size: 14.5px; color: var(--text-main); margin: 12px 0 4px; }
+  .modal-box p { font-size: 13.5px; color: var(--text-sub); margin-bottom: 8px; }
+  .voice-select {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border);
+    font-family: inherit;
+    font-size: 14px;
+    margin: 8px 0 12px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-logo ipa-font">IPA</div>
+      <div class="brand-name">American Accent IPA</div>
+    </div>
+
+    <nav class="desktop-nav" aria-label="Điều hướng chính">
+      <button class="top-nav-btn active" id="dtab-roadmap" onclick="switchView('roadmap')">
+        <span class="msr msr-sm">school</span> Lộ trình
+      </button>
+      <button class="top-nav-btn" id="dtab-practice" onclick="switchView('practice')">
+        <span class="msr msr-sm">record_voice_over</span> Luyện phát âm
+      </button>
+      <button class="top-nav-btn" id="dtab-drill" onclick="switchView('drill')">
+        <span class="msr msr-sm">hearing</span> Luyện tai
+      </button>
+    </nav>
+
+    <div class="header-right">
+      <div class="pill-stat" title="Số lần phát âm đúng / Tổng số lần phát âm">
+        <span class="msr">verified</span> <span id="totalRatioLabel">0/0</span>
+      </div>
+      <button class="pill-speed" onclick="cycleSpeed()" title="Đổi tốc độ đọc mẫu">
+        <span class="msr msr-sm">speed</span> <span id="speedLabel">0.95x</span>
+      </button>
+      <button class="icon-circle-btn" onclick="openGuide()" aria-label="Hướng dẫn" title="Hướng dẫn & Chọn giọng đọc">
+        <span class="msr">help</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <!-- ================= VIEW 1: LỘ TRÌNH ================= -->
+  <section id="view-roadmap">
+    <div class="chapter-bar-shell">
+      <div class="chapter-nav" id="chapterNav"></div>
+    </div>
+    <div class="card" id="chapterBanner"></div>
+    <div id="chapterContent"></div>
+  </section>
+
+  <!-- ================= VIEW 2: LUYỆN PHÁT ÂM ================= -->
+  <section id="view-practice" style="display:none;">
+    <div class="subtab-bar">
+      <button class="subtab-btn active" id="subtab-samples" onclick="switchPracticeSubtab('samples')">
+        <span class="msr msr-sm">library_books</span> Câu mẫu theo lộ trình
+      </button>
+      <button class="subtab-btn" id="subtab-free" onclick="switchPracticeSubtab('free')">
+        <span class="msr msr-sm">edit_note</span> Luyện tự do
+      </button>
+    </div>
+
+    <!-- SUBTAB 2A: CÂU MẪU -->
+    <div id="practice-samples-view">
+      <div class="card">
+        <div class="banner-header">
+          <div class="step-badge"><span class="msr msr-sm">record_voice_over</span></div>
+          <div>
+            <h2>Kho Câu Mẫu Luyện Phát Âm</h2>
+            <p>Đầy đủ phiên âm IPA cả câu, mũi tên lên/xuống giọng (↗ ↘) và ký hiệu nối âm (‿) chia theo đủ 7 chương lộ trình.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="chapter-bar-shell">
+        <div class="chapter-nav" id="sampleCategoryNav"></div>
+      </div>
+
+      <div id="sampleSentencesList"></div>
+    </div>
+
+    <!-- SUBTAB 2B: LUYỆN TỰ DO -->
+    <div id="practice-free-view" style="display:none;">
+      <div class="card">
+        <div class="banner-header">
+          <div class="step-badge"><span class="msr msr-sm">auto_fix_high</span></div>
+          <div>
+            <h2>Luyện Phát Âm Tự Do — Phân tích IPA, Ngữ điệu & Nối âm</h2>
+            <p>Nhập từ, cụm từ hoặc câu tiếng Anh bất kỳ để xem phiên âm IPA giọng Mỹ chuẩn, hướng dẫn lên/xuống giọng và điểm nối âm trước khi bấm Micro kiểm tra.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><span class="msr msr-sm">keyboard</span> 1. Nhập từ, cụm từ hoặc câu tiếng Anh</div>
+        <textarea id="customPhraseInput" class="studio-textarea" oninput="analyzeFreeText()" placeholder="Ví dụ: What is your name?">What is your name?</textarea>
+        <div class="word-chips" id="freeQuickExamples" style="margin-bottom:14px;"></div>
+
+        <div class="section-title"><span class="msr msr-sm">analytics</span> 2. Phiên âm IPA, Ngữ điệu & Hướng dẫn nối âm</div>
+        <div class="analyzer-box" id="freeAnalyzerOutput"></div>
+
+        <div class="btn-row">
+          <button class="btn btn-teal" onclick="speakCustom(currentSpeed)">
+            <span class="msr">volume_up</span> Nghe chuẩn
+          </button>
+          <button class="btn btn-light" onclick="speakCustom(0.65)">
+            <span class="msr">slow_motion_video</span> Nghe chậm
+          </button>
+          <button class="btn btn-mic" id="customMicBtn" onclick="checkCustomPronunciation()">
+            <span class="msr">mic</span> Đọc & So sánh
+          </button>
+        </div>
+
+        <div id="customFeedback" class="feedback-box" style="margin-top:14px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= VIEW 3: LUYỆN TAI ĐA CHỦ ĐỀ ================= -->
+  <section id="view-drill" style="display:none;">
+    <div class="card">
+      <div class="banner-header">
+        <div class="step-badge"><span class="msr msr-sm">hearing</span></div>
+        <div>
+          <h2>Luyện Tai Chuyên Sâu (Ear Training)</h2>
+          <p>Chọn chuyên đề bạn muốn luyện nghe bên dưới: Nguyên âm dễ nhầm, Phụ âm dễ nhầm, Đuôi -ED/-S, Trọng âm, Ngữ điệu hoặc Nối âm.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="chapter-bar-shell">
+      <div class="chapter-nav" id="drillCategoryNav"></div>
+    </div>
+
+    <div class="card quiz-box">
+      <div class="quiz-cat-badge" id="quizCatBadge"></div>
+      <div style="font-size:13.5px; color:var(--text-muted); margin-bottom:8px;">
+        Kết quả luyện nghe: <strong style="color:var(--teal); font-size:16px;" id="quizScore">0</strong> / <span id="quizTotal">0</span>
+      </div>
+      <div class="quiz-prompt" id="quizPrompt">Nghe mẫu và chọn đáp án đúng:</div>
+      <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+        <button class="btn btn-teal" style="min-width:155px;" onclick="playQuizAudio(currentSpeed)">
+          <span class="msr">volume_up</span> Nghe chuẩn
+        </button>
+        <button class="btn btn-light" style="min-width:145px;" onclick="playQuizAudio(0.65)">
+          <span class="msr">slow_motion_video</span> Nghe chậm
+        </button>
+      </div>
+      <div id="quizHint" style="font-size:13.5px; color:var(--brand); font-weight:600; min-height:24px; max-width:560px; margin:0 auto;"></div>
+      <div class="quiz-options" id="quizOptions"></div>
+      <button class="btn btn-light" style="min-width:190px;" onclick="nextQuizQuestion()">
+        Câu tiếp theo <span class="msr msr-sm">arrow_forward</span>
+      </button>
+    </div>
+  </section>
+</main>
+
+<!-- Mobile Bottom Navigation -->
+<nav class="bottom-bar" aria-label="Điều hướng di động">
+  <button class="nav-tab active" id="mtab-roadmap" onclick="switchView('roadmap')">
+    <span class="msr">school</span>
+    <span>Lộ trình</span>
+  </button>
+  <button class="nav-tab" id="mtab-practice" onclick="switchView('practice')">
+    <span class="msr">record_voice_over</span>
+    <span>Luyện phát âm</span>
+  </button>
+  <button class="nav-tab" id="mtab-drill" onclick="switchView('drill')">
+    <span class="msr">hearing</span>
+    <span>Luyện tai</span>
+  </button>
+</nav>
+
+<!-- Guide & Voice Settings Modal -->
+<div class="modal-backdrop" id="guideModal" onclick="if(event.target===this) closeGuide()">
+  <div class="modal-box">
+    <h2><span class="msr">help</span> Hướng dẫn & Cài đặt giọng đọc</h2>
+    <p>Ứng dụng xây dựng theo giáo trình <strong>Mastering the American Accent (Lisa Mojsin, M.A.)</strong>.</p>
+    <h4>1. Thống kê Đúng / Tổng số lần phát âm</h4>
+    <p>Mỗi thẻ nguyên âm/phụ âm hiển thị trực tiếp tỷ lệ <strong>Số lần phát âm đúng / Tổng số lần đọc</strong> (ví dụ <code>8/10</code>) giúp bạn theo dõi độ ổn định thực tế của mình qua từng ngày luyện tập.</p>
+    <h4>2. Ký hiệu ngữ điệu & nối âm</h4>
+    <p>• <strong>↗</strong> : Lên giọng (câu hỏi Yes/No, trước dấu phẩy liệt kê).<br>
+       • <strong>↘</strong> : Xuống giọng (câu trần thuật, câu hỏi WH-).<br>
+       • <strong>‿</strong> : Nối âm liền mạch giữa 2 từ (ví dụ: <span class="ipa-font">/wʌt‿ɪz jʊɹ neɪm/</span>).</p>
+    <h4>3. Chọn giọng đọc Tiếng Anh Mỹ (en-US)</h4>
+    <select id="voiceSelect" class="voice-select" onchange="onVoiceChange()"></select>
+    <div style="display:flex; gap:8px; margin-top:6px;">
+      <button class="btn btn-light" style="flex:1;" onclick="speakText('What is your name? Welcome to American Accent IPA.', currentSpeed)">
+        <span class="msr">volume_up</span> Nghe thử
+      </button>
+      <button class="btn btn-teal" style="flex:1;" onclick="closeGuide()">
+        <span class="msr">check_circle</span> Đóng
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// 1. DỮ LIỆU LỘ TRÌNH 7 CHƯƠNG
+// ==========================================
+const CHAPTERS = [
+  {
+    id: 'ch1', num: 1, icon: 'graphic_eq',
+    title: 'Nguyên âm đơn',
+    fullTitle: 'Chương 1: 12 Nguyên âm đơn — Căng (Tense) vs. Chùng (Lax)',
+    desc: 'Phân biệt chính xác độ căng cơ môi/má và độ mở hàm. Luyện đọc qua Micro để theo dõi tỷ lệ phát âm đúng / tổng số lần.',
+    type: 'ipa',
+    items: [
+      {
+        sym: '/iː/', word: 'sheep', ipaWord: '/ʃiːp/', tag: 'Căng (Tense)',
+        anatomy: {
+          lips: 'Kéo căng hai khóe miệng sang hai bên như mỉm cười tươi; cảm nhận cơ má căng rõ.',
+          tongue: 'Thân lưỡi nâng cao sát vòm cứng phía trước; đầu lưỡi chạm mặt trong răng cửa dưới.',
+          jaw: 'Hàm mở rất hẹp, hai hàm răng gần khép nhưng không cắn chặt.',
+          air: 'Hữu thanh (cổ họng rung), luồng hơi đẩy đều và ngân nhẹ.'
+        },
+        vnTip: 'Đừng đọc như chữ "i" thả lỏng của tiếng Việt. Nếu khóe miệng không căng, người Mỹ sẽ nghe thành /ɪ/ (ship).',
+        words: [
+          { w: 'see', p: '/siː/' }, { w: 'eat', p: '/iːt/' }, { w: 'beach', p: '/biːtʃ/' }, { w: 'leave', p: '/liːv/' },
+          { w: 'green', p: '/ɡɹiːn/' }, { w: 'teach', p: '/tiːtʃ/' }, { w: 'piece', p: '/piːs/' }, { w: 'believe', p: '/bɪˈliːv/' }
+        ],
+        pairTitle: 'Đối chiếu Căng /iː/ vs. Chùng /ɪ/',
+        pairs: [
+          { w1: 'sheep /ʃiːp/', w2: 'ship /ʃɪp/' }, { w1: 'leave /liːv/', w2: 'live /lɪv/' },
+          { w1: 'seat /siːt/', w2: 'sit /sɪt/' }, { w1: 'cheap /tʃiːp/', w2: 'chip /tʃɪp/' }
+        ],
+        sentences: [
+          { t: 'Please leave the green sheet on the seat.', p: '/pliːz liːv ðə ɡɹiːn ʃiːt‿ɑːn ðə siːt ↘/' },
+          { t: 'We eat sweet peaches on the beach.', p: '/wiː‿ʲiːt swiːt ˈpiːtʃɪz‿ɑːn ðə biːtʃ ↘/' }
+        ]
+      },
+      {
+        sym: '/ɪ/', word: 'ship', ipaWord: '/ʃɪp/', tag: 'Chùng (Lax)',
+        anatomy: {
+          lips: 'Thả lỏng hoàn toàn môi và khóe miệng (tuyệt đối không cười hay kéo ngang).',
+          tongue: 'Thân lưỡi hạ thấp hơn /iː/ một nấc, nằm mềm ở vị trí cao-trung bình phía trước.',
+          jaw: 'Hạ nhẹ hàm dưới một chút so với /iː/.',
+          air: 'Hữu thanh, âm ngắn gọn và trầm hơn chữ "i" tiếng Việt.'
+        },
+        vnTip: 'Mẹo Lisa Mojsin: Giữ khẩu hình như chuẩn bị nói "ê" thả lỏng nhưng lại phát ra âm "i" thật nhanh.',
+        words: [
+          { w: 'sit', p: '/sɪt/' }, { w: 'big', p: '/bɪɡ/' }, { w: 'live', p: '/lɪv/' }, { w: 'busy', p: '/ˈbɪzi/' },
+          { w: 'women', p: '/ˈwɪmɪn/' }, { w: 'build', p: '/bɪld/' }, { w: 'minute', p: '/ˈmɪnɪt/' }, { w: 'kitchen', p: '/ˈkɪtʃən/' }
+        ],
+        pairTitle: 'Đối chiếu Chùng /ɪ/ vs. Căng /iː/',
+        pairs: [
+          { w1: 'bit /bɪt/', w2: 'beat /biːt/' }, { w1: 'fill /fɪl/', w2: 'feel /fiːl/' },
+          { w1: 'slip /slɪp/', w2: 'sleep /sliːp/' }, { w1: 'hit /hɪt/', w2: 'heat /hiːt/' }
+        ],
+        sentences: [
+          { t: 'Tim is sitting in the big ship.', p: '/tɪm‿ɪz ˈsɪdɪŋ‿ɪn ðə bɪɡ ʃɪp ↘/' },
+          { t: 'This little pink ribbon is pretty.', p: '/ðɪs ˈlɪdəl pɪŋk ˈɹɪbən‿ɪz ˈpɹɪdi ↘/' }
+        ]
+      },
+      {
+        sym: '/ɛ/', word: 'bed', ipaWord: '/bɛd/', tag: 'Chùng (Lax)',
+        anatomy: {
+          lips: 'Môi mở tự nhiên, không bẹt sang ngang, không chu tròn.',
+          tongue: 'Mặt lưỡi nằm phẳng ở độ cao trung bình; đầu lưỡi chạm nhẹ chân răng cửa dưới.',
+          jaw: 'Hàm mở vừa phải (rộng hơn /ɪ/ một chút).',
+          air: 'Hữu thanh, luồng hơi gọn và dứt khoát.'
+        },
+        vnTip: 'Gần giống âm "e" tiếng Việt nhưng giữ hàm mở tự nhiên, không kéo căng khóe miệng.',
+        words: [
+          { w: 'red', p: '/ɹɛd/' }, { w: 'head', p: '/hɛd/' }, { w: 'said', p: '/sɛd/' }, { w: 'friend', p: '/fɹɛnd/' },
+          { w: 'bread', p: '/bɹɛd/' }, { w: 'weather', p: '/ˈwɛðɚ/' }, { w: 'check', p: '/tʃɛk/' }, { w: 'better', p: '/ˈbɛdɚ/' }
+        ],
+        pairTitle: 'Đối chiếu /ɛ/ vs. /æ/',
+        pairs: [
+          { w1: 'bed /bɛd/', w2: 'bad /bæd/' }, { w1: 'men /mɛn/', w2: 'man /mæn/' },
+          { w1: 'pen /pɛn/', w2: 'pan /pæn/' }, { w1: 'send /sɛnd/', w2: 'sand /sænd/' }
+        ],
+        sentences: [
+          { t: 'My best friend said the pen is red.', p: '/maɪ bɛst fɹɛnd sɛd ðə pɛn‿ɪz ɹɛd ↘/' },
+          { t: 'Ten men met at the wet deck.', p: '/tɛn mɛn mɛt‿æt ðə wɛt dɛk ↘/' }
+        ]
+      },
+      {
+        sym: '/æ/', word: 'cat', ipaWord: '/kæt/', tag: 'Mở căng (Ash)',
+        anatomy: {
+          lips: 'Mở rộng theo chiều dọc đồng thời kéo nhẹ khóe miệng sang hai bên.',
+          tongue: 'Mặt lưỡi ép thấp xuống sàn miệng; đầu lưỡi tì chắc vào mặt sau răng cửa dưới.',
+          jaw: 'Hạ hàm dưới xuống sâu (khoảng cách giữa 2 hàm răng rộng khoảng 2 ngón tay).',
+          air: 'Hữu thanh, âm vang và hơi bẹt đặc trưng của giọng Mỹ.'
+        },
+        vnTip: 'Không đọc thành "e" hay "a" thuần túy. Mở hàm sâu như nói "a" nhưng giữ lưỡi ở vị trí chữ "e".',
+        words: [
+          { w: 'apple', p: '/ˈæpəl/' }, { w: 'black', p: '/blæk/' }, { w: 'bad', p: '/bæd/' }, { w: 'laugh', p: '/læf/' },
+          { w: 'family', p: '/ˈfæməli/' }, { w: 'happy', p: '/ˈhæpi/' }, { w: 'plan', p: '/plæn/' }, { w: 'matter', p: '/ˈmædɚ/' }
+        ],
+        pairTitle: 'Đối chiếu /æ/ vs. /ɛ/ & /ʌ/',
+        pairs: [
+          { w1: 'bad /bæd/', w2: 'bed /bɛd/' }, { w1: 'cap /kæp/', w2: 'cup /kʌp/' },
+          { w1: 'hat /hæt/', w2: 'hot /hɑːt/' }, { w1: 'bag /bæɡ/', w2: 'beg /bɛɡ/' }
+        ],
+        sentences: [
+          { t: 'The black cat sat on a flat mat.', p: '/ðə blæk kæt sæt‿ɑːn‿ə flæt mæt ↘/' },
+          { t: 'Jack had a happy family plan.', p: '/dʒæk hæd‿ə ˈhæpi ˈfæməli plæn ↘/' }
+        ]
+      },
+      {
+        sym: '/ɑː/', word: 'hot', ipaWord: '/hɑːt/', tag: 'Mở sau',
+        anatomy: {
+          lips: 'Mở rộng tự nhiên, thả lỏng hoàn toàn, tuyệt đối KHÔNG chu tròn môi.',
+          tongue: 'Toàn bộ lưỡi hạ thấp và kéo lùi nhẹ về phía sau họng.',
+          jaw: 'Hạ hàm dưới tối đa như khi bác sĩ yêu cầu há miệng nói "Aaa".',
+          air: 'Hữu thanh, luồng hơi thoát tự do từ sâu trong khoang miệng.'
+        },
+        vnTip: 'Trong giọng Mỹ, chữ "o" trong hot, stop, job, doctor đều mở miệng đọc thành /ɑː/ (như "a" trầm), không tròn môi.',
+        words: [
+          { w: 'stop', p: '/stɑːp/' }, { w: 'father', p: '/ˈfɑːðɚ/' }, { w: 'job', p: '/dʒɑːb/' }, { w: 'watch', p: '/wɑːtʃ/' },
+          { w: 'doctor', p: '/ˈdɑːktɚ/' }, { w: 'problem', p: '/ˈpɹɑːbləm/' }, { w: 'clock', p: '/klɑːk/' }, { w: 'bottle', p: '/ˈbɑːdəl/' }
+        ],
+        pairTitle: 'Đối chiếu /ɑː/ (Mỹ) vs. /ʌ/',
+        pairs: [
+          { w1: 'cop /kɑːp/', w2: 'cup /kʌp/' }, { w1: 'lock /lɑːk/', w2: 'luck /lʌk/' },
+          { w1: 'hot /hɑːt/', w2: 'hut /hʌt/' }, { w1: 'not /nɑːt/', w2: 'nut /nʌt/' }
+        ],
+        sentences: [
+          { t: 'Tom got a hot coffee at the shop.', p: '/tɑːm ɡɑːd‿ə hɑːt ˈkɔːfi‿ʲæt ðə ʃɑːp ↘/' },
+          { t: 'The doctor solved a common problem.', p: '/ðə ˈdɑːktɚ sɑːlvd‿ə ˈkɑːmən ˈpɹɑːbləm ↘/' }
+        ]
+      },
+      {
+        sym: '/ɔː/', word: 'law', ipaWord: '/lɔː/', tag: 'Tròn mở sau',
+        anatomy: {
+          lips: 'Môi hơi tròn hình bầu dục theo chiều dọc và đẩy nhẹ ra trước.',
+          tongue: 'Gốc lưỡi hạ thấp và kéo về phía sau họng.',
+          jaw: 'Hàm mở khá rộng (hơi khép hơn /ɑː/ một chút).',
+          air: 'Hữu thanh, âm sâu và vang.'
+        },
+        vnTip: 'Trước âm /ɹ/ hoặc /l/ (more, door, call, talk, small), giữ môi tròn rõ rệt.',
+        words: [
+          { w: 'call', p: '/kɔːl/' }, { w: 'talk', p: '/tɔːk/' }, { w: 'water', p: '/ˈwɔːdɚ/' }, { w: 'coffee', p: '/ˈkɔːfi/' },
+          { w: 'caught', p: '/kɔːt/' }, { w: 'small', p: '/smɔːl/' }, { w: 'daughter', p: '/ˈdɔːdɚ/' }, { w: 'always', p: '/ˈɔːlweɪz/' }
+        ],
+        pairTitle: 'Đối chiếu /ɔː/ vs. /oʊ/',
+        pairs: [
+          { w1: 'law /lɔː/', w2: 'low /loʊ/' }, { w1: 'caught /kɔːt/', w2: 'coat /koʊt/' },
+          { w1: 'walk /wɔːk/', w2: 'woke /woʊk/' }, { w1: 'saw /sɔː/', w2: 'so /soʊ/' }
+        ],
+        sentences: [
+          { t: 'Paul always walks his small dog.', p: '/pɔːl ˈɔːlweɪz wɔːks hɪz smɔːl dɔːɡ ↘/' },
+          { t: 'My daughter bought warm water.', p: '/maɪ ˈdɔːdɚ bɔːt wɔːɹm ˈwɔːdɚ ↘/' }
+        ]
+      },
+      {
+        sym: '/ʌ/', word: 'cup', ipaWord: '/kʌp/', tag: 'Trung tâm ngắn',
+        anatomy: {
+          lips: 'Môi ở trạng thái nghỉ tự nhiên nhất, không căng, không tròn.',
+          tongue: 'Lưỡi nằm giữa khoang miệng ở độ cao trung bình, hoàn toàn mềm.',
+          jaw: 'Hàm mở nhẹ (ít mở hơn /ɑː/ đáng kể).',
+          air: 'Hữu thanh, bật hơi ngắn và dứt khoát.'
+        },
+        vnTip: 'Nghe gần giống âm "ă" hoặc "â" mở nhẹ trong tiếng Việt. Chỉ xuất hiện ở âm tiết CÓ nhấn trọng âm.',
+        words: [
+          { w: 'love', p: '/lʌv/' }, { w: 'money', p: '/ˈmʌni/' }, { w: 'sun', p: '/sʌn/' }, { w: 'country', p: '/ˈkʌntɹi/' },
+          { w: 'brother', p: '/ˈbɹʌðɚ/' }, { w: 'young', p: '/jʌŋ/' }, { w: 'enough', p: '/ɪˈnʌf/' }, { w: 'come', p: '/kʌm/' }
+        ],
+        pairTitle: 'Đối chiếu /ʌ/ vs. /ɑː/ & /æ/',
+        pairs: [
+          { w1: 'cup /kʌp/', w2: 'cop /kɑːp/' }, { w1: 'luck /lʌk/', w2: 'lock /lɑːk/' },
+          { w1: 'cut /kʌt/', w2: 'cat /kæt/' }, { w1: 'run /ɹʌn/', w2: 'ran /ɹæn/' }
+        ],
+        sentences: [
+          { t: 'My brother loves sunny summer days.', p: '/maɪ ˈbɹʌðɚ lʌvz ˈsʌni ˈsʌmɚ deɪz ↘/' },
+          { t: 'Come up for a cup of lunch.', p: '/kʌm‿ʌp fɚ‿ə kʌp‿əv lʌntʃ ↘/' }
+        ]
+      },
+      {
+        sym: '/ə/', word: 'about', ipaWord: '/əˈbaʊt/', tag: 'Schwa (Yếu)',
+        anatomy: {
+          lips: 'Gần như khép hờ tự nhiên, không tốn lực cơ mặt.',
+          tongue: 'Lưỡi nằm im ở vị trí trung tâm, hoàn toàn thư giãn.',
+          jaw: 'Hàm chỉ hé mở rất nhỏ, không hạ hàm.',
+          air: 'Hữu thanh nhưng cực nhẹ, lướt nhanh trong tích tắc.'
+        },
+        vnTip: 'Âm phổ biến nhất tiếng Anh. Mọi nguyên âm không mang trọng âm đều giảm về tiếng "ơ" cực nhẹ này.',
+        words: [
+          { w: 'banana', p: '/bəˈnænə/' }, { w: 'sofa', p: '/ˈsoʊfə/' }, { w: 'support', p: '/səˈpɔːɹt/' }, { w: 'today', p: '/təˈdeɪ/' },
+          { w: 'camera', p: '/ˈkæmɚə/' }, { w: 'police', p: '/pəˈliːs/' }, { w: 'supply', p: '/səˈplaɪ/' }, { w: 'away', p: '/əˈweɪ/' }
+        ],
+        pairTitle: 'Giảm âm thành Schwa /ə/',
+        pairs: [
+          { w1: 'a book /ə bʊk/', w2: 'to go /tə ɡoʊ/' },
+          { w1: 'problem /ˈpɹɑːbləm/', w2: 'family /ˈfæməli/' }
+        ],
+        sentences: [
+          { t: 'I have a problem about the banana.', p: '/aɪ hæv‿ə ˈpɹɑːbləm‿əˈbaʊt ðə bəˈnænə ↘/' },
+          { t: 'Today we support a local family.', p: '/təˈdeɪ wi səˈpɔːɹd‿ə ˈloʊkəl ˈfæməli ↘/' }
+        ]
+      },
+      {
+        sym: '/ɝː/', word: 'bird', ipaWord: '/bɝːd/', tag: 'Cong lưỡi nhấn',
+        anatomy: {
+          lips: 'Hơi chu tròn nhẹ về phía trước (như chuẩn bị đọc âm /w/).',
+          tongue: 'Cuộn đầu lưỡi lên hướng giữa vòm miệng (hoặc kéo gốc lưỡi về sau), hai rìa lưỡi chạm răng hàm trên; đầu lưỡi KHÔNG chạm vòm miệng.',
+          jaw: 'Hàm mở hẹp, giữ cố định suốt âm tiết.',
+          air: 'Hữu thanh, âm dày, trầm và vang đặc trưng giọng Mỹ.'
+        },
+        vnTip: 'Phải cuộn lưỡi ngay từ giây đầu tiên phát ra âm, không đọc thành "ơ" phẳng rồi mới cong lưỡi.',
+        words: [
+          { w: 'work', p: '/wɝːk/' }, { w: 'learn', p: '/lɝːn/' }, { w: 'first', p: '/fɝːst/' }, { w: 'girl', p: '/ɡɝːl/' },
+          { w: 'world', p: '/wɝːld/' }, { w: 'turn', p: '/tɝːn/' }, { w: 'heard', p: '/hɝːd/' }, { w: 'nurse', p: '/nɝːs/' }
+        ],
+        pairTitle: 'Đối chiếu /ɝː/ vs. /ɔːɹ/',
+        pairs: [
+          { w1: 'work /wɝːk/', w2: 'walk /wɔːk/' }, { w1: 'shirt /ʃɝːt/', w2: 'short /ʃɔːɹt/' },
+          { w1: 'bird /bɝːd/', w2: 'board /bɔːɹd/' }
+        ],
+        sentences: [
+          { t: 'The early bird learns to work first.', p: '/ði‿ʲˈɝːli bɝːd lɝːnz tə wɝːk fɝːst ↘/' },
+          { t: 'The nurse heard a word about the world.', p: '/ðə nɝːs hɝːd‿ə wɝːd‿əˈbaʊt ðə wɝːld ↘/' }
+        ]
+      },
+      {
+        sym: '/ɚ/', word: 'teacher', ipaWord: '/ˈtiːtʃɚ/', tag: 'Cong lưỡi yếu',
+        anatomy: {
+          lips: 'Môi thả lỏng, chỉ hơi khum rất nhẹ.',
+          tongue: 'Tương tự /ɝː/ nhưng lướt nhanh và nhẹ hơn vì ở âm tiết KHÔNG nhấn trọng âm.',
+          jaw: 'Hàm mở rất nhỏ.',
+          air: 'Hữu thanh nhẹ, kết thúc gọn.'
+        },
+        vnTip: 'Giọng Mỹ luôn cuộn nhẹ lưỡi ở các đuôi -er, -or, -ar (water, doctor, dollar, better).',
+        words: [
+          { w: 'water', p: '/ˈwɔːdɚ/' }, { w: 'mother', p: '/ˈmʌðɚ/' }, { w: 'doctor', p: '/ˈdɑːktɚ/' }, { w: 'better', p: '/ˈbɛdɚ/' },
+          { w: 'paper', p: '/ˈpeɪpɚ/' }, { w: 'dollar', p: '/ˈdɑːlɚ/' }, { w: 'summer', p: '/ˈsʌmɚ/' }, { w: 'dinner', p: '/ˈdɪnɚ/' }
+        ],
+        pairTitle: 'Nhấn /ɝː/ vs. Không nhấn /ɚ/',
+        pairs: [
+          { w1: 'her /hɝː/', w2: 'mother /ˈmʌðɚ/' }, { w1: 'bird /bɝːd/', w2: 'better /ˈbɛdɚ/' }
+        ],
+        sentences: [
+          { t: 'My mother and father had dinner together.', p: '/maɪ ˈmʌðɚ‿ən ˈfɑːðɚ hæd ˈdɪnɚ təˈɡɛðɚ ↘/' },
+          { t: 'The teacher gave better paper later.', p: '/ðə ˈtiːtʃɚ ɡeɪv ˈbɛdɚ ˈpeɪpɚ ˈleɪdɚ ↘/' }
+        ]
+      },
+      {
+        sym: '/ʊ/', word: 'book', ipaWord: '/bʊk/', tag: 'Chùng (Lax)',
+        anatomy: {
+          lips: 'Chỉ hơi khum nhẹ, cơ môi và má thả lỏng hoàn toàn (không chu căng).',
+          tongue: 'Phần cuống lưỡi nâng nhẹ về phía sau; đầu lưỡi thả lỏng.',
+          jaw: 'Hàm mở nhỏ tự nhiên.',
+          air: 'Hữu thanh, ngắn và dứt khoát.'
+        },
+        vnTip: 'Không chu môi đọc thành "u" tiếng Việt. Thả lỏng môi như chuẩn bị nói "ư" nhưng phát ra âm "u" ngắn.',
+        words: [
+          { w: 'good', p: '/ɡʊd/' }, { w: 'look', p: '/lʊk/' }, { w: 'put', p: '/pʊt/' }, { w: 'woman', p: '/ˈwʊmən/' },
+          { w: 'could', p: '/kʊd/' }, { w: 'should', p: '/ʃʊd/' }, { w: 'sugar', p: '/ˈʃʊɡɚ/' }, { w: 'foot', p: '/fʊt/' }
+        ],
+        pairTitle: 'Đối chiếu Chùng /ʊ/ vs. Căng /uː/',
+        pairs: [
+          { w1: 'pull /pʊl/', w2: 'pool /puːl/' }, { w1: 'full /fʊl/', w2: 'fool /fuːl/' },
+          { w1: 'look /lʊk/', w2: 'Luke /luːk/' }
+        ],
+        sentences: [
+          { t: 'Look at that good cook book.', p: '/lʊk‿æt ðæt ɡʊd kʊk bʊk ↘/' },
+          { t: 'She put a little sugar in the pudding.', p: '/ʃi pʊd‿ə ˈlɪdəl ˈʃʊɡɚ‿ɪn ðə ˈpʊdɪŋ ↘/' }
+        ]
+      },
+      {
+        sym: '/uː/', word: 'food', ipaWord: '/fuːd/', tag: 'Căng (Tense)',
+        anatomy: {
+          lips: 'Chu tròn căng và đẩy hẳn về phía trước tạo vòng tròn nhỏ như huýt sáo.',
+          tongue: 'Cuống lưỡi nâng cao sát vòm mềm phía sau; đầu lưỡi lùi nhẹ khỏi răng dưới.',
+          jaw: 'Hàm mở hẹp, giữ cơ môi căng tròn suốt chiều dài âm.',
+          air: 'Hữu thanh, luồng hơi đi tập trung qua vòng môi nhỏ.'
+        },
+        vnTip: 'Chu môi tròn hơn và sâu hơn chữ "u" tiếng Việt. Soi gương phải thấy cơ môi nhô ra rõ.',
+        words: [
+          { w: 'blue', p: '/bluː/' }, { w: 'true', p: '/tɹuː/' }, { w: 'school', p: '/skuːl/' }, { w: 'move', p: '/muːv/' },
+          { w: 'group', p: '/ɡɹuːp/' }, { w: 'music', p: '/ˈmjuːzɪk/' }, { w: 'juice', p: '/dʒuːs/' }, { w: 'choose', p: '/tʃuːz/' }
+        ],
+        pairTitle: 'Đối chiếu Căng /uː/ vs. Chùng /ʊ/',
+        pairs: [
+          { w1: 'pool /puːl/', w2: 'pull /pʊl/' }, { w1: 'fool /fuːl/', w2: 'full /fʊl/' }
+        ],
+        sentences: [
+          { t: 'Sue moved to a new blue school.', p: '/suː muːvd tuː‿ʷə nuː bluː skuːl ↘/' },
+          { t: 'The group chose cool fruit juice.', p: '/ðə ɡɹuːp tʃoʊz kuːl fɹuːt dʒuːs ↘/' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'ch2', num: 2, icon: 'trending_up',
+    title: 'Nguyên âm đôi',
+    fullTitle: 'Chương 2: 5 Nguyên âm đôi (Diphthongs) — Quy tắc Trượt Âm',
+    desc: 'Nguyên âm đôi gồm 2 vị trí khẩu hình nối liền mạch: âm đầu rõ dài (70%) trượt mượt sang /ɪ/ hoặc /ʊ/ (30%).',
+    type: 'ipa',
+    items: [
+      {
+        sym: '/eɪ/', word: 'day', ipaWord: '/deɪ/', tag: 'Trượt về /ɪ/',
+        anatomy: {
+          lips: 'Bắt đầu mở tự nhiên, sau đó kéo nhẹ khóe miệng sang ngang ở cuối.',
+          tongue: 'Nâng từ vị trí trung bình (/ɛ/) trượt lên cao phía trước (/ɪ/).',
+          jaw: 'Hàm khép dần từ mở vừa lên gần khép.',
+          air: 'Hữu thanh, chuyển dịch mượt không ngắt quãng.'
+        },
+        vnTip: 'Tránh đọc thành chữ "ê" đứng yên. Phải có độ lướt nhẹ lên "i" ở cuối.',
+        words: [
+          { w: 'name', p: '/neɪm/' }, { w: 'make', p: '/meɪk/' }, { w: 'rain', p: '/ɹeɪn/' }, { w: 'great', p: '/ɡɹeɪt/' },
+          { w: 'place', p: '/pleɪs/' }, { w: 'change', p: '/tʃeɪndʒ/' }, { w: 'wait', p: '/weɪt/' }, { w: 'table', p: '/ˈteɪbəl/' }
+        ],
+        pairTitle: 'Đối chiếu /eɪ/ vs. /ɛ/',
+        pairs: [
+          { w1: 'late /leɪt/', w2: 'let /lɛt/' }, { w1: 'pain /peɪn/', w2: 'pen /pɛn/' }, { w1: 'taste /teɪst/', w2: 'test /tɛst/' }
+        ],
+        sentences: [
+          { t: 'James made a great cake today.', p: '/dʒeɪmz meɪd‿ə ɡɹeɪt keɪk təˈdeɪ ↘/' },
+          { t: 'Please wait at the same train station.', p: '/pliːz weɪt‿æt ðə seɪm tɹeɪn ˈsteɪʃən ↘/' }
+        ]
+      },
+      {
+        sym: '/oʊ/', word: 'go', ipaWord: '/ɡoʊ/', tag: 'Trượt về /ʊ/',
+        anatomy: {
+          lips: 'Bắt đầu hơi tròn mở, sau đó thu nhỏ và chu tròn hẳn về phía trước ở cuối.',
+          tongue: 'Lùi về phía sau và nâng dần theo chuyển động chu môi.',
+          jaw: 'Hàm khép dần khi môi thu tròn lại.',
+          air: 'Hữu thanh, âm trầm ấm và khép tròn rõ.'
+        },
+        vnTip: 'Chữ "ô" tiếng Việt đứng yên, còn /oʊ/ giọng Mỹ bắt buộc phải chu tròn môi rõ ở cuối.',
+        words: [
+          { w: 'home', p: '/hoʊm/' }, { w: 'know', p: '/noʊ/' }, { w: 'phone', p: '/foʊn/' }, { w: 'boat', p: '/boʊt/' },
+          { w: 'open', p: '/ˈoʊpən/' }, { w: 'cold', p: '/koʊld/' }, { w: 'show', p: '/ʃoʊ/' }, { w: 'window', p: '/ˈwɪndoʊ/' }
+        ],
+        pairTitle: 'Đối chiếu /oʊ/ vs. /ɔː/',
+        pairs: [
+          { w1: 'coat /koʊt/', w2: 'caught /kɔːt/' }, { w1: 'low /loʊ/', w2: 'law /lɔː/' }, { w1: 'boat /boʊt/', w2: 'bought /bɔːt/' }
+        ],
+        sentences: [
+          { t: 'Go home and close the window slowly.', p: '/ɡoʊ hoʊm‿ən kloʊz ðə ˈwɪndoʊ ˈsloʊli ↘/' },
+          { t: 'I know Joe spoke on the phone.', p: '/aɪ noʊ dʒoʊ spoʊk‿ɑːn ðə foʊn ↘/' }
+        ]
+      },
+      {
+        sym: '/aɪ/', word: 'time', ipaWord: '/taɪm/', tag: 'Trượt về /ɪ/',
+        anatomy: {
+          lips: 'Mở rộng theo chiều dọc lúc đầu, sau đó kéo nhẹ sang ngang.',
+          tongue: 'Từ sàn miệng thấp (/ɑ/) trượt dài lên vòm trước (/ɪ/).',
+          jaw: 'Chuyển động hàm lớn nhất: từ hạ sâu chuyển lên khép hẹp.',
+          air: 'Hữu thanh, dài hơn trước phụ âm hữu thanh (ride) và gọn hơn trước vô thanh (write).'
+        },
+        vnTip: 'Mở hàm sâu hơn và trượt mượt hơn "ai" tiếng Việt, nhất là khi có phụ âm cuối.',
+        words: [
+          { w: 'my', p: '/maɪ/' }, { w: 'like', p: '/laɪk/' }, { w: 'night', p: '/naɪt/' }, { w: 'buy', p: '/baɪ/' },
+          { w: 'smile', p: '/smaɪl/' }, { w: 'drive', p: '/dɹaɪv/' }, { w: 'idea', p: '/aɪˈdiːə/' }, { w: 'right', p: '/ɹaɪt/' }
+        ],
+        pairTitle: 'Độ dài /aɪ/ trước hữu thanh vs. vô thanh',
+        pairs: [
+          { w1: 'ride /ɹaɪd/', w2: 'write /ɹaɪt/' }, { w1: 'eyes /aɪz/', w2: 'ice /aɪs/' }
+        ],
+        sentences: [
+          { t: 'I would like to drive at night.', p: '/aɪ wʊd laɪk tə dɹaɪv‿æt naɪt ↘/' },
+          { t: 'Mike has a bright idea this time.', p: '/maɪk hæz‿ə bɹaɪt‿aɪˈdiːə ðɪs taɪm ↘/' }
+        ]
+      },
+      {
+        sym: '/aʊ/', word: 'now', ipaWord: '/naʊ/', tag: 'Trượt về /ʊ/',
+        anatomy: {
+          lips: 'Từ mở rộng tự nhiên chuyển sang chu tròn nhỏ về phía trước.',
+          tongue: 'Từ vị trí thấp giữa miệng trượt lùi lên phần sau vòm mềm.',
+          jaw: 'Hàm mở rộng lúc đầu rồi nâng lên khép lại.',
+          air: 'Hữu thanh, luồng hơi liền mạch từ mở sang tròn.'
+        },
+        vnTip: 'Không đọc gọn như "ao" tiếng Việt; cuối âm môi phải chu tròn rõ về phía trước.',
+        words: [
+          { w: 'out', p: '/aʊt/' }, { w: 'house', p: '/haʊs/' }, { w: 'down', p: '/daʊn/' }, { w: 'town', p: '/taʊn/' },
+          { w: 'sound', p: '/saʊnd/' }, { w: 'around', p: '/əˈɹaʊnd/' }, { w: 'cloud', p: '/klaʊd/' }, { w: 'flower', p: '/ˈflaʊɚ/' }
+        ],
+        pairTitle: 'Đối chiếu /aʊ/ vs. /oʊ/',
+        pairs: [
+          { w1: 'now /naʊ/', w2: 'no /noʊ/' }, { w1: 'town /taʊn/', w2: 'tone /toʊn/' }
+        ],
+        sentences: [
+          { t: 'Come down to our house around town.', p: '/kʌm daʊn tuː‿ʷaʊɚ haʊs‿əˈɹaʊnd taʊn ↘/' },
+          { t: 'The loud sound echoed outside.', p: '/ðə laʊd saʊnd ˈɛkoʊd‿aʊtˈsaɪd ↘/' }
+        ]
+      },
+      {
+        sym: '/ɔɪ/', word: 'boy', ipaWord: '/bɔɪ/', tag: 'Trượt về /ɪ/',
+        anatomy: {
+          lips: 'Bắt đầu với môi chu tròn (/ɔ/), sau đó giãn ngang về vị trí cười nhẹ (/ɪ/).',
+          tongue: 'Từ phía sau khoang miệng trượt nhanh về phía trước lên cao.',
+          jaw: 'Hàm mở vừa phải rồi nâng nhẹ ở cuối.',
+          air: 'Hữu thanh, chuyển đổi rõ từ tròn môi sang dẹt môi.'
+        },
+        vnTip: 'Chuyển động môi rõ ràng từ tròn sang ngang giúp âm vang và tự nhiên hơn "oi" tiếng Việt.',
+        words: [
+          { w: 'voice', p: '/vɔɪs/' }, { w: 'choice', p: '/tʃɔɪs/' }, { w: 'enjoy', p: '/ɪnˈdʒɔɪ/' }, { w: 'noise', p: '/nɔɪz/' },
+          { w: 'point', p: '/pɔɪnt/' }, { w: 'join', p: '/dʒɔɪn/' }, { w: 'coin', p: '/kɔɪn/' }, { w: 'oil', p: '/ɔɪl/' }
+        ],
+        pairTitle: 'Luyện /ɔɪ/ trong từ vựng thông dụng',
+        pairs: [
+          { w1: 'enjoy /ɪnˈdʒɔɪ/', w2: 'avoid /əˈvɔɪd/' }, { w1: 'boy /bɔɪ/', w2: 'buy /baɪ/' }
+        ],
+        sentences: [
+          { t: 'The boy enjoyed the joyful noise.', p: '/ðə bɔɪ‿ʲɪnˈdʒɔɪd ðə ˈdʒɔɪfəl nɔɪz ↘/' },
+          { t: 'Roy made a good choice to join us.', p: '/ɹɔɪ meɪd‿ə ɡʊd tʃɔɪs tə dʒɔɪn‿ʌs ↘/' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'ch3', num: 3, icon: 'record_voice_over',
+    title: 'Phụ âm Mỹ',
+    fullTitle: 'Chương 3: 14 Phụ âm cốt lõi & Dễ sai nhất của người Việt',
+    desc: 'Phân biệt phụ âm Vô thanh (bật hơi, không rung cổ) vs. Hữu thanh (rung cổ), cặp TH thè lưỡi, American R và Dark L.',
+    type: 'ipa',
+    items: [
+      {
+        sym: '/θ/', word: 'think', ipaWord: '/θɪŋk/', tag: 'TH Vô thanh',
+        anatomy: {
+          lips: 'Môi mở nhẹ tự nhiên, không chạm vào lưỡi hay răng.',
+          tongue: 'Đưa đầu lưỡi nhô nhẹ ra giữa hai hàm răng (soi gương phải thấy đầu lưỡi).',
+          jaw: 'Hàm mở nhỏ, không cắn chặt lưỡi.',
+          air: 'VÔ THANH — thổi luồng gió liên tục qua khe răng-lưỡi; cổ họng KHÔNG rung.'
+        },
+        vnTip: 'Không đọc thành "th" tiếng Việt. Phải đưa đầu lưỡi ra giữa 2 răng cả ở đầu và cuối từ.',
+        words: [
+          { w: 'three', p: '/θɹiː/' }, { w: 'thank', p: '/θæŋk/' }, { w: 'mouth', p: '/maʊθ/' }, { w: 'healthy', p: '/ˈhɛlθi/' },
+          { w: 'month', p: '/mʌnθ/' }, { w: 'both', p: '/boʊθ/' }, { w: 'earth', p: '/ɝːθ/' }, { w: 'nothing', p: '/ˈnʌθɪŋ/' }
+        ],
+        pairTitle: 'Đối chiếu /θ/ vs. /t/ & /s/',
+        pairs: [{ w1: 'thank /θæŋk/', w2: 'tank /tæŋk/' }, { w1: 'thick /θɪk/', w2: 'sick /sɪk/' }],
+        sentences: [
+          { t: 'I think thirty-three athletes are healthy.', p: '/aɪ θɪŋk ˈθɝːdi θɹiː ˈæθliːts‿ɑːɹ ˈhɛlθi ↘/' },
+          { t: 'Both of them thanked him this month.', p: '/boʊθ‿əv ðəm θæŋkt hɪm ðɪs mʌnθ ↘/' }
+        ]
+      },
+      {
+        sym: '/ð/', word: 'this', ipaWord: '/ðɪs/', tag: 'TH Hữu thanh',
+        anatomy: {
+          lips: 'Môi thả lỏng tự nhiên.',
+          tongue: 'Đầu lưỡi đặt nhẹ giữa hai hàm răng giống hệt âm /θ/.',
+          jaw: 'Hàm mở nhỏ, không nghiến răng.',
+          air: 'HỮU THANH — đẩy hơi đồng thời làm rung mạnh dây thanh quản (đầu lưỡi tê rung).'
+        },
+        vnTip: 'Tránh đọc thành "d" hay "đ" tiếng Việt. Xuất hiện cực nhiều ở the, this, that, they, them, mother.',
+        words: [
+          { w: 'the', p: '/ðə/' }, { w: 'that', p: '/ðæt/' }, { w: 'mother', p: '/ˈmʌðɚ/' }, { w: 'breathe', p: '/bɹiːð/' },
+          { w: 'weather', p: '/ˈwɛðɚ/' }, { w: 'smooth', p: '/smuːð/' }, { w: 'together', p: '/təˈɡɛðɚ/' }, { w: 'brother', p: '/ˈbɹʌðɚ/' }
+        ],
+        pairTitle: 'Đối chiếu /ð/ vs. /d/ & /z/',
+        pairs: [{ w1: 'they /ðeɪ/', w2: 'day /deɪ/' }, { w1: 'breathe /bɹiːð/', w2: 'breeze /bɹiːz/' }],
+        sentences: [
+          { t: 'My mother and father like this weather.', p: '/maɪ ˈmʌðɚ‿ən ˈfɑːðɚ laɪk ðɪs ˈwɛðɚ ↘/' },
+          { t: 'They gathered together over there.', p: '/ðeɪ ˈɡæðɚd təˈɡɛðɚ‿ˈoʊvɚ ðɛɹ ↘/' }
+        ]
+      },
+      {
+        sym: '/ɹ/', word: 'red', ipaWord: '/ɹɛd/', tag: 'American R',
+        anatomy: {
+          lips: 'Hơi chu tròn nhẹ về phía trước (nhất là đầu từ).',
+          tongue: 'Cuộn đầu lưỡi lên hướng giữa vòm miệng, hai rìa lưỡi ép nhẹ răng hàm trên; đầu lưỡi KHÔNG chạm vòm miệng.',
+          jaw: 'Hàm mở nhỏ cố định.',
+          air: 'Hữu thanh, âm tròn và vang.'
+        },
+        vnTip: 'Khác hẳn chữ "r" rung lưỡi tiếng Việt. Nếu đầu lưỡi chạm vòm miệng, âm sẽ bị biến thành /l/.',
+        words: [
+          { w: 'right', p: '/ɹaɪt/' }, { w: 'around', p: '/əˈɹaʊnd/' }, { w: 'car', p: '/kɑːɹ/' }, { w: 'very', p: '/ˈvɛɹi/' },
+          { w: 'ready', p: '/ˈɹɛdi/' }, { w: 'story', p: '/ˈstɔːɹi/' }, { w: 'great', p: '/ɡɹeɪt/' }, { w: 'street', p: '/stɹiːt/' }
+        ],
+        pairTitle: 'Đối chiếu /ɹ/ vs. /l/',
+        pairs: [{ w1: 'right /ɹaɪt/', w2: 'light /laɪt/' }, { w1: 'pray /pɹeɪ/', w2: 'play /pleɪ/' }],
+        sentences: [
+          { t: 'Richard drove his red car around the road.', p: '/ˈɹɪtʃɚd dɹoʊv hɪz ɹɛd kɑːɹ‿əˈɹaʊnd ðə ɹoʊd ↘/' },
+          { t: 'The green train arrived right on time.', p: '/ðə ɡɹiːn tɹeɪn‿əˈɹaɪvd ɹaɪt‿ɑːn taɪm ↘/' }
+        ]
+      },
+      {
+        sym: '/l/', word: 'light / full', ipaWord: '/laɪt/ - /fʊl/', tag: 'Light & Dark L',
+        anatomy: {
+          lips: 'Môi thả lỏng, không chu tròn.',
+          tongue: 'Light L (đầu từ): Đầu lưỡi ấn gờ lợi trên rồi bật xuống. Dark L (cuối từ): Nâng đầu lưỡi chạm gờ lợi trên và GIỮ NGUYÊN.',
+          jaw: 'Hàm mở nhỏ tự nhiên.',
+          air: 'Hữu thanh, hơi thoát qua hai bên rìa lưỡi.'
+        },
+        vnTip: 'Người Việt hay nuốt Dark L cuối từ (feel, call, small, people). Hãy chạm đầu lưỡi lên gờ lợi khi kết thúc từ.',
+        words: [
+          { w: 'love', p: '/lʌv/' }, { w: 'call', p: '/kɔːl/' }, { w: 'people', p: '/ˈpiːpəl/' }, { w: 'world', p: '/wɝːld/' },
+          { w: 'feel', p: '/fiːl/' }, { w: 'table', p: '/ˈteɪbəl/' }, { w: 'smile', p: '/smaɪl/' }, { w: 'school', p: '/skuːl/' }
+        ],
+        pairTitle: 'Light L (đầu) vs. Dark L (cuối)',
+        pairs: [{ w1: 'like /laɪk/', w2: 'feel /fiːl/' }, { w1: 'little /ˈlɪdəl/', w2: 'bell /bɛl/' }],
+        sentences: [
+          { t: 'All the little people will call later.', p: '/ɔːl ðə ˈlɪdəl ˈpiːpəl wɪl kɔːl ˈleɪdɚ ↘/' },
+          { t: 'Bill feels well at the local pool.', p: '/bɪl fiːlz wɛl‿æt ðə ˈloʊkəl puːl ↘/' }
+        ]
+      },
+      {
+        sym: '/p/', word: 'pen', ipaWord: '/pɛn/', tag: 'Bật hơi vô thanh',
+        anatomy: {
+          lips: 'Mím chặt hai môi nén áp suất hơi bên trong.',
+          tongue: 'Lưỡi thả lỏng ở sàn miệng.',
+          jaw: 'Hàm khép khi nén hơi rồi mở nhanh khi bật.',
+          air: 'VÔ THANH — bật mạnh luồng gió ra ngoài.'
+        },
+        vnTip: 'Chữ "p" đầu từ trong tiếng Anh Mỹ phải bật gió mạnh hơn nhiều so với tiếng Việt.',
+        words: [
+          { w: 'paper', p: '/ˈpeɪpɚ/' }, { w: 'people', p: '/ˈpiːpəl/' }, { w: 'happy', p: '/ˈhæpi/' }, { w: 'stop', p: '/stɑːp/' },
+          { w: 'cup', p: '/kʌp/' }, { w: 'park', p: '/pɑːɹk/' }, { w: 'apple', p: '/ˈæpəl/' }, { w: 'help', p: '/hɛlp/' }
+        ],
+        pairTitle: 'Đối chiếu /p/ vs. /b/',
+        pairs: [{ w1: 'pie /paɪ/', w2: 'buy /baɪ/' }, { w1: 'pack /pæk/', w2: 'back /bæk/' }],
+        sentences: [
+          { t: 'Peter picked a purple paper cup.', p: '/ˈpiːdɚ pɪkt‿ə ˈpɝːpəl ˈpeɪpɚ kʌp ↘/' },
+          { t: 'Please put the apple on the plate.', p: '/pliːz pʊt ði‿ʲˈæpəl‿ɑːn ðə pleɪt ↘/' }
+        ]
+      },
+      {
+        sym: '/t/', word: 'time', ipaWord: '/taɪm/', tag: 'Bật hơi đầu từ',
+        anatomy: {
+          lips: 'Môi mở nhẹ tự nhiên.',
+          tongue: 'Đầu lưỡi ấn chắc gờ lợi ngay sau răng cửa trên rồi bật nhanh xuống.',
+          jaw: 'Hàm mở nhỏ.',
+          air: 'VÔ THANH — bật gió mạnh khi đứng đầu từ hoặc âm tiết có trọng âm.'
+        },
+        vnTip: 'Bật hơi mạnh hơn chữ "t" tiếng Việt khi đứng đầu từ (time, table, today).',
+        words: [
+          { w: 'time', p: '/taɪm/' }, { w: 'table', p: '/ˈteɪbəl/' }, { w: 'take', p: '/teɪk/' }, { w: 'tell', p: '/tɛl/' },
+          { w: 'today', p: '/təˈdeɪ/' }, { w: 'ticket', p: '/ˈtɪkɪt/' }, { w: 'ten', p: '/tɛn/' }, { w: 'talk', p: '/tɔːk/' }
+        ],
+        pairTitle: 'Đối chiếu /t/ vs. /d/',
+        pairs: [{ w1: 'time /taɪm/', w2: 'dime /daɪm/' }, { w1: 'coat /koʊt/', w2: 'code /koʊd/' }],
+        sentences: [
+          { t: 'Take ten tickets to the top table.', p: '/teɪk tɛn ˈtɪkɪts tə ðə tɑːp ˈteɪbəl ↘/' },
+          { t: 'Tom talked about the time today.', p: '/tɑːm tɔːkt‿əˈbaʊt ðə taɪm təˈdeɪ ↘/' }
+        ]
+      },
+      {
+        sym: '/k/', word: 'key', ipaWord: '/kiː/', tag: 'Bật hơi vòm mềm',
+        anatomy: {
+          lips: 'Môi mở tự nhiên.',
+          tongue: 'Cuống lưỡi nâng chặn chặt vòm mềm phía sau rồi bật xuống.',
+          jaw: 'Hàm mở vừa.',
+          air: 'VÔ THANH — bật gió mạnh khi đứng đầu âm tiết nhấn trọng âm.'
+        },
+        vnTip: 'Bật hơi mạnh ở đầu từ và bật nhẹ rõ ràng khi đứng cuối từ (book, back, work).',
+        words: [
+          { w: 'coffee', p: '/ˈkɔːfi/' }, { w: 'cold', p: '/koʊld/' }, { w: 'book', p: '/bʊk/' }, { w: 'work', p: '/wɝːk/' },
+          { w: 'kitchen', p: '/ˈkɪtʃən/' }, { w: 'music', p: '/ˈmjuːzɪk/' }, { w: 'black', p: '/blæk/' }, { w: 'cake', p: '/keɪk/' }
+        ],
+        pairTitle: 'Đối chiếu /k/ vs. /ɡ/',
+        pairs: [{ w1: 'coat /koʊt/', w2: 'goat /ɡoʊt/' }, { w1: 'back /bæk/', w2: 'bag /bæɡ/' }],
+        sentences: [
+          { t: 'Kate cooked a carrot cake in the kitchen.', p: '/keɪt kʊkt‿ə ˈkæɹət keɪk‿ɪn ðə ˈkɪtʃən ↘/' },
+          { t: 'Keep the cold coffee cup clean.', p: '/kiːp ðə koʊld ˈkɔːfi kʌp kliːn ↘/' }
+        ]
+      },
+      {
+        sym: '/f/', word: 'five', ipaWord: '/faɪv/', tag: 'Răng-môi vô thanh',
+        anatomy: {
+          lips: 'Răng cửa trên chạm nhẹ vào mặt trong môi dưới.',
+          tongue: 'Lưỡi thả lỏng.',
+          jaw: 'Hàm khép nhẹ.',
+          air: 'VÔ THANH — thổi gió đều qua khe răng-môi; cổ họng không rung.'
+        },
+        vnTip: 'Không bỏ âm /f/ ở cuối từ (life, off, safe, laugh).',
+        words: [
+          { w: 'coffee', p: '/ˈkɔːfi/' }, { w: 'phone', p: '/foʊn/' }, { w: 'life', p: '/laɪf/' }, { w: 'laugh', p: '/læf/' },
+          { w: 'enough', p: '/ɪˈnʌf/' }, { w: 'office', p: '/ˈɔːfɪs/' }, { w: 'leaf', p: '/liːf/' }, { w: 'safe', p: '/seɪf/' }
+        ],
+        pairTitle: 'Đối chiếu /f/ vs. /v/',
+        pairs: [{ w1: 'fan /fæn/', w2: 'van /væn/' }, { w1: 'leaf /liːf/', w2: 'leave /liːv/' }],
+        sentences: [
+          { t: 'Frank found four fresh flowers.', p: '/fɹæŋk faʊnd fɔːɹ fɹɛʃ ˈflaʊɚz ↘/' },
+          { t: 'She left the office at half past five.', p: '/ʃi lɛft ði‿ʲˈɔːfɪs‿æt hæf pæst faɪv ↘/' }
+        ]
+      },
+      {
+        sym: '/v/', word: 'very', ipaWord: '/ˈvɛɹi/', tag: 'Răng-môi rung',
+        anatomy: {
+          lips: 'Răng cửa trên chạm nhẹ lên mặt trong môi dưới giống âm /f/.',
+          tongue: 'Lưỡi thả lỏng ở sàn miệng.',
+          jaw: 'Hàm khép nhẹ.',
+          air: 'HỮU THANH — đẩy hơi đồng thời làm rung mạnh dây thanh quản.'
+        },
+        vnTip: 'Luôn chạm răng trên vào môi dưới kể cả khi /v/ đứng cuối từ (love, have, five).',
+        words: [
+          { w: 'voice', p: '/vɔɪs/' }, { w: 'have', p: '/hæv/' }, { w: 'five', p: '/faɪv/' }, { w: 'movie', p: '/ˈmuːvi/' },
+          { w: 'love', p: '/lʌv/' }, { w: 'never', p: '/ˈnɛvɚ/' }, { w: 'travel', p: '/ˈtɹævəl/' }, { w: 'evening', p: '/ˈiːvnɪŋ/' }
+        ],
+        pairTitle: 'Đối chiếu /v/ vs. /w/ & /f/',
+        pairs: [{ w1: 'vine /vaɪn/', w2: 'wine /waɪn/' }, { w1: 'leave /liːv/', w2: 'leaf /liːf/' }],
+        sentences: [
+          { t: 'Vicky loves five very vivid movies.', p: '/ˈvɪki lʌvz faɪv ˈvɛɹi ˈvɪvɪd ˈmuːviz ↘/' },
+          { t: 'We have a wonderful evening view.', p: '/wi hæv‿ə ˈwʌndɚfəl ˈiːvnɪŋ vjuː ↘/' }
+        ]
+      },
+      {
+        sym: '/s/', word: 'see', ipaWord: '/siː/', tag: 'Âm xì vô thanh',
+        anatomy: {
+          lips: 'Khóe miệng hơi giãn ngang nhẹ.',
+          tongue: 'Đầu lưỡi đặt gần gờ lợi sau răng trên tạo khe gió hẹp.',
+          jaw: 'Hai hàm răng gần khép.',
+          air: 'VÔ THANH — thổi luồng hơi sắc; cổ họng không rung.'
+        },
+        vnTip: 'Âm cuối /s/ quyết định ngữ pháp số nhiều và ngôi thứ 3 — tuyệt đối không bỏ quên.',
+        words: [
+          { w: 'sun', p: '/sʌn/' }, { w: 'city', p: '/ˈsɪdi/' }, { w: 'nice', p: '/naɪs/' }, { w: 'bus', p: '/bʌs/' },
+          { w: 'class', p: '/klæs/' }, { w: 'house', p: '/haʊs/' }, { w: 'science', p: '/ˈsaɪəns/' }, { w: 'listen', p: '/ˈlɪsən/' }
+        ],
+        pairTitle: 'Đối chiếu /s/ vs. /z/',
+        pairs: [{ w1: 'sip /sɪp/', w2: 'zip /zɪp/' }, { w1: 'ice /aɪs/', w2: 'eyes /aɪz/' }],
+        sentences: [
+          { t: 'Sam saw six silver spoons on the sofa.', p: '/sæm sɔː sɪks ˈsɪlvɚ spuːnz‿ɑːn ðə ˈsoʊfə ↘/' },
+          { t: 'This nice house is close to the city.', p: '/ðɪs naɪs haʊs‿ɪz kloʊs tə ðə ˈsɪdi ↘/' }
+        ]
+      },
+      {
+        sym: '/z/', word: 'zoo', ipaWord: '/zuː/', tag: 'Âm xì rung cổ',
+        anatomy: {
+          lips: 'Môi giãn nhẹ giống âm /s/.',
+          tongue: 'Giữ nguyên vị trí lưỡi sát gờ lợi trên như /s/.',
+          jaw: 'Hai hàm răng gần khép.',
+          air: 'HỮU THANH — dây thanh quản rung mạnh tạo tiếng vo ve.'
+        },
+        vnTip: 'Chữ "s" trong is, was, easy, music, always, dogs, plays đều đọc rung thành /z/.',
+        words: [
+          { w: 'zero', p: '/ˈzɪɹoʊ/' }, { w: 'easy', p: '/ˈiːzi/' }, { w: 'music', p: '/ˈmjuːzɪk/' }, { w: 'always', p: '/ˈɔːlweɪz/' },
+          { w: 'busy', p: '/ˈbɪzi/' }, { w: 'please', p: '/pliːz/' }, { w: 'eyes', p: '/aɪz/' }, { w: 'because', p: '/bɪˈkɔːz/' }
+        ],
+        pairTitle: 'Đối chiếu /z/ vs. /s/',
+        pairs: [{ w1: 'prize /pɹaɪz/', w2: 'price /pɹaɪs/' }, { w1: 'lose /luːz/', w2: 'loose /luːs/' }],
+        sentences: [
+          { t: 'Zoe always loves easy jazz music.', p: '/ˈzoʊi ˈɔːlweɪz lʌvz ˈiːzi dʒæz ˈmjuːzɪk ↘/' },
+          { t: 'Please close your eyes at the zoo.', p: '/pliːz kloʊz jʊɹ‿aɪz‿æt ðə zuː ↘/' }
+        ]
+      },
+      {
+        sym: '/ʃ/', word: 'she', ipaWord: '/ʃiː/', tag: 'Gió nặng vô thanh',
+        anatomy: {
+          lips: 'Chu tròn môi và đẩy về phía trước như ra hiệu "suỵt!".',
+          tongue: 'Nâng thân lưỡi gần vòm cứng (lùi sau hơn /s/).',
+          jaw: 'Hàm gần khép.',
+          air: 'VÔ THANH — đẩy luồng gió dày, êm; cổ họng không rung.'
+        },
+        vnTip: 'Nếu môi không chu tròn, âm /ʃ/ sẽ biến thành /s/ (she thành see).',
+        words: [
+          { w: 'shop', p: '/ʃɑːp/' }, { w: 'nation', p: '/ˈneɪʃən/' }, { w: 'fish', p: '/fɪʃ/' }, { w: 'sure', p: '/ʃʊɹ/' },
+          { w: 'sugar', p: '/ˈʃʊɡɚ/' }, { w: 'wash', p: '/wɑːʃ/' }, { w: 'English', p: '/ˈɪŋɡlɪʃ/' }, { w: 'special', p: '/ˈspɛʃəl/' }
+        ],
+        pairTitle: 'Đối chiếu /ʃ/ vs. /s/',
+        pairs: [{ w1: 'she /ʃiː/', w2: 'see /siː/' }, { w1: 'short /ʃɔːɹt/', w2: 'sort /sɔːɹt/' }],
+        sentences: [
+          { t: 'She sells fresh fish at the shore shop.', p: '/ʃi sɛlz fɹɛʃ fɪʃ‿æt ðə ʃɔːɹ ʃɑːp ↘/' },
+          { t: 'Sharon washed her special English shirt.', p: '/ˈʃæɹən wɑːʃt hɚ ˈspɛʃəl ˈɪŋɡlɪʃ ʃɝːt ↘/' }
+        ]
+      },
+      {
+        sym: '/tʃ/', word: 'check', ipaWord: '/tʃɛk/', tag: 'Bật gió vô thanh',
+        anatomy: {
+          lips: 'Chu tròn môi về phía trước giống /ʃ/.',
+          tongue: 'Đầu lưỡi ấn gờ lợi trên chặn hơi rồi bật nhanh xuống vị trí /ʃ/.',
+          jaw: 'Hàm mở nhỏ khi bật.',
+          air: 'VÔ THANH — bật hơi mạnh, dứt khoát.'
+        },
+        vnTip: 'Bật hơi mạnh và chu môi hơn chữ "ch" tiếng Việt; bật rõ cả ở cuối từ (watch, rich).',
+        words: [
+          { w: 'chair', p: '/tʃɛɹ/' }, { w: 'teacher', p: '/ˈtiːtʃɚ/' }, { w: 'watch', p: '/wɑːtʃ/' }, { w: 'kitchen', p: '/ˈkɪtʃən/' },
+          { w: 'lunch', p: '/lʌntʃ/' }, { w: 'picture', p: '/ˈpɪktʃɚ/' }, { w: 'future', p: '/ˈfjuːtʃɚ/' }, { w: 'question', p: '/ˈkwɛstʃən/' }
+        ],
+        pairTitle: 'Đối chiếu /tʃ/ vs. /dʒ/',
+        pairs: [{ w1: 'cheap /tʃiːp/', w2: 'jeep /dʒiːp/' }, { w1: 'rich /ɹɪtʃ/', w2: 'ridge /ɹɪdʒ/' }],
+        sentences: [
+          { t: 'The teacher checked the watch in the kitchen.', p: '/ðə ˈtiːtʃɚ tʃɛkt ðə wɑːtʃ‿ɪn ðə ˈkɪtʃən ↘/' },
+          { t: 'Charles chose cheese for lunch.', p: '/tʃɑːɹlz tʃoʊz tʃiːz fɚ lʌntʃ ↘/' }
+        ]
+      },
+      {
+        sym: '/dʒ/', word: 'job', ipaWord: '/dʒɑːb/', tag: 'Bật rung hữu thanh',
+        anatomy: {
+          lips: 'Chu tròn môi về phía trước giống /tʃ/.',
+          tongue: 'Đầu lưỡi chặn hơi ở gờ lợi trên rồi bật xuống vị trí /ʒ/.',
+          jaw: 'Hàm mở nhỏ khi bật.',
+          air: 'HỮU THANH — dây thanh quản rung mạnh ngay từ khoảnh khắc bật lưỡi.'
+        },
+        vnTip: 'Phải chặn lưỡi lên lợi và bật có độ rung rõ ràng (job, change, language, page).',
+        words: [
+          { w: 'just', p: '/dʒʌst/' }, { w: 'change', p: '/tʃeɪndʒ/' }, { w: 'orange', p: '/ˈɔːɹɪndʒ/' }, { w: 'language', p: '/ˈlæŋɡwɪdʒ/' },
+          { w: 'enjoy', p: '/ɪnˈdʒɔɪ/' }, { w: 'college', p: '/ˈkɑːlɪdʒ/' }, { w: 'page', p: '/peɪdʒ/' }, { w: 'bridge', p: '/bɹɪdʒ/' }
+        ],
+        pairTitle: 'Đối chiếu /dʒ/ vs. /j/ (y)',
+        pairs: [{ w1: 'jet /dʒɛt/', w2: 'yet /jɛt/' }, { w1: 'juice /dʒuːs/', w2: 'use /juːz/' }],
+        sentences: [
+          { t: 'George just joined a new language project.', p: '/dʒɔːɹdʒ dʒʌst dʒɔɪnd‿ə nuː ˈlæŋɡwɪdʒ ˈpɹɑːdʒɛkt ↘/' },
+          { t: 'Jenny enjoyed fresh orange juice in June.', p: '/ˈdʒɛni‿ʲɪnˈdʒɔɪd fɹɛʃ ˈɔːɹɪndʒ dʒuːs‿ɪn dʒuːn ↘/' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'ch4', num: 4, icon: 'spellcheck',
+    title: 'Đuôi -ED / -S',
+    fullTitle: 'Chương 4: Quy tắc phát âm Đuôi -ED và Đuôi -S / -ES',
+    desc: 'Quy tắc dựa trên ÂM CUỐI CÙNG (âm thanh, không phải mặt chữ). Có đầy đủ phiên âm cả câu kèm nối âm và hướng ngữ điệu.',
+    type: 'rules',
+    rules: [
+      {
+        tag: 'ĐUÔI -ED (1/3)',
+        title: 'Đọc là /ɪd/ (thêm 1 âm tiết) — Sau âm /t/ và /d/',
+        desc: 'Chỉ khi từ gốc kết thúc bằng âm /t/ hoặc /d/, đuôi -ed mới tách thành một âm tiết riêng là /ɪd/.',
+        examples: [
+          { text: 'wanted / needed / decided', ipa: '/ˈwɑːntɪd/ • /ˈniːdɪd/ • /dɪˈsaɪdɪd/', note: 'Đều tăng thêm 1 âm tiết /ɪd/' },
+          { text: 'started / waited / visited', ipa: '/ˈstɑːɹtɪd/ • /ˈweɪtɪd/ • /ˈvɪzɪtɪd/', note: 'Từ gốc kết thúc bằng /t/ + /ɪd/' },
+          { text: 'We waited and decided together.', ipa: '/wi ˈweɪtɪd‿ən dɪˈsaɪdɪd təˈɡɛðɚ ↘/', note: 'Nối âm /d‿ən/, xuống giọng cuối câu' },
+          { text: 'She visited us and started early.', ipa: '/ʃi ˈvɪzɪtɪd‿ʌs‿ən ˈstɑːɹtɪd‿ˈɝːli ↘/', note: 'Nối /d‿ʌs/, /s‿ən/, /d‿ɝː/' }
+        ]
+      },
+      {
+        tag: 'ĐUÔI -ED (2/3)',
+        title: 'Đọc là /t/ (KHÔNG thêm âm tiết) — Sau âm Vô thanh (/p, k, f, s, ʃ, tʃ/)',
+        desc: 'Khi âm cuối là Vô thanh (không rung cổ), đuôi -ed nối gọn thành /t/.',
+        examples: [
+          { text: 'worked / stopped / helped', ipa: '/wɝːkt/ • /stɑːpt/ • /hɛlpt/', note: 'Đọc gọn 1 âm tiết, bật nhẹ /t/' },
+          { text: 'watched / washed / laughed', ipa: '/wɑːtʃt/ • /wɑːʃt/ • /læft/', note: 'Sau /tʃ, ʃ, f/ nối liền thành /t/' },
+          { text: 'She worked hard and washed the car.', ipa: '/ʃi wɝːkt hɑːɹd‿ən wɑːʃt ðə kɑːɹ ↘/', note: 'work+/t/, wash+/t/, xuống giọng cuối' },
+          { text: 'He stopped and helped his friend.', ipa: '/hi stɑːpt‿ən hɛlpt hɪz fɹɛnd ↘/', note: 'Nối /t‿ən/, xuống giọng cuối câu' }
+        ]
+      },
+      {
+        tag: 'ĐUÔI -ED (3/3)',
+        title: 'Đọc là /d/ (KHÔNG thêm âm tiết) — Sau âm Hữu thanh & Nguyên âm',
+        desc: 'Khi từ gốc kết thúc bằng nguyên âm hoặc phụ âm Hữu thanh (/b, g, v, z, m, n, ŋ, l, ɹ, ð, dʒ/), đọc gọn thành /d/.',
+        examples: [
+          { text: 'played / lived / loved', ipa: '/pleɪd/ • /lɪvd/ • /lʌvd/', note: 'Đọc liền 1 âm tiết, kết thúc /d/' },
+          { text: 'called / cleaned / opened', ipa: '/kɔːld/ • /kliːnd/ • /ˈoʊpənd/', note: 'Nối gọn /d/ sau /l, n/' },
+          { text: 'He called me and played music.', ipa: '/hi kɔːld mi‿ʲən pleɪd ˈmjuːzɪk ↘/', note: 'call+/d/, play+/d/, xuống giọng cuối' },
+          { text: 'They lived here and loved it.', ipa: '/ðeɪ lɪvd hɪɹ‿ən lʌvd‿ɪt ↘/', note: 'Nối /d‿ɪt/ ("love-dit")' }
+        ]
+      },
+      {
+        tag: 'ĐUÔI -S/-ES (1/3)',
+        title: 'Đọc là /ɪz/ (thêm 1 âm tiết) — Sau âm xuýt (/s, z, ʃ, ʒ, tʃ, dʒ/)',
+        desc: 'Sau các âm gió xuýt (-s, -ss, -x, -sh, -ch, -ge, -ce, -ze), đuôi -s/-es tạo thêm 1 âm tiết /ɪz/.',
+        examples: [
+          { text: 'watches / washes / boxes', ipa: '/ˈwɑːtʃɪz/ • /ˈwɑːʃɪz/ • /ˈbɑːksɪz/', note: 'Đều có 2 âm tiết, kết thúc /ɪz/' },
+          { text: 'changes / buses / bridges', ipa: '/ˈtʃeɪndʒɪz/ • /ˈbʌsɪz/ • /ˈbɹɪdʒɪz/', note: 'Thêm 1 âm tiết /ɪz/ rõ ràng' },
+          { text: 'She washes dishes and watches movies.', ipa: '/ʃi ˈwɑːʃɪz ˈdɪʃɪz‿ən ˈwɑːtʃɪz ˈmuːviz ↘/', note: 'washes/dishes/watches = /ɪz/, movies = /z/' }
+        ]
+      },
+      {
+        tag: 'ĐUÔI -S/-ES (2/3)',
+        title: 'Đọc là /s/ (vô thanh) — Sau âm Vô thanh (/p, t, k, f, θ/)',
+        desc: 'Mẹo nhớ: "Thời Phong Kiến Phương Tây" (/t, f, k, p, θ/) → đuôi -s đọc là /s/ sắc gọn.',
+        examples: [
+          { text: 'stops / cats / books / laughs', ipa: '/stɑːps/ • /kæts/ • /bʊks/ • /læfs/', note: 'Không rung cổ ở âm /s/ cuối' },
+          { text: 'He puts three books on the desks.', ipa: '/hi pʊts θɹiː bʊks‿ɑːn ðə dɛsks ↘/', note: 'Nối /ks‿ɑːn/, xuống giọng cuối câu' }
+        ]
+      },
+      {
+        tag: 'ĐUÔI -S/-ES (3/3)',
+        title: 'Đọc là /z/ (hữu thanh rung cổ) — Sau nguyên âm & phụ âm Hữu thanh',
+        desc: 'Tất cả các trường hợp còn lại đọc rung thành /z/.',
+        examples: [
+          { text: 'dogs / plays / loves / cars', ipa: '/dɔːɡz/ • /pleɪz/ • /lʌvz/ • /kɑːɹz/', note: 'Rung cổ họng ở âm /z/ cuối' },
+          { text: 'My friends love dogs and movies.', ipa: '/maɪ fɹɛndz lʌv dɔːɡz‿ən ˈmuːviz ↘/', note: 'Nối /z‿ən/, xuống giọng cuối câu' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'ch5', num: 5, icon: 'bolt',
+    title: 'Biến âm Mỹ',
+    fullTitle: 'Chương 5: Quy tắc Biến âm đặc trưng của người Mỹ',
+    desc: 'Cách người Mỹ xử lý âm /t/ theo trọng âm (Flap T, Silent T, Glottal Stop) và hiện tượng đồng hóa âm.',
+    type: 'rules',
+    rules: [
+      {
+        tag: 'FLAP T',
+        title: '1. Flap T — Âm /t/ kẹp giữa hai nguyên âm biến thành /d/ nhẹ',
+        desc: 'Khi "t/tt" giữa 2 nguyên âm và âm tiết sau không nhấn trọng âm, lưỡi vỗ nhanh lên gờ lợi thành /d/ lướt.',
+        examples: [
+          { text: 'water / better / city / little', ipa: '/ˈwɔːdɚ/ • /ˈbɛdɚ/ • /ˈsɪdi/ • /ˈlɪdəl/', note: 'Đọc lướt như wa-der, be-der, ci-dy' },
+          { text: 'What a good idea!', ipa: '/ˈwʌdə ɡʊd‿aɪˈdiːə ↘/', note: 'What+a nối thành "wa-da", good+idea nối /d‿aɪ/' },
+          { text: 'Get a bottle of water.', ipa: '/ˈɡɛdə ˈbɑːdəl‿əv ˈwɔːdɚ ↘/', note: '3 vị trí Flap T liên tiếp trong 1 câu' }
+        ]
+      },
+      {
+        tag: 'SILENT T',
+        title: '2. Silent T sau âm N — Nuốt âm /t/ khi đứng sau /n/',
+        desc: 'Cụm "nt" đứng sau nguyên âm nhấn trọng âm và trước nguyên âm không nhấn thường lược bỏ /t/.',
+        examples: [
+          { text: 'internet / twenty / center', ipa: '/ˈɪnɚnɛt/ • /ˈtwɛni/ • /ˈsɛnɚ/', note: 'Nghe như inner-net, twenny, senner' },
+          { text: 'I have an interview at twenty.', ipa: '/aɪ hæv‿ən‿ˈɪnɚvjuː‿ʷæt ˈtwɛni ↘/', note: 'interview -> inner-view, twenty -> twenny' }
+        ]
+      },
+      {
+        tag: 'GLOTTAL STOP',
+        title: '3. Glottal Stop — Chặn hơi ở cổ họng trước /ən/',
+        desc: 'Trước các đuôi -tain, -ton, -tten, chặn hơi nhanh ở thanh quản rồi bật thẳng ra /n/.',
+        examples: [
+          { text: 'mountain / button / written', ipa: '/ˈmaʊnʔn̩/ • /ˈbʌʔn̩/ • /ˈɹɪʔn̩/', note: 'Không bật lưỡi chữ T, chặn nhanh ở cổ' },
+          { text: 'It is an important mountain.', ipa: '/ɪd‿ɪz‿ən‿ɪmˈpɔːɹʔn̩t ˈmaʊnʔn̩ ↘/', note: 'Nối /d‿ɪz‿ən‿ɪm/ + Glottal Stop' }
+        ]
+      },
+      {
+        tag: 'ĐỒNG HÓA ÂM',
+        title: '4. Biến âm cụm T+Y → /tʃ/ và D+Y → /dʒ/',
+        desc: 'Khi từ kết thúc bằng /t/ hoặc /d/ đứng ngay trước "you / your", chúng hòa quyện tự nhiên.',
+        examples: [
+          { text: 'Nice to meet you!', ipa: '/naɪs tə ˈmiːtʃu ↘/', note: 'meet + you → /miːtʃu/ ("mee-chu"), xuống giọng' },
+          { text: 'Did you get your ticket?', ipa: '/ˈdɪdʒu ɡɛtʃɚ ˈtɪkɪt ↗/', note: 'did+you → /dɪdʒu/, get+your → /ɡɛtʃɚ/, lên giọng Yes/No' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'ch6', num: 6, icon: 'equalizer',
+    title: 'Trọng âm & Giọng',
+    fullTitle: 'Chương 6: Trọng âm từ, Giảm âm & Ngữ điệu câu (Stress & Intonation)',
+    desc: 'Tất cả ví dụ đều có phiên âm đầy đủ cả câu kèm mũi tên chỉ hướng lên giọng (↗) và xuống giọng (↘).',
+    type: 'rules',
+    rules: [
+      {
+        tag: 'TRỌNG ÂM TỪ',
+        title: '1. Nhấn Cao - Dài - Rõ ở âm tiết trọng âm, giảm âm còn lại thành /ə/',
+        desc: 'Âm tiết mang dấu trọng âm (ˈ) đọc cao độ hơn và dài hơn; các âm tiết không nhấn lướt nhẹ.',
+        examples: [
+          { text: 'I love photography and economy.', ipa: '/aɪ lʌv fəˈtɑːɡɹəfi‿ʲən‿ɪˈkɑːnəmi ↘/', note: 'Nhấn TO trong pho-TO-graphy, CO trong e-CO-nomy; xuống giọng cuối ↘' },
+          { text: 'This information is for development.', ipa: '/ðɪs‿ˌɪnfɚˈmeɪʃən‿ɪz fɚ dɪˈvɛləpmənt ↘/', note: 'Nhấn MAY (infor-MA-tion) và VE (de-VE-lopment); xuống giọng ↘' }
+        ]
+      },
+      {
+        tag: 'GIẢM ÂM',
+        title: '2. Giảm âm Từ chức năng (to, for, and, can, of)',
+        desc: 'Từ nội dung (danh, động, tính, trạng) đọc rõ; từ nối ngắn đọc lướt nhanh để giữ đúng nhịp tiếng Anh Mỹ.',
+        examples: [
+          { text: 'I want to go to the store.', ipa: '/aɪ ˈwɑːnə ɡoʊ tə ðə stɔːɹ ↘/', note: '"want to" → /ˈwɑːnə/, "to" → /tə/, xuống giọng ↘' },
+          { text: 'This gift is for you and me.', ipa: '/ðɪs ɡɪft‿ɪz fɚ ju‿ʷən miː ↘/', note: '"for" → /fɚ/, "and" → /ən/, nối /t‿ɪz/ & /u‿ʷən/' },
+          { text: 'I can do it for you today.', ipa: '/aɪ kən ˈduː‿ʷɪt fɚ ju təˈdeɪ ↘/', note: '"can" khẳng định giảm còn /kən/, xuống giọng ↘' }
+        ]
+      },
+      {
+        tag: 'NGỮ ĐIỆU',
+        title: '3. Quy tắc Lên giọng (↗) & Xuống giọng (↘)',
+        desc: 'Câu hỏi Yes/No lên giọng ở từ cuối (↗). Câu hỏi WH- và câu trần thuật xuống giọng ở từ cuối (↘).',
+        examples: [
+          { text: 'Where do you live?', ipa: '/wɛɹ də ju lɪv ↘/', note: 'Câu hỏi WH- luôn XUỐNG GIỌNG ↘ ở "live"' },
+          { text: 'Do you like hot coffee?', ipa: '/də ju laɪk hɑːt ˈkɔːfi ↗/', note: 'Câu hỏi Yes/No luôn LÊN GIỌNG ↗ ở "coffee"' },
+          { text: 'Are you ready to start now?', ipa: '/ɑːɹ ju ˈɹɛdi tə stɑːɹt naʊ ↗/', note: 'Câu hỏi Yes/No LÊN GIỌNG ↗ ở "now"' },
+          { text: 'I bought apples, bananas, and milk.', ipa: '/aɪ bɔːt‿ˈæpəlz ↗, bəˈnænəz ↗, ən mɪlk ↘/', note: 'Liệt kê: Lên ↗ ở apples & bananas, Xuống ↘ ở milk' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'ch7', num: 7, icon: 'link',
+    title: 'Nối âm',
+    fullTitle: 'Chương 7: Nghệ thuật Nối âm tự nhiên (Connected Speech)',
+    desc: 'Phiên âm đầy đủ của từng câu kèm ký hiệu nối âm (‿) để bạn thấy chính xác vị trí kết nối liền mạch.',
+    type: 'rules',
+    rules: [
+      {
+        tag: 'C ‿ V',
+        title: '1. Phụ âm nối Nguyên âm (Consonant ‿ Vowel)',
+        desc: 'Chuyển phụ âm cuối của từ trước sang làm phụ âm đầu của từ tiếp theo.',
+        examples: [
+          { text: 'Pick it up right away.', ipa: '/pɪk‿ɪd‿ʌp ɹaɪd‿əˈweɪ ↘/', note: 'Đọc liền như "pi-ki-dup rai-da-way"' },
+          { text: 'Turn off the light and check in.', ipa: '/tɝːn‿ɔːf ðə laɪd‿ən tʃɛk‿ɪn ↘/', note: 'Nối /n‿ɔːf/, /d‿ən/, /k‿ɪn/' },
+          { text: 'She ate an apple at eight.', ipa: '/ʃi‿ʲeɪd‿ən‿ˈæpəl‿əd‿eɪt ↘/', note: 'Nối liền 5 chỗ liên tiếp: "she-yei-da-napple-a-deight"' },
+          { text: 'Can I come in and sit on it?', ipa: '/kæn‿aɪ kʌm‿ɪn‿ən sɪd‿ɑːn‿ɪt ↗/', note: 'Câu hỏi Yes/No lên giọng ↗ + nối âm liên hoàn' }
+        ]
+      },
+      {
+        tag: 'C ‿ C',
+        title: '2. Phụ âm giống nhau gặp nhau (Consonant ‿ Consonant)',
+        desc: 'Giữ khẩu hình phụ âm đầu lâu hơn nửa nhịp rồi bật một lần duy nhất.',
+        examples: [
+          { text: 'Please stop pushing the door.', ipa: '/pliːz stɑːp‿pʊʃɪŋ ðə dɔːɹ ↘/', note: 'Nối /p‿p/: giữ môi ở P rồi bật 1 lần' },
+          { text: 'Have a good day at the bus stop.', ipa: '/hæv‿ə ɡʊd‿deɪ‿ʲæt ðə bʌs‿stɑːp ↘/', note: 'Nối /d‿d/ (good day) và /s‿s/ (bus stop)' },
+          { text: 'I need a cup of black coffee.', ipa: '/aɪ niːd‿ə kʌp‿əv blæk‿ˈkɔːfi ↘/', note: 'Nối /k‿k/ trong black coffee' }
+        ]
+      },
+      {
+        tag: 'V ‿ V',
+        title: '3. Nguyên âm nối Nguyên âm (Thêm âm đệm ‿ʷ hoặc ‿ʲ)',
+        desc: 'Sau nguyên âm tròn (/uː, oʊ, aʊ/) chèn nhẹ ‿ʷ; sau nguyên âm dẹt (/iː, eɪ, aɪ/) chèn nhẹ ‿ʲ.',
+        examples: [
+          { text: 'Let\'s go out and do it now.', ipa: '/lɛts ɡoʊ‿ʷaʊd‿ən duː‿ʷɪt naʊ ↘/', note: 'Chèn /w/: "go-wout", "do-wit"' },
+          { text: 'Who is going to open it?', ipa: '/huː‿ʷɪz ˈɡoʊɪŋ tuː‿ʷˈoʊpən‿ɪt ↘/', note: 'Chèn /w/: "who-wiz", "to-wopen-nit", câu hỏi WH- xuống giọng ↘' },
+          { text: 'I agree that we see it clearly.', ipa: '/aɪ‿ʲəˈɡɹiː ðæt wi siː‿ʲɪt ˈklɪɹli ↘/', note: 'Chèn /j/: "I-yagree", "see-yit"' },
+          { text: 'Say it again, please.', ipa: '/seɪ‿ʲɪd‿əˈɡɛn ↗, pliːz ↘/', note: 'Chèn /j/: "say-yi-da-gain"' }
+        ]
+      }
+    ]
+  }
+];
+
+// ==========================================
+// 2. KHO CÂU MẪU THEO 7 CHƯƠNG
+// ==========================================
+const SAMPLE_CATEGORIES = [
+  {
+    id: 's1', icon: 'graphic_eq', title: 'Nguyên âm đơn',
+    items: [
+      { text: 'Please leave the green sheet on the seat.', ipa: '/pliːz liːv ðə ɡɹiːn ʃiːt‿ɑːn ðə siːt ↘/', tone: 'Xuống giọng ↘', link: 'sheet‿on', focus: 'Căng khóe miệng /iː/' },
+      { text: 'Tim is sitting in the big ship.', ipa: '/tɪm‿ɪz ˈsɪdɪŋ‿ɪn ðə bɪɡ ʃɪp ↘/', tone: 'Xuống giọng ↘', link: 'Tim‿is, sitting‿in', focus: 'Thả lỏng cơ mặt /ɪ/' },
+      { text: 'The black cat sat on a flat mat.', ipa: '/ðə blæk kæt sæt‿ɑːn‿ə flæt mæt ↘/', tone: 'Xuống giọng ↘', link: 'sat‿on‿a', focus: 'Hạ hàm sâu /æ/' },
+      { text: 'Tom got a hot coffee at the shop.', ipa: '/tɑːm ɡɑːd‿ə hɑːt ˈkɔːfi‿ʲæt ðə ʃɑːp ↘/', tone: 'Xuống giọng ↘', link: 'got‿a, coffee‿ʲat', focus: 'Mở hàm không tròn môi /ɑː/' },
+      { text: 'The early bird learns to work first.', ipa: '/ði‿ʲˈɝːli bɝːd lɝːnz tə wɝːk fɝːst ↘/', tone: 'Xuống giọng ↘', link: 'The‿ʲearly', focus: 'Cong lưỡi Mỹ /ɝː/' },
+      { text: 'Look at that good cook book.', ipa: '/lʊk‿æt ðæt ɡʊd kʊk bʊk ↘/', tone: 'Xuống giọng ↘', link: 'Look‿at', focus: 'Âm chùng /ʊ/' }
+    ]
+  },
+  {
+    id: 's2', icon: 'trending_up', title: 'Nguyên âm đôi',
+    items: [
+      { text: 'James made a great cake today.', ipa: '/dʒeɪmz meɪd‿ə ɡɹeɪt keɪk təˈdeɪ ↘/', tone: 'Xuống giọng ↘', link: 'made‿a', focus: 'Trượt âm /eɪ/' },
+      { text: 'Go home and close the window slowly.', ipa: '/ɡoʊ hoʊm‿ən kloʊz ðə ˈwɪndoʊ ˈsloʊli ↘/', tone: 'Xuống giọng ↘', link: 'home‿and', focus: 'Chu tròn cuối âm /oʊ/' },
+      { text: 'I would like to drive at night.', ipa: '/aɪ wʊd laɪk tə dɹaɪv‿æt naɪt ↘/', tone: 'Xuống giọng ↘', link: 'drive‿at', focus: 'Trượt sâu /aɪ/' },
+      { text: 'Come down to our house around town.', ipa: '/kʌm daʊn tuː‿ʷaʊɚ haʊs‿əˈɹaʊnd taʊn ↘/', tone: 'Xuống giọng ↘', link: 'to‿ʷour, house‿around', focus: 'Trượt tròn môi /aʊ/' },
+      { text: 'The boy enjoyed the joyful noise.', ipa: '/ðə bɔɪ‿ʲɪnˈdʒɔɪd ðə ˈdʒɔɪfəl nɔɪz ↘/', tone: 'Xuống giọng ↘', link: 'boy‿ʲenjoyed', focus: 'Tròn sang dẹt /ɔɪ/' }
+    ]
+  },
+  {
+    id: 's3', icon: 'record_voice_over', title: 'Phụ âm Mỹ',
+    items: [
+      { text: 'I think thirty-three athletes are healthy.', ipa: '/aɪ θɪŋk ˈθɝːdi θɹiː ˈæθliːts‿ɑːɹ ˈhɛlθi ↘/', tone: 'Xuống giọng ↘', link: 'athletes‿are', focus: 'Thè lưỡi vô thanh /θ/' },
+      { text: 'My mother and father like this weather.', ipa: '/maɪ ˈmʌðɚ‿ən ˈfɑːðɚ laɪk ðɪs ˈwɛðɚ ↘/', tone: 'Xuống giọng ↘', link: 'mother‿and', focus: 'Thè lưỡi rung cổ /ð/' },
+      { text: 'Richard drove his red car around the road.', ipa: '/ˈɹɪtʃɚd dɹoʊv hɪz ɹɛd kɑːɹ‿əˈɹaʊnd ðə ɹoʊd ↘/', tone: 'Xuống giọng ↘', link: 'car‿around', focus: 'Cuộn lưỡi /ɹ/' },
+      { text: 'All the little people will call later.', ipa: '/ɔːl ðə ˈlɪdəl ˈpiːpəl wɪl kɔːl ˈleɪdɚ ↘/', tone: 'Xuống giọng ↘', link: 'Flap T (little, later)', focus: 'Dark L cuối từ /l/' },
+      { text: 'She sells fresh fish at the shore shop.', ipa: '/ʃi sɛlz fɹɛʃ fɪʃ‿æt ðə ʃɔːɹ ʃɑːp ↘/', tone: 'Xuống giọng ↘', link: 'fish‿at', focus: 'Phân biệt /ʃ/ và /s/' },
+      { text: 'George just joined a new language project.', ipa: '/dʒɔːɹdʒ dʒʌst dʒɔɪnd‿ə nuː ˈlæŋɡwɪdʒ ˈpɹɑːdʒɛkt ↘/', tone: 'Xuống giọng ↘', link: 'joined‿a', focus: 'Âm bật rung /dʒ/' }
+    ]
+  },
+  {
+    id: 's4', icon: 'spellcheck', title: 'Đuôi -ED / -S',
+    items: [
+      { text: 'We waited and decided together.', ipa: '/wi ˈweɪtɪd‿ən dɪˈsaɪdɪd təˈɡɛðɚ ↘/', tone: 'Xuống giọng ↘', link: 'waited‿and', focus: 'Đuôi -ed đọc /ɪd/' },
+      { text: 'She worked hard and washed the car.', ipa: '/ʃi wɝːkt hɑːɹd‿ən wɑːʃt ðə kɑːɹ ↘/', tone: 'Xuống giọng ↘', link: 'hard‿and', focus: 'Đuôi -ed đọc /t/' },
+      { text: 'He called me and played music.', ipa: '/hi kɔːld mi‿ʲən pleɪd ˈmjuːzɪk ↘/', tone: 'Xuống giọng ↘', link: 'me‿ʲand', focus: 'Đuôi -ed đọc /d/' },
+      { text: 'She washes dishes and watches movies.', ipa: '/ʃi ˈwɑːʃɪz ˈdɪʃɪz‿ən ˈwɑːtʃɪz ˈmuːviz ↘/', tone: 'Xuống giọng ↘', link: 'dishes‿and', focus: 'Đuôi -es đọc /ɪz/' },
+      { text: 'He puts three books on the desks.', ipa: '/hi pʊts θɹiː bʊks‿ɑːn ðə dɛsks ↘/', tone: 'Xuống giọng ↘', link: 'books‿on', focus: 'Đuôi -s đọc /s/' },
+      { text: 'My friends love dogs and movies.', ipa: '/maɪ fɹɛndz lʌv dɔːɡz‿ən ˈmuːviz ↘/', tone: 'Xuống giọng ↘', link: 'dogs‿and', focus: 'Đuôi -s đọc /z/' }
+    ]
+  },
+  {
+    id: 's5', icon: 'bolt', title: 'Biến âm Mỹ',
+    items: [
+      { text: 'Water is better than coffee in the city.', ipa: '/ˈwɔːdɚ‿ɪz ˈbɛdɚ ðən ˈkɔːfi‿ʲɪn ðə ˈsɪdi ↘/', tone: 'Xuống giọng ↘', link: 'Water‿is, coffee‿ʲin', focus: 'Flap T (water, better, city)' },
+      { text: 'What a good idea to get a bottle of water.', ipa: '/ˈwʌdə ɡʊd‿aɪˈdiːə tə ˈɡɛdə ˈbɑːdəl‿əv ˈwɔːdɚ ↘/', tone: 'Xuống giọng ↘', link: 'What‿a, good‿idea, bottle‿of', focus: 'Flap T liên hoàn' },
+      { text: 'I have an interview at twenty in the center.', ipa: '/aɪ hæv‿ən‿ˈɪnɚvjuː‿ʷæt ˈtwɛni‿ʲɪn ðə ˈsɛnɚ ↘/', tone: 'Xuống giọng ↘', link: 'have‿an‿interview', focus: 'Silent T sau N' },
+      { text: 'Did you get your ticket yet?', ipa: '/ˈdɪdʒu ɡɛtʃɚ ˈtɪkɪt jɛt ↗/', tone: 'Lên giọng ↗ (Yes/No)', link: 'Did‿you → /dɪdʒu/, get‿your → /ɡɛtʃɚ/', focus: 'Đồng hóa âm + Lên giọng' },
+      { text: 'Nice to meet you at the mountain.', ipa: '/naɪs tə ˈmiːtʃu‿ʷæt ðə ˈmaʊnʔn̩ ↘/', tone: 'Xuống giọng ↘', link: 'meet‿you → /miːtʃu/', focus: 'Đồng hóa + Glottal Stop' }
+    ]
+  },
+  {
+    id: 's6', icon: 'equalizer', title: 'Trọng âm & Giọng',
+    items: [
+      { text: 'What is your name?', ipa: '/wʌt‿ɪz jʊɹ neɪm ↘/', tone: 'Xuống giọng ↘ (WH-)', link: 'What‿is', focus: 'Câu hỏi WH- xuống giọng' },
+      { text: 'Do you like hot coffee?', ipa: '/də ju laɪk hɑːt ˈkɔːfi ↗/', tone: 'Lên giọng ↗ (Yes/No)', link: 'Giảm âm: do → /də/', focus: 'Câu hỏi Yes/No lên giọng' },
+      { text: 'Where do you live and work?', ipa: '/wɛɹ də ju lɪv‿ən wɝːk ↘/', tone: 'Xuống giọng ↘ (WH-)', link: 'live‿and', focus: 'Câu hỏi WH- xuống giọng' },
+      { text: 'Are you ready to start now?', ipa: '/ɑːɹ ju ˈɹɛdi tə stɑːɹt naʊ ↗/', tone: 'Lên giọng ↗ (Yes/No)', link: 'Giảm âm: to → /tə/', focus: 'Lên giọng từ cuối' },
+      { text: 'I bought apples, bananas, and milk.', ipa: '/aɪ bɔːt‿ˈæpəlz ↗, bəˈnænəz ↗, ən mɪlk ↘/', tone: 'Lên ↗, Lên ↗, Xuống ↘', link: 'bought‿apples', focus: 'Ngữ điệu liệt kê' }
+    ]
+  },
+  {
+    id: 's7', icon: 'link', title: 'Nối âm',
+    items: [
+      { text: 'Pick it up right away.', ipa: '/pɪk‿ɪd‿ʌp ɹaɪd‿əˈweɪ ↘/', tone: 'Xuống giọng ↘', link: 'Pick‿it‿up, right‿away', focus: 'Phụ âm ‿ Nguyên âm' },
+      { text: 'Turn off the light and check in.', ipa: '/tɝːn‿ɔːf ðə laɪd‿ən tʃɛk‿ɪn ↘/', tone: 'Xuống giọng ↘', link: 'Turn‿off, light‿and, check‿in', focus: 'Nối liền cụm động từ' },
+      { text: 'Have a good day at the bus stop.', ipa: '/hæv‿ə ɡʊd‿deɪ‿ʲæt ðə bʌs‿stɑːp ↘/', tone: 'Xuống giọng ↘', link: 'good‿day, bus‿stop', focus: 'Phụ âm trùng ‿ Phụ âm' },
+      { text: 'Let\'s go out and do it now.', ipa: '/lɛts ɡoʊ‿ʷaʊd‿ən duː‿ʷɪt naʊ ↘/', tone: 'Xuống giọng ↘', link: 'go‿ʷout, do‿ʷit', focus: 'Âm đệm /w/' },
+      { text: 'I agree that we see it clearly.', ipa: '/aɪ‿ʲəˈɡɹiː ðæt wi siː‿ʲɪt ˈklɪɹli ↘/', tone: 'Xuống giọng ↘', link: 'I‿ʲagree, see‿ʲit', focus: 'Âm đệm /j/' }
+    ]
+  }
+];
+
+// ==========================================
+// 3. TỪ ĐIỂN IPA MỞ RỘNG + BỘ CHUYỂN ĐỔI G2P CHUẨN HÓA (SỬA LỖI "name" -> /neɪm/)
+// ==========================================
+const IPA_DICT = {
+  // Đại từ, mạo từ, giới từ, từ nối
+  'i':'aɪ','you':'ju','he':'hi','she':'ʃi','it':'ɪt','we':'wi','they':'ðeɪ',
+  'me':'miː','him':'hɪm','her':'hɚ','us':'ʌs','them':'ðəm',
+  'my':'maɪ','your':'jʊɹ','his':'hɪz','our':'aʊɚ','their':'ðɛɹ',
+  'mine':'maɪn','yours':'jʊɹz','hers':'hɝːz','ours':'aʊɚz','theirs':'ðɛɹz',
+  'myself':'maɪˈsɛlf','yourself':'jʊɹˈsɛlf','himself':'hɪmˈsɛlf','herself':'hɝːˈsɛlf',
+  'a':'ə','an':'ən','the':'ðə','this':'ðɪs','that':'ðæt','these':'ðiːz','those':'ðoʊz',
+  'is':'ɪz','am':'æm','are':'ɑːɹ','was':'wʌz','were':'wɝː','be':'biː','been':'bɪn','being':'ˈbiːɪŋ',
+  'do':'duː','does':'dʌz','did':'dɪd','done':'dʌn','doing':'ˈduːɪŋ',
+  'have':'hæv','has':'hæz','had':'hæd','having':'ˈhævɪŋ',
+  'can':'kən',"can't":'kænt','could':'kʊd','will':'wɪl',"won't":'woʊnt','would':'wʊd','should':'ʃʊd','must':'mʌst','may':'meɪ','might':'maɪt',
+  'to':'tə','for':'fɚ','of':'əv','in':'ɪn','on':'ɑːn','at':'æt','by':'baɪ','with':'wɪθ','without':'wɪˈðaʊt',
+  'from':'fɹʌm','about':'əˈbaʊt','into':'ˈɪntu','out':'aʊt','up':'ʌp','down':'daʊn','off':'ɔːf','over':'ˈoʊvɚ',
+  'under':'ˈʌndɚ','around':'əˈɹaʊnd','away':'əˈweɪ','through':'θɹuː','between':'bɪˈtwiːn','before':'bɪˈfɔːɹ','after':'ˈæftɚ',
+  'and':'ən','or':'ɔːɹ','but':'bʌt','so':'soʊ','because':'bɪˈkɔːz','if':'ɪf','when':'wɛn','while':'waɪl','until':'ənˈtɪl',
+  'what':'wʌt',"what's":'wʌts','where':'wɛɹ',"where's":'wɛɹz','why':'waɪ','who':'huː',"who's":'huːz','how':'haʊ',"how's":'haʊz','which':'wɪtʃ',
+  'not':'nɑːt',"don't":'doʊnt',"doesn't":'ˈdʌzənt',"didn't":'ˈdɪdənt',"isn't":'ˈɪzənt',"aren't":'ɑːɹnt',"wasn't":'ˈwʌzənt',
+  "i'm":'aɪm',"you're":'jʊɹ',"he's":'hiːz',"she's":'ʃiːz',"it's":'ɪts',"we're":'wɪɹ',"they're":'ðɛɹ',"let's":'lɛts',"that's":'ðæts',
+  'yes':'jɛs','no':'noʊ','please':'pliːz','thank':'θæŋk','thanks':'θæŋks','sorry':'ˈsɑːɹi','excuse':'ɪkˈskjuːz','welcome':'ˈwɛlkəm',
+  'hello':'həˈloʊ','hi':'haɪ','bye':'baɪ','goodbye':'ɡʊdˈbaɪ','hey':'heɪ',
+
+  // Từ cực kỳ thông dụng (bao gồm name, game, same, place, face, late...)
+  'name':'neɪm','same':'seɪm','game':'ɡeɪm','came':'keɪm','place':'pleɪs','face':'feɪs','space':'speɪs','case':'keɪs',
+  'late':'leɪt','date':'deɪt','gate':'ɡeɪt','plate':'pleɪt','state':'steɪt','rate':'ɹeɪt','mate':'meɪt','hate':'heɪt',
+  'make':'meɪk','take':'teɪk','cake':'keɪk','lake':'leɪk','wake':'weɪk','bake':'beɪk','shake':'ʃeɪk','mistake':'mɪˈsteɪk',
+  'page':'peɪdʒ','age':'eɪdʒ','stage':'steɪdʒ','change':'tʃeɪndʒ','strange':'stɹeɪndʒ','safe':'seɪf','save':'seɪv','wave':'weɪv',
+  'time':'taɪm','line':'laɪn','fine':'faɪn','nine':'naɪn','shine':'ʃaɪn','wine':'waɪn','life':'laɪf','wife':'waɪf','knife':'naɪf',
+  'five':'faɪv','drive':'dɹaɪv','live':'lɪv','give':'ɡɪv','like':'laɪk','bike':'baɪk','hike':'haɪk','nice':'naɪs','price':'pɹaɪs',
+  'rice':'ɹaɪs','ice':'aɪs','twice':'twaɪs','slice':'slaɪs','smile':'smaɪl','while':'waɪl','mile':'maɪl','file':'faɪl','style':'staɪl',
+  'side':'saɪd','ride':'ɹaɪd','wide':'waɪd','hide':'haɪd','guide':'ɡaɪd','inside':'ɪnˈsaɪd','outside':'aʊtˈsaɪd','decide':'dɪˈsaɪd',
+  'write':'ɹaɪt','white':'waɪt','quite':'kwaɪt','bite':'baɪt','site':'saɪt','kite':'kaɪt','polite':'pəˈlaɪt','invite':'ɪnˈvaɪt',
+  'home':'hoʊm','phone':'foʊn','stone':'stoʊn','zone':'zoʊn','alone':'əˈloʊn','tone':'toʊn','bone':'boʊn','cone':'koʊn',
+  'close':'kloʊz','nose':'noʊz','rose':'ɹoʊz','chose':'tʃoʊz','note':'noʊt','vote':'voʊt','quote':'kwoʊt','joke':'dʒoʊk','spoke':'spoʊk',
+  'smoke':'smoʊk','broke':'bɹoʊk','woke':'woʊk','hope':'hoʊp','rope':'ɹoʊp','scope':'skoʊp','hole':'hoʊl','role':'ɹoʊl','whole':'hoʊl',
+  'use':'juːz','cute':'kjuːt','huge':'hjuːdʒ','music':'ˈmjuːzɪk','future':'ˈfjuːtʃɚ','rule':'ɹuːl','june':'dʒuːn','tune':'tuːn',
+
+  // Thời gian, số đếm, gia đình, học tập, giao tiếp
+  'morning':'ˈmɔːɹnɪŋ','afternoon':'ˌæftɚˈnuːn','evening':'ˈiːvnɪŋ','night':'naɪt','today':'təˈdeɪ',
+  'tomorrow':'təˈmɑːɹoʊ','yesterday':'ˈjɛstɚdeɪ','now':'naʊ','later':'ˈleɪdɚ','soon':'suːn','already':'ɔːlˈɹɛdi',
+  'always':'ˈɔːlweɪz','usually':'ˈjuːʒuəli','often':'ˈɔːfən','sometimes':'ˈsʌmtaɪmz','never':'ˈnɛvɚ','ever':'ˈɛvɚ',
+  'very':'ˈvɛɹi','really':'ˈɹiːli','just':'dʒʌst','only':'ˈoʊnli','also':'ˈɔːlsoʊ','too':'tuː','more':'mɔːɹ','most':'moʊst',
+  'many':'ˈmɛni','much':'mʌtʃ','some':'sʌm','any':'ˈɛni','all':'ɔːl','both':'boʊθ','each':'iːtʃ','every':'ˈɛvɹi','other':'ˈʌðɚ','another':'əˈnʌðɚ',
+  'one':'wʌn','two':'tuː','three':'θɹiː','four':'fɔːɹ','five':'faɪv','six':'sɪks','seven':'ˈsɛvən','eight':'eɪt','nine':'naɪn','ten':'tɛn',
+  'twenty':'ˈtwɛni','thirty':'ˈθɝːdi','hundred':'ˈhʌndɹəd','thousand':'ˈθaʊzənd','first':'fɝːst','second':'ˈsɛkənd','third':'θɝːd','last':'læst','next':'nɛkst',
+  'want':'wɑːnt','need':'niːd','love':'lʌv','know':'noʊ','think':'θɪŋk','believe':'bɪˈliːv','understand':'ˌʌndɚˈstænd','remember':'ɹɪˈmɛmbɚ','forget':'fɚˈɡɛt',
+  'see':'siː','look':'lʊk','watch':'wɑːtʃ','hear':'hɪɹ','heard':'hɝːd','listen':'ˈlɪsən','speak':'spiːk','talk':'tɔːk','say':'seɪ','said':'sɛd','tell':'tɛl','told':'toʊld','ask':'æsk','call':'kɔːl',
+  'go':'ɡoʊ','come':'kʌm','get':'ɡɛt','got':'ɡɑːt','made':'meɪd','put':'pʊt','pick':'pɪk','turn':'tɝːn','check':'tʃɛk',
+  'open':'ˈoʊpən','start':'stɑːɹt','stop':'stɑːp','wait':'weɪt','help':'hɛlp','work':'wɝːk','study':'ˈstʌdi','learn':'lɝːn','practice':'ˈpɹæktɪs',
+  'read':'ɹiːd','eat':'iːt','ate':'eɪt','drink':'dɹɪŋk','sleep':'sliːp','walk':'wɔːk','run':'ɹʌn','ran':'ɹæn','play':'pleɪ','leave':'liːv','left':'lɛft','meet':'miːt','met':'mɛt',
+  'buy':'baɪ','bought':'bɔːt','pay':'peɪ','paid':'peɪd','find':'faɪnd','found':'faʊnd','keep':'kiːp','kept':'kɛpt','feel':'fiːl','felt':'fɛlt',
+  'try':'tɹaɪ','enjoy':'ɪnˈdʒɔɪ','agree':'əˈɡɹiː','wash':'wɑːʃ','clean':'kliːn','cook':'kʊk','visit':'ˈvɪzɪt','travel':'ˈtɹævəl','move':'muːv','send':'sɛnd','sent':'sɛnt','bring':'bɹɪŋ','show':'ʃoʊ','sit':'sɪt','sat':'sæt','stand':'stænd','hold':'hoʊld',
+  'water':'ˈwɔːdɚ','coffee':'ˈkɔːfi','tea':'tiː','milk':'mɪlk','juice':'dʒuːs','food':'fuːd','bread':'bɹɛd','breakfast':'ˈbɹɛkfəst','lunch':'lʌntʃ','dinner':'ˈdɪnɚ',
+  'apple':'ˈæpəl','banana':'bəˈnænə','orange':'ˈɔːɹɪndʒ','fruit':'fɹuːt','sugar':'ˈʃʊɡɚ','cheese':'tʃiːz',
+  'day':'deɪ','week':'wiːk','month':'mʌnθ','year':'jɪɹ','hour':'aʊɚ','minute':'ˈmɪnɪt','moment':'ˈmoʊmənt',
+  'people':'ˈpiːpəl','person':'ˈpɝːsən','man':'mæn','men':'mɛn','woman':'ˈwʊmən','women':'ˈwɪmɪn','child':'tʃaɪld','children':'ˈtʃɪldɹən','boy':'bɔɪ','girl':'ɡɝːl',
+  'friend':'fɹɛnd','family':'ˈfæməli','mother':'ˈmʌðɚ','father':'ˈfɑːðɚ','brother':'ˈbɹʌðɚ','sister':'ˈsɪstɚ','daughter':'ˈdɔːdɚ','son':'sʌn','parent':'ˈpɛɹənt',
+  'teacher':'ˈtiːtʃɚ','doctor':'ˈdɑːktɚ','student':'ˈstuːdənt','nurse':'nɝːs','police':'pəˈliːs','athlete':'ˈæθliːt',
+  'house':'haʊs','room':'ɹuːm','kitchen':'ˈkɪtʃən','school':'skuːl','college':'ˈkɑːlɪdʒ','class':'klæs','office':'ˈɔːfɪs','city':'ˈsɪdi','town':'taʊn','country':'ˈkʌntɹi','vietnam':'ˌvjɛtˈnɑːm',
+  'street':'stɹiːt','road':'ɹoʊd','park':'pɑːɹk','beach':'biːtʃ','shop':'ʃɑːp','store':'stɔːɹ','station':'ˈsteɪʃən','bridge':'bɹɪdʒ','car':'kɑːɹ','bus':'bʌs','train':'tɹeɪn','boat':'boʊt',
+  'book':'bʊk','paper':'ˈpeɪpɚ','pen':'pɛn','table':'ˈteɪbəl','chair':'tʃɛɹ','door':'dɔːɹ','window':'ˈwɪndoʊ','bed':'bɛd','sofa':'ˈsoʊfə','desk':'dɛsk','cup':'kʌp','bottle':'ˈbɑːdəl','box':'bɑːks','bag':'bæɡ','ticket':'ˈtɪkɪt','key':'kiː','clock':'klɑːk',
+  'light':'laɪt','right':'ɹaɪt','world':'wɝːld','earth':'ɝːθ','english':'ˈɪŋɡlɪʃ','american':'əˈmɛɹɪkən','accent':'ˈæksɛnt','language':'ˈlæŋɡwɪdʒ','word':'wɝːd','sentence':'ˈsɛntəns','sound':'saʊnd','voice':'vɔɪs',
+  'movie':'ˈmuːvi','story':'ˈstɔːɹi','picture':'ˈpɪktʃɚ','camera':'ˈkæmɚə','computer':'kəmˈpjuːdɚ','internet':'ˈɪnɚnɛt','project':'ˈpɹɑːdʒɛkt','job':'dʒɑːb','money':'ˈmʌni','dollar':'ˈdɑːlɚ',
+  'problem':'ˈpɹɑːbləm','idea':'aɪˈdiːə','plan':'plæn','choice':'tʃɔɪs','question':'ˈkwɛstʃən','answer':'ˈænsɚ','reason':'ˈɹiːzən','information':'ˌɪnfɚˈmeɪʃən','development':'dɪˈvɛləpmənt','economy':'ɪˈkɑːnəmi','photography':'fəˈtɑːɡɹəfi',
+  'weather':'ˈwɛðɚ','sun':'sʌn','rain':'ɹeɪn','cloud':'klaʊd','flower':'ˈflaʊɚ','tree':'tɹiː','leaf':'liːf','cat':'kæt','dog':'dɔːɡ','bird':'bɝːd','fish':'fɪʃ','sheep':'ʃiːp','ship':'ʃɪp',
+  'good':'ɡʊd','great':'ɡɹeɪt','better':'ˈbɛdɚ','best':'bɛst','bad':'bæd','worse':'wɝːs','worst':'wɝːst',
+  'big':'bɪɡ','small':'smɔːl','little':'ˈlɪdəl','new':'nuː','old':'oʊld','young':'jʌŋ','long':'lɔːŋ','short':'ʃɔːɹt','high':'haɪ','low':'loʊ',
+  'hot':'hɑːt','cold':'koʊld','warm':'wɔːɹm','cool':'kuːl','easy':'ˈiːzi','hard':'hɑːɹd','fast':'fæst','slow':'sloʊ','quick':'kwɪk','early':'ˈɝːli',
+  'happy':'ˈhæpi','sad':'sæd','ready':'ˈɹɛdi','busy':'ˈbɪzi','free':'fɹiː','full':'fʊl','true':'tɹuː','sure':'ʃʊɹ','clear':'klɪɹ','special':'ˈspɛʃəl','common':'ˈkɑːmən','local':'ˈloʊkəl','healthy':'ˈhɛlθi','pretty':'ˈpɹɪdi','beautiful':'ˈbjuːdəfəl','wonderful':'ˈwʌndɚfəl','important':'ɪmˈpɔːɹʔn̩t','different':'ˈdɪfɹənt','possible':'ˈpɑːsəbəl',
+  'red':'ɹɛd','blue':'bluː','green':'ɡɹiːn','black':'blæk','yellow':'ˈjɛloʊ','purple':'ˈpɝːpəl','pink':'pɪŋk','silver':'ˈsɪlvɚ',
+  'mountain':'ˈmaʊnʔn̩','button':'ˈbʌʔn̩','written':'ˈɹɪʔn̩','certain':'ˈsɝːʔn̩','center':'ˈsɛnɚ','interview':'ˈɪnɚvjuː','printer':'ˈpɹɪnɚ',
+  'here':'hɪɹ','there':'ðɛɹ','again':'əˈɡɛn','together':'təˈɡɛðɚ','well':'wɛl','than':'ðən','then':'ðɛn','now':'naʊ','very':'ˈvɛɹi','enough':'ɪˈnʌf','nothing':'ˈnʌθɪŋ','something':'ˈsʌmθɪŋ','everything':'ˈɛvɹiθɪŋ','everyone':'ˈɛvɹiwʌn','someone':'ˈsʌmwʌn','anyone':'ˈɛniwʌn',
+  'eye':'aɪ','eyes':'aɪz','head':'hɛd','mouth':'maʊθ','hand':'hænd','foot':'fʊt','feet':'fiːt','heart':'hɑːɹt','shirt':'ʃɝːt','coat':'koʊt','hat':'hæt','gift':'ɡɪft','letter':'ˈlɛdɚ','matter':'ˈmædɚ','number':'ˈnʌmbɚ','summer':'ˈsʌmɚ','winter':'ˈwɪntɚ','spring':'spɹɪŋ','fall':'fɔːl'
+};
+
+const FUNCTION_WORDS = new Set([
+  'a','an','the','to','for','of','in','on','at','and','or','but','is','am','are','was','were',
+  'do','does','did','can','could','will','would','should','have','has','had','you','he','she','it','we','they','my','your','his','her','our','their','that','than','as'
+]);
+const YES_NO_STARTERS = new Set(['do','does','did','is','am','are','was','were','can','could','will','would','should','have','has','had','may']);
+const WH_STARTERS = new Set(['what','where','when','why','who','whom','whose','which','how']);
+
+function addEndingEdIPA(baseIpa) {
+  if (/[td]$/.test(baseIpa)) return baseIpa + 'ɪd';
+  if (/(p|k|f|s|ʃ|tʃ|θ)$/.test(baseIpa)) return baseIpa + 't';
+  return baseIpa + 'd';
+}
+
+function addEndingSIPA(baseIpa) {
+  if (/(s|z|ʃ|ʒ|tʃ|dʒ)$/.test(baseIpa)) return baseIpa + 'ɪz';
+  if (/(p|t|k|f|θ)$/.test(baseIpa)) return baseIpa + 's';
+  return baseIpa + 'z';
+}
+
+function fallbackWordToIPA(word) {
+  let w = word.toLowerCase().replace(/[^a-z']/g, '');
+  if (!w) return '';
+  if (IPA_DICT[w]) return IPA_DICT[w];
+
+  // 1. Tách hậu tố hình thái (-ed, -s/-es, -ing, -ly) nếu từ gốc có trong từ điển
+  if (w.endsWith('ed') && w.length > 3) {
+    const r1 = w.slice(0, -2);
+    const r2 = w.slice(0, -1); // e.g. liked -> like
+    const r3 = (r1.length > 2 && r1.slice(-1) === r1.slice(-2, -1)) ? r1.slice(0, -1) : ''; // stopped -> stop
+    const r4 = w.endsWith('ied') ? w.slice(0, -3) + 'y' : '';
+    const base = IPA_DICT[r1] || IPA_DICT[r2] || (r3 && IPA_DICT[r3]) || (r4 && IPA_DICT[r4]);
+    if (base) return addEndingEdIPA(base);
+  }
+  if (w.endsWith('es') && w.length > 3) {
+    const r1 = w.slice(0, -2);
+    const r2 = w.slice(0, -1);
+    const r3 = w.endsWith('ies') ? w.slice(0, -3) + 'y' : '';
+    const base = IPA_DICT[r1] || IPA_DICT[r2] || (r3 && IPA_DICT[r3]);
+    if (base) return addEndingSIPA(base);
+  }
+  if (w.endsWith('s') && !w.endsWith('ss') && w.length > 2) {
+    const r1 = w.slice(0, -1);
+    if (IPA_DICT[r1]) return addEndingSIPA(IPA_DICT[r1]);
+  }
+  if (w.endsWith('ing') && w.length > 4) {
+    const r1 = w.slice(0, -3);
+    const r2 = r1 + 'e';
+    const r3 = (r1.length > 2 && r1.slice(-1) === r1.slice(-2, -1)) ? r1.slice(0, -1) : '';
+    const base = IPA_DICT[r1] || IPA_DICT[r2] || (r3 && IPA_DICT[r3]);
+    if (base) return base + 'ɪŋ';
+  }
+  if (w.endsWith('ly') && w.length > 3) {
+    const r1 = w.slice(0, -2);
+    if (IPA_DICT[r1]) return IPA_DICT[r1] + 'li';
+  }
+
+  // 2. Quy tắc G2P chuẩn hóa cho từ chưa có trong từ điển (xử lý Magic-E, tổ hợp nguyên âm/phụ âm)
+  let s = w;
+  // Âm câm đầu từ
+  s = s.replace(/^kn/, 'n').replace(/^wr/, 'ɹ').replace(/^wh/, 'w');
+  // Đuôi đặc trưng
+  s = s.replace(/tion$/, 'ʃən').replace(/sion$/, 'ʒən').replace(/ture$/, 'tʃɚ').replace(/ing$/, 'ɪŋ').replace(/ness$/, 'nəs').replace(/ment$/, 'mənt');
+  // Magic E (CVCe): name -> neɪm, time -> taɪm, home -> hoʊm, cute -> kjuːt, these -> ðiːz
+  s = s.replace(/a([bcdfghjklmnpqrstvwxyz])e$/, 'eɪ$1');
+  s = s.replace(/i([bcdfghjklmnpqrstvwxyz])e$/, 'aɪ$1');
+  s = s.replace(/o([bcdfghjklmnpqrstvwxyz])e$/, 'oʊ$1');
+  s = s.replace(/u([bcdfghjklmnpqrstvwxyz])e$/, 'uː$1');
+  s = s.replace(/e([bcdfghjklmnpqrstvwxyz])e$/, 'iː$1');
+  // Tổ hợp phụ âm
+  s = s.replace(/tch/g, 'tʃ').replace(/dge/g, 'dʒ').replace(/sh/g, 'ʃ').replace(/ch/g, 'tʃ').replace(/th/g, 'θ').replace(/ph/g, 'f').replace(/ck/g, 'k').replace(/ng/g, 'ŋ').replace(/qu/g, 'kw');
+  // Tổ hợp nguyên âm
+  s = s.replace(/igh/g, 'aɪ').replace(/ee|ea/g, 'iː').replace(/oo/g, 'uː').replace(/ai|ay/g, 'eɪ').replace(/oa/g, 'oʊ').replace(/ou|ow/g, 'aʊ').replace(/oi|oy/g, 'ɔɪ').replace(/au|aw/g, 'ɔː');
+  // R-controlled vowels
+  s = s.replace(/er$|or$/g, 'ɚ').replace(/ir|ur|er/g, 'ɝː').replace(/ar/g, 'ɑːɹ').replace(/or/g, 'ɔːɹ');
+  // Chữ cái đơn còn lại
+  s = s.replace(/c(?=[eiy])/g, 's').replace(/c/g, 'k').replace(/x/g, 'ks').replace(/y$/g, 'i').replace(/r/g, 'ɹ');
+  s = s.replace(/e$/, '');
+  return s || w;
+}
+
+function endsWithVowelSound(ipa) { return /[iɪeɛæɑɔʌəɝɚʊuoː]$/.test(ipa); }
+function startsWithVowelSound(ipa) { return /^[ˈˌ]?[iɪeɛæɑɔʌəɝɚʊuo]/.test(ipa); }
+function endsWithRoundVowel(ipa) { return /(uː|oʊ|aʊ|ʊ)$/.test(ipa); }
+function endsWithSpreadVowel(ipa) { return /(iː|eɪ|aɪ|ɔɪ|i)$/.test(ipa); }
+
+function analyzeFreeText() {
+  const raw = document.getElementById('customPhraseInput').value.trim();
+  const outEl = document.getElementById('freeAnalyzerOutput');
+  if (!raw) {
+    outEl.innerHTML = '<div style="color:var(--text-muted); font-size:13.5px;">Nhập từ, cụm từ hoặc câu tiếng Anh phía trên để xem phân tích phiên âm IPA, ngữ điệu và nối âm.</div>';
+    return;
+  }
+
+  const tokens = raw.split(/\s+/).filter(Boolean);
+  const wordInfos = tokens.map(tok => {
+    const clean = tok.toLowerCase().replace(/[^a-z']/g, '');
+    const punct = tok.replace(/[a-zA-Z']/g, '');
+    const ipa = fallbackWordToIPA(clean);
+    return { raw: tok, clean, punct, ipa };
+  });
+
+  const firstClean = wordInfos[0]?.clean || '';
+  const hasQuestion = raw.includes('?');
+  const hasComma = raw.includes(',');
+  let endArrow = '↘';
+  let toneExplanation = [];
+
+  if (tokens.length === 1) {
+    endArrow = '↘';
+    toneExplanation.push('Đọc từ đơn lẻ: Nhấn rõ âm tiết mang dấu trọng âm (ˈ), hạ nhẹ giọng cuối từ (↘).');
+  } else if (hasQuestion && YES_NO_STARTERS.has(firstClean)) {
+    endArrow = '↗';
+    toneExplanation.push('<strong>Câu hỏi Yes/No</strong> (bắt đầu bằng "' + wordInfos[0].raw + '"): <strong>Lên giọng (↗)</strong> ở từ cuối câu.');
+  } else if (hasQuestion && WH_STARTERS.has(firstClean)) {
+    endArrow = '↘';
+    toneExplanation.push('<strong>Câu hỏi WH-</strong> (bắt đầu bằng "' + wordInfos[0].raw + '"): <strong>Xuống giọng (↘)</strong> tự nhiên ở cuối câu.');
+  } else if (hasQuestion) {
+    endArrow = '↗';
+    toneExplanation.push('Câu hỏi xác nhận: <strong>Lên giọng (↗)</strong> ở cuối câu.');
+  } else {
+    endArrow = '↘';
+    toneExplanation.push('<strong>Câu trần thuật / Cụm từ</strong>: <strong>Xuống giọng (↘)</strong> ở từ mang nội dung cuối cùng.');
+  }
+
+  if (hasComma) {
+    toneExplanation.push('Có dấu phẩy ngắt ý / liệt kê: <strong>Lên nhẹ giọng (↗)</strong> trước dấu phẩy.');
+  }
+
+  const reducedFound = wordInfos.filter(w => FUNCTION_WORDS.has(w.clean)).map(w => w.clean);
+  if (reducedFound.length) {
+    const uniqueRed = [...new Set(reducedFound)].slice(0, 5);
+    toneExplanation.push('Giảm âm đọc lướt các từ chức năng: <strong>' + uniqueRed.join(', ') + '</strong>.');
+  }
+
+  let ipaParts = [];
+  let linkTips = [];
+
+  for (let i = 0; i < wordInfos.length; i++) {
+    const cur = wordInfos[i];
+    const next = wordInfos[i + 1];
+    let connector = ' ';
+
+    if (next && (next.clean === 'you' || next.clean === 'your')) {
+      if (cur.clean.endsWith('t') || cur.ipa.endsWith('t')) {
+        linkTips.push(`<strong>Đồng hóa âm:</strong> "${cur.raw} ${next.raw}" → nối thành <strong>/tʃ/</strong> ("-chu / -chɚ").`);
+        connector = '<span class="link-mark">‿</span>';
+      } else if (cur.clean.endsWith('d') || cur.ipa.endsWith('d')) {
+        linkTips.push(`<strong>Đồng hóa âm:</strong> "${cur.raw} ${next.raw}" → nối thành <strong>/dʒ/</strong> ("-ju / -jɚ").`);
+        connector = '<span class="link-mark">‿</span>';
+      }
+    }
+
+    if (next && connector === ' ' && !cur.punct.includes(',') && !cur.punct.includes('.')) {
+      const curEndsV = endsWithVowelSound(cur.ipa);
+      const nextStartsV = startsWithVowelSound(next.ipa);
+      const lastChar = cur.ipa.slice(-1);
+      const firstNextChar = next.ipa.replace(/^[ˈˌ]/, '').slice(0, 1);
+
+      if (!curEndsV && nextStartsV) {
+        connector = '<span class="link-mark">‿</span>';
+        linkTips.push(`<strong>Phụ âm ‿ Nguyên âm:</strong> "${cur.raw} ‿ ${next.raw}" — nối phụ âm cuối sang nguyên âm đầu.`);
+      } else if (curEndsV && nextStartsV) {
+        if (endsWithRoundVowel(cur.ipa)) {
+          connector = '<span class="link-mark">‿ʷ</span>';
+          linkTips.push(`<strong>Chèn âm đệm /w/:</strong> "${cur.raw} ‿ʷ ${next.raw}" — chu tròn môi chuyển sang từ sau.`);
+        } else if (endsWithSpreadVowel(cur.ipa)) {
+          connector = '<span class="link-mark">‿ʲ</span>';
+          linkTips.push(`<strong>Chèn âm đệm /j/:</strong> "${cur.raw} ‿ʲ ${next.raw}" — thêm nhẹ âm "y" giữa 2 nguyên âm.`);
+        }
+      } else if (!curEndsV && !nextStartsV && lastChar === firstNextChar && /[pbtdkgfvszmnl]/.test(lastChar)) {
+        connector = '<span class="link-mark">‿</span>';
+        linkTips.push(`<strong>Phụ âm trùng nhau:</strong> "${cur.raw} ‿ ${next.raw}" — giữ hơi ở /${lastChar}/ rồi bật 1 lần.`);
+      }
+    }
+
+    if (['water','better','city','little','bottle','computer','later','matter'].includes(cur.clean)) {
+      linkTips.push(`<strong>Flap T:</strong> "${cur.raw}" đọc chữ "t" lướt nhẹ như <strong>/d/</strong> (<span class="ipa-font">/${cur.ipa}/</span>).`);
+    }
+
+    let piece = cur.ipa;
+    if (cur.punct.includes(',')) piece += ' <span class="intonation-arrow arrow-up">↗</span>,';
+    ipaParts.push(piece + (i < wordInfos.length - 1 ? connector : ''));
+  }
+
+  const endBadge = endArrow === '↗'
+    ? '<span class="intonation-arrow arrow-up">↗ Lên giọng</span>'
+    : '<span class="intonation-arrow arrow-down">↘ Xuống giọng</span>';
+
+  if (linkTips.length === 0) {
+    linkTips.push('Không có vị trí nối âm bắt buộc giữa các từ; tập trung nhấn rõ trọng âm và bật phụ âm cuối.');
+  }
+
+  outEl.innerHTML = `
+    <div>
+      <div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:5px;">Phiên âm IPA cả câu (kèm ký hiệu nối âm ‿ và hướng giọng):</div>
+      <div class="analyzer-ipa-line ipa-font">/ ${ipaParts.join('')} / ${endBadge}</div>
+    </div>
+    <div class="analyzer-grid">
+      <div class="analyzer-card">
+        <h4><span class="msr msr-sm" style="color:var(--blue);">equalizer</span> Hướng dẫn Ngữ điệu & Trọng âm</h4>
+        <ul class="analyzer-list">${toneExplanation.map(t => `<li>${t}</li>`).join('')}</ul>
+      </div>
+      <div class="analyzer-card">
+        <h4><span class="msr msr-sm" style="color:var(--brand);">link</span> Vị trí Nối âm & Biến âm cần chú ý</h4>
+        <ul class="analyzer-list">${linkTips.slice(0, 5).map(t => `<li>${t}</li>`).join('')}</ul>
+      </div>
+    </div>
+  `;
+}
+
+const FREE_QUICK_EXAMPLES = [
+  'What is your name?',
+  'Do you want to pick it up right now?',
+  'Water is better than coffee in the city.',
+  'Let\'s go out and see it together.',
+  'I bought apples, bananas, and milk.'
+];
+
+// ==========================================
+// 4. NGÂN HÀNG LUYỆN TAI 6 CHỦ ĐỀ CHUYÊN SÂU
+// ==========================================
+const DRILL_CATEGORIES = [
+  { id: 'all', icon: 'apps', title: 'Tất cả' },
+  { id: 'vowels', icon: 'graphic_eq', title: 'Nguyên âm dễ nhầm' },
+  { id: 'consonants', icon: 'record_voice_over', title: 'Phụ âm dễ nhầm' },
+  { id: 'endings', icon: 'spellcheck', title: 'Đuôi -ED / -S' },
+  { id: 'stress', icon: 'equalizer', title: 'Trọng âm' },
+  { id: 'intonation', icon: 'trending_up', title: 'Ngữ điệu' },
+  { id: 'linking', icon: 'link', title: 'Nối âm' }
+];
+
+const DRILL_BANK = [
+  // 1. Nguyên âm dễ nhầm
+  { cat: 'vowels', label: 'Nguyên âm dễ nhầm', prompt: 'Nghe và chọn đúng từ:', audio: 'sheep', answer: 'sheep /ʃiːp/', options: ['sheep /ʃiːp/', 'ship /ʃɪp/'], hint: 'Căng khóe miệng /iː/ (sheep) vs. Thả lỏng cơ mặt /ɪ/ (ship).' },
+  { cat: 'vowels', label: 'Nguyên âm dễ nhầm', prompt: 'Nghe và chọn đúng từ:', audio: 'ship', answer: 'ship /ʃɪp/', options: ['sheep /ʃiːp/', 'ship /ʃɪp/'], hint: 'Âm /ɪ/ thả lỏng và gọn hơn /iː/.' },
+  { cat: 'vowels', label: 'Nguyên âm dễ nhầm', prompt: 'Nghe và chọn đúng từ:', audio: 'bad', answer: 'bad /bæd/', options: ['bed /bɛd/', 'bad /bæd/'], hint: 'Âm /æ/ hạ hàm sâu và mở rộng miệng hơn /ɛ/.' },
+  { cat: 'vowels', label: 'Nguyên âm dễ nhầm', prompt: 'Nghe và chọn đúng từ:', audio: 'bed', answer: 'bed /bɛd/', options: ['bed /bɛd/', 'bad /bæd/'], hint: 'Âm /ɛ/ mở hàm vừa tự nhiên, gọn hơn /æ/.' },
+  { cat: 'vowels', label: 'Nguyên âm dễ nhầm', prompt: 'Nghe và chọn đúng từ:', audio: 'full', answer: 'full /fʊl/', options: ['full /fʊl/', 'fool /fuːl/'], hint: 'Âm /ʊ/ thả lỏng môi vs. /uː/ chu môi tròn căng.' },
+  { cat: 'vowels', label: 'Nguyên âm dễ nhầm', prompt: 'Nghe và chọn đúng từ:', audio: 'pool', answer: 'pool /puːl/', options: ['pull /pʊl/', 'pool /puːl/'], hint: 'Âm /uː/ chu môi tròn và kéo dài hơn /ʊ/.' },
+  { cat: 'vowels', label: 'Nguyên âm dễ nhầm', prompt: 'Nghe và chọn đúng từ:', audio: 'cup', answer: 'cup /kʌp/', options: ['cop /kɑːp/', 'cup /kʌp/'], hint: 'Âm /ʌ/ ngắn ở trung tâm vs. /ɑː/ mở rộng hàm sâu.' },
+  { cat: 'vowels', label: 'Nguyên âm dễ nhầm', prompt: 'Nghe và chọn đúng từ:', audio: 'work', answer: 'work /wɝːk/', options: ['work /wɝːk/', 'walk /wɔːk/'], hint: 'Âm /ɝː/ cuộn lưỡi Mỹ rõ rệt vs. /ɔː/ tròn môi không cong lưỡi.' },
+
+  // 2. Phụ âm dễ nhầm
+  { cat: 'consonants', label: 'Phụ âm dễ nhầm', prompt: 'Nghe và chọn đúng từ:', audio: 'thank', answer: 'thank /θæŋk/', options: ['thank /θæŋk/', 'tank /tæŋk/'], hint: 'Âm /θ/ thổi gió đầu lưỡi giữa hai răng vs. /t/ bật hơi sau răng.' },
+  { cat: 'consonants', label: 'Phụ âm dễ nhầm', prompt: 'Nghe và chọn đúng từ:', audio: 'they', answer: 'they /ðeɪ/', options: ['they /ðeɪ/', 'day /deɪ/'], hint: 'Âm /ð/ đầu lưỡi giữa hai răng rung cổ vs. /d/ lưỡi chạm gờ lợi.' },
+  { cat: 'consonants', label: 'Phụ âm dễ nhầm', prompt: 'Nghe và chọn đúng từ:', audio: 'right', answer: 'right /ɹaɪt/', options: ['right /ɹaɪt/', 'light /laɪt/'], hint: 'Âm /ɹ/ cuộn lưỡi không chạm vòm vs. /l/ đầu lưỡi chạm lợi trên.' },
+  { cat: 'consonants', label: 'Phụ âm dễ nhầm', prompt: 'Nghe và chọn đúng từ:', audio: 'she', answer: 'she /ʃiː/', options: ['she /ʃiː/', 'see /siː/'], hint: 'Âm /ʃ/ chu tròn môi tạo tiếng gió dày vs. /s/ môi dẹt sắc.' },
+  { cat: 'consonants', label: 'Phụ âm dễ nhầm', prompt: 'Nghe và chọn đúng từ:', audio: 'jeep', answer: 'jeep /dʒiːp/', options: ['cheap /tʃiːp/', 'jeep /dʒiːp/'], hint: 'Âm /dʒ/ hữu thanh rung cổ vs. /tʃ/ vô thanh bật gió.' },
+  { cat: 'consonants', label: 'Phụ âm dễ nhầm', prompt: 'Nghe và chọn đúng từ:', audio: 'leave', answer: 'leave /liːv/', options: ['leaf /liːf/', 'leave /liːv/'], hint: 'Âm cuối /v/ rung cổ và làm nguyên âm trước nó dài hơn /f/.' },
+  { cat: 'consonants', label: 'Phụ âm dễ nhầm', prompt: 'Nghe và chọn đúng từ:', audio: 'prize', answer: 'prize /pɹaɪz/', options: ['price /pɹaɪs/', 'prize /pɹaɪz/'], hint: 'Âm cuối /z/ hữu thanh rung cổ vs. /s/ vô thanh sắc gọn.' },
+
+  // 3. Đuôi -ED & -S/-ES
+  { cat: 'endings', label: 'Đuôi -ED / -S', prompt: 'Nghe từ và chọn cách phát âm ĐUÔI -ED đúng:', audio: 'worked', answer: 'Đuôi /t/ — worked /wɝːkt/', options: ['Đuôi /t/ — worked /wɝːkt/', 'Đuôi /ɪd/ — /ˈwɝːkɪd/', 'Đuôi /d/ — /wɝːkd/'], hint: 'work kết thúc bằng âm vô thanh /k/ → đuôi -ed đọc gọn thành /t/ (1 âm tiết).' },
+  { cat: 'endings', label: 'Đuôi -ED / -S', prompt: 'Nghe từ và chọn cách phát âm ĐUÔI -ED đúng:', audio: 'wanted', answer: 'Đuôi /ɪd/ — wanted /ˈwɑːntɪd/', options: ['Đuôi /ɪd/ — wanted /ˈwɑːntɪd/', 'Đuôi /t/ — /wɑːntt/', 'Đuôi /d/ — /wɑːntd/'], hint: 'want kết thúc bằng /t/ → đuôi -ed đọc thêm 1 âm tiết /ɪd/.' },
+  { cat: 'endings', label: 'Đuôi -ED / -S', prompt: 'Nghe từ và chọn cách phát âm ĐUÔI -ED đúng:', audio: 'called', answer: 'Đuôi /d/ — called /kɔːld/', options: ['Đuôi /d/ — called /kɔːld/', 'Đuôi /t/ — /kɔːlt/', 'Đuôi /ɪd/ — /ˈkɔːlɪd/'], hint: 'call kết thúc bằng âm hữu thanh /l/ → đuôi -ed đọc gọn thành /d/.' },
+  { cat: 'endings', label: 'Đuôi -ED / -S', prompt: 'Nghe từ và chọn cách phát âm ĐUÔI -S/-ES đúng:', audio: 'watches', answer: 'Đuôi /ɪz/ — watches /ˈwɑːtʃɪz/', options: ['Đuôi /ɪz/ — watches /ˈwɑːtʃɪz/', 'Đuôi /s/ — /wɑːtʃs/', 'Đuôi /z/ — /wɑːtʃz/'], hint: 'watch kết thúc bằng âm xuýt /tʃ/ → thêm 1 âm tiết /ɪz/.' },
+  { cat: 'endings', label: 'Đuôi -ED / -S', prompt: 'Nghe từ và chọn cách phát âm ĐUÔI -S/-ES đúng:', audio: 'books', answer: 'Đuôi /s/ — books /bʊks/', options: ['Đuôi /s/ — books /bʊks/', 'Đuôi /z/ — /bʊkz/', 'Đuôi /ɪz/ — /ˈbʊkɪz/'], hint: 'book kết thúc bằng âm vô thanh /k/ → đuôi -s đọc là /s/.' },
+  { cat: 'endings', label: 'Đuôi -ED / -S', prompt: 'Nghe từ và chọn cách phát âm ĐUÔI -S/-ES đúng:', audio: 'dogs', answer: 'Đuôi /z/ — dogs /dɔːɡz/', options: ['Đuôi /z/ — dogs /dɔːɡz/', 'Đuôi /s/ — /dɔːɡs/', 'Đuôi /ɪz/ — /ˈdɔːɡɪz/'], hint: 'dog kết thúc bằng âm hữu thanh /ɡ/ → đuôi -s đọc rung thành /z/.' },
+
+  // 4. Trọng âm (Stress)
+  { cat: 'stress', label: 'Trọng âm', prompt: 'Nghe từ và chọn đúng âm tiết được NHẤN TRỌNG ÂM:', audio: 'photography', answer: 'pho-TO-gra-phy (/fəˈtɑːɡɹəfi/)', options: ['PHO-to-gra-phy (âm 1)', 'pho-TO-gra-phy (/fəˈtɑːɡɹəfi/)', 'pho-to-GRA-phy (âm 3)'], hint: 'Nhấn mạnh và cao ở âm tiết 2 (TO), các âm khác giảm thành /ə/.' },
+  { cat: 'stress', label: 'Trọng âm', prompt: 'Nghe từ và chọn đúng âm tiết được NHẤN TRỌNG ÂM:', audio: 'economy', answer: 'e-CO-no-my (/ɪˈkɑːnəmi/)', options: ['E-co-no-my (âm 1)', 'e-CO-no-my (/ɪˈkɑːnəmi/)', 'e-co-NO-my (âm 3)'], hint: 'Nhấn rõ âm tiết 2 (CO) với nguyên âm mở /ɑː/.' },
+  { cat: 'stress', label: 'Trọng âm', prompt: 'Nghe từ và chọn đúng âm tiết được NHẤN TRỌNG ÂM:', audio: 'information', answer: 'in-for-MA-tion (/ˌɪnfɚˈmeɪʃən/)', options: ['IN-for-ma-tion (âm 1)', 'in-FOR-ma-tion (âm 2)', 'in-for-MA-tion (/ˌɪnfɚˈmeɪʃən/)'], hint: 'Quy tắc vàng: Từ kết thúc bằng -tion luôn nhấn vào âm tiết ngay trước nó (MA).' },
+  { cat: 'stress', label: 'Trọng âm', prompt: 'Nghe từ và chọn đúng âm tiết được NHẤN TRỌNG ÂM:', audio: 'development', answer: 'de-VE-lop-ment (/dɪˈvɛləpmənt/)', options: ['DE-ve-lop-ment (âm 1)', 'de-VE-lop-ment (/dɪˈvɛləpmənt/)', 'de-ve-LOP-ment (âm 3)'], hint: 'Nhấn cao và dài ở âm tiết 2 (VE).' },
+  { cat: 'stress', label: 'Trọng âm', prompt: 'Nghe từ và chọn đúng âm tiết được NHẤN TRỌNG ÂM:', audio: 'important', answer: 'im-POR-tant (/ɪmˈpɔːɹʔn̩t/)', options: ['IM-por-tant (âm 1)', 'im-POR-tant (/ɪmˈpɔːɹʔn̩t/)', 'im-por-TANT (âm 3)'], hint: 'Nhấn mạnh ở âm tiết 2 (POR), kết hợp Glottal Stop ở cuối.' },
+
+  // 5. Ngữ điệu (Intonation)
+  { cat: 'intonation', label: 'Ngữ điệu', prompt: 'Nghe câu và xác định hướng ngữ điệu cuối câu:', audio: 'Do you like hot coffee?', answer: 'Lên giọng ↗ (Câu hỏi Yes/No)', options: ['Lên giọng ↗ (Câu hỏi Yes/No)', 'Xuống giọng ↘ (Câu hỏi WH- / Trần thuật)'], hint: '"Do you like hot coffee?" là câu hỏi Yes/No → Lên giọng ↗ ở từ cuối.' },
+  { cat: 'intonation', label: 'Ngữ điệu', prompt: 'Nghe câu và xác định hướng ngữ điệu cuối câu:', audio: 'What is your name?', answer: 'Xuống giọng ↘ (Câu hỏi WH-)', options: ['Lên giọng ↗ (Câu hỏi Yes/No)', 'Xuống giọng ↘ (Câu hỏi WH-)'], hint: '"What is your name?" là câu hỏi WH- → Xuống giọng ↘ tự nhiên ở "name".' },
+  { cat: 'intonation', label: 'Ngữ điệu', prompt: 'Nghe câu và xác định hướng ngữ điệu cuối câu:', audio: 'Are you ready to start now?', answer: 'Lên giọng ↗ (Câu hỏi Yes/No)', options: ['Lên giọng ↗ (Câu hỏi Yes/No)', 'Xuống giọng ↘ (Câu hỏi WH-)'], hint: 'Câu hỏi bắt đầu bằng "Are you..." là câu hỏi Yes/No → Lên giọng ↗.' },
+  { cat: 'intonation', label: 'Ngữ điệu', prompt: 'Nghe câu và xác định hướng ngữ điệu cuối câu:', audio: 'Where do you live and work?', answer: 'Xuống giọng ↘ (Câu hỏi WH-)', options: ['Lên giọng ↗ (Câu hỏi Yes/No)', 'Xuống giọng ↘ (Câu hỏi WH-)'], hint: 'Câu hỏi bắt đầu bằng "Where..." luôn xuống giọng ↘ ở cuối.' },
+
+  // 6. Nối âm & Biến âm (Linking)
+  { cat: 'linking', label: 'Nối âm & Biến âm', prompt: 'Nghe cụm nối âm tự nhiên và chọn câu đúng:', audio: 'Pick it up right away.', answer: 'Pick it up right away. (/pɪk‿ɪd‿ʌp/)', options: ['Pick it up right away. (/pɪk‿ɪd‿ʌp/)', 'Pack a cup right away.'], hint: 'Phụ âm nối nguyên âm: "Pick it up" đọc liền như "pi-ki-dup".' },
+  { cat: 'linking', label: 'Nối âm & Biến âm', prompt: 'Nghe cụm nối âm tự nhiên và chọn câu đúng:', audio: 'Nice to meet you!', answer: 'Nice to meet you! (/naɪs tə ˈmiːtʃu/)', options: ['Nice to meet you! (/naɪs tə ˈmiːtʃu/)', 'Nice to beat you!'], hint: 'Đồng hóa âm t + y → /tʃ/ ("mee-chu").' },
+  { cat: 'linking', label: 'Nối âm & Biến âm', prompt: 'Nghe cụm nối âm tự nhiên và chọn câu đúng:', audio: 'Turn off the light.', answer: 'Turn off the light. (/tɝːn‿ɔːf/)', options: ['Turn off the light. (/tɝːn‿ɔːf/)', 'Turn on the night.'], hint: 'Phụ âm /n/ nối sang /ɔː/ thành "tur-noff".' },
+  { cat: 'linking', label: 'Nối âm & Biến âm', prompt: 'Nghe cụm nối âm tự nhiên và chọn câu đúng:', audio: 'Let us go out and do it.', answer: 'Let us go out and do it. (/ɡoʊ‿ʷaʊt/)', options: ['Let us go out and do it. (/ɡoʊ‿ʷaʊt/)', 'Let us go down and buy it.'], hint: 'Chèn âm đệm /w/: "go-wout" và "do-wit".' },
+  { cat: 'linking', label: 'Nối âm & Biến âm', prompt: 'Nghe cụm biến âm Mỹ và chọn câu đúng:', audio: 'What a good idea!', answer: 'What a good idea! (/ˈwʌdə ɡʊd‿aɪˈdiːə/)', options: ['What a good idea! (/ˈwʌdə ɡʊd‿aɪˈdiːə/)', 'Water is a good idea!'], hint: 'Flap T + Nối âm: "What a" đọc lướt như "wa-da", "good idea" nối /d‿aɪ/.' }
+];
+
+// ==========================================
+// 5. TRẠNG THÁI ỨNG DỤNG & THỐNG KÊ ĐÚNG/TỔNG
+// ==========================================
+let currentChapIdx = 0;
+let currentSoundIdx = 0;
+let currentSampleCatIdx = 0;
+let currentDrillCat = 'all';
+let selectedPracticeTarget = { text: '', ipa: '' };
+
+// Lưu thống kê { correct: number, attempts: number } cho từng âm và tổng hệ thống
+let soundStats = JSON.parse(localStorage.getItem('ipa_sound_stats_v5') || '{}');
+let globalStats = JSON.parse(localStorage.getItem('ipa_global_stats_v5') || '{"correct":0,"attempts":0}');
+
+const SPEEDS = [0.95, 0.75, 0.6];
+let speedIdx = 0;
+let currentSpeed = SPEEDS[0];
+let availableVoices = [];
+let selectedVoice = null;
+
+let currentQuiz = null;
+let quizScore = 0;
+let quizTotal = 0;
+let quizAnswered = false;
+
+// ==========================================
+// 6. GIỌNG ĐỌC & TỐC ĐỘ
+// ==========================================
+function loadVoices() {
+  if (!('speechSynthesis' in window)) return;
+  const all = window.speechSynthesis.getVoices();
+  const enVoices = all.filter(v => v.lang.toLowerCase().startsWith('en'));
+  availableVoices = enVoices.length ? enVoices : all;
+
+  if (!selectedVoice && availableVoices.length) {
+    selectedVoice = availableVoices.find(v => v.lang === 'en-US' && (v.name.includes('Google') || v.name.includes('Samantha') || v.name.includes('Aria') || v.name.includes('Natural')))
+                 || availableVoices.find(v => v.lang === 'en-US')
+                 || availableVoices[0];
+  }
+
+  const sel = document.getElementById('voiceSelect');
+  if (sel) {
+    sel.innerHTML = availableVoices.map((v, i) => `
+      <option value="${i}" ${selectedVoice && v.name === selectedVoice.name ? 'selected' : ''}>
+        ${v.name} (${v.lang})
+      </option>
+    `).join('');
+  }
+}
+
+if ('speechSynthesis' in window) {
+  loadVoices();
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+}
+
+function onVoiceChange() {
+  const idx = parseInt(document.getElementById('voiceSelect').value, 10);
+  if (availableVoices[idx]) selectedVoice = availableVoices[idx];
+}
+
+function cycleSpeed() {
+  speedIdx = (speedIdx + 1) % SPEEDS.length;
+  currentSpeed = SPEEDS[speedIdx];
+  document.getElementById('speedLabel').textContent = currentSpeed.toFixed(2).replace(/0$/, '') + 'x';
+}
+
+function speakText(text, rate = currentSpeed) {
+  if (!('speechSynthesis' in window)) {
+    alert('Trình duyệt của bạn chưa hỗ trợ đọc giọng nói.');
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const cleanText = text.replace(/\/.*?\//g, '').replace(/[↗↘‿]/g, '').trim();
+  const utter = new SpeechSynthesisUtterance(cleanText);
+  utter.lang = 'en-US';
+  if (selectedVoice) utter.voice = selectedVoice;
+  utter.rate = rate;
+  utter.pitch = 1.0;
+  window.speechSynthesis.speak(utter);
+}
+
+// ==========================================
+// 7. GHI NHẬN TỶ LỆ ĐÚNG / TỔNG SỐ LẦN PHÁT ÂM
+// ==========================================
+function updateHeaderStats() {
+  document.getElementById('totalRatioLabel').textContent = `${globalStats.correct}/${globalStats.attempts}`;
+}
+
+function recordPronunciationAttempt(soundSym, isCorrect) {
+  globalStats.attempts += 1;
+  if (isCorrect) globalStats.correct += 1;
+  localStorage.setItem('ipa_global_stats_v5', JSON.stringify(globalStats));
+
+  if (soundSym) {
+    if (!soundStats[soundSym]) soundStats[soundSym] = { correct: 0, attempts: 0 };
+    soundStats[soundSym].attempts += 1;
+    if (isCorrect) soundStats[soundSym].correct += 1;
+    localStorage.setItem('ipa_sound_stats_v5', JSON.stringify(soundStats));
+  }
+  updateHeaderStats();
+}
+
+// ==========================================
+// 8. RENDER LỘ TRÌNH 7 CHƯƠNG
+// ==========================================
+function renderChapterNav() {
+  document.getElementById('chapterNav').innerHTML = CHAPTERS.map((ch, idx) => `
+    <button class="chap-pill ${idx === currentChapIdx ? 'active' : ''}" onclick="selectChapter(${idx})">
+      <span class="chap-num">${ch.num}</span>
+      <span class="msr msr-sm">${ch.icon}</span>
+      <span>${ch.title}</span>
+    </button>
+  `).join('');
+}
+
+function selectChapter(idx) {
+  currentChapIdx = idx;
+  currentSoundIdx = 0;
+  selectedPracticeTarget = { text: '', ipa: '' };
+  renderChapterNav();
+  renderChapterBody();
+}
+
+function selectSound(idx) {
+  currentSoundIdx = idx;
+  const item = CHAPTERS[currentChapIdx].items[idx];
+  selectedPracticeTarget = { text: item.words[0].w, ipa: item.words[0].p };
+  renderChapterBody();
+  speakText(item.word, currentSpeed);
+}
+
+function setPracticeTarget(text, ipa, autoSpeak = true) {
+  selectedPracticeTarget = { text, ipa };
+  const tEl = document.getElementById('activeTargetText');
+  const iEl = document.getElementById('activeTargetIpa');
+  const fb = document.getElementById('speechFeedback');
+  if (tEl) tEl.textContent = text;
+  if (iEl) iEl.textContent = ipa || '';
+  if (fb) fb.style.display = 'none';
+
+  document.querySelectorAll('.word-chip').forEach(c => {
+    c.classList.toggle('active', c.dataset.text === text);
+  });
+  if (autoSpeak) speakText(text, currentSpeed);
+}
+
+function renderChapterBody() {
+  const ch = CHAPTERS[currentChapIdx];
+  document.getElementById('chapterBanner').innerHTML = `
+    <div class="banner-header">
+      <div class="step-badge">${ch.num}</div>
+      <div>
+        <h2>${ch.fullTitle}</h2>
+        <p>${ch.desc}</p>
+      </div>
+    </div>
+  `;
+
+  const container = document.getElementById('chapterContent');
+
+  if (ch.type === 'ipa') {
+    const item = ch.items[currentSoundIdx];
+    const st = soundStats[item.sym] || { correct: 0, attempts: 0 };
+    const accPct = st.attempts > 0 ? Math.round((st.correct / st.attempts) * 100) : 0;
+
+    if (!selectedPracticeTarget.text) {
+      selectedPracticeTarget = { text: item.words[0].w, ipa: item.words[0].p };
+    }
+
+    const gridHtml = `
+      <div class="ipa-grid">
+        ${ch.items.map((it, i) => {
+          const s = soundStats[it.sym] || { correct: 0, attempts: 0 };
+          let badgeCls = '';
+          if (s.attempts > 0) {
+            const p = s.correct / s.attempts;
+            badgeCls = p >= 0.8 ? 'high' : (p >= 0.5 ? 'mid' : 'low');
+          }
+          return `
+            <div class="ipa-card ${i === currentSoundIdx ? 'selected' : ''}" onclick="selectSound(${i})">
+              <div class="ipa-symbol ipa-font">${it.sym}</div>
+              <div class="ipa-word">${it.word}</div>
+              <div class="ratio-badge ${badgeCls}" title="Số lần phát âm đúng / Tổng số lần phát âm">
+                ${s.correct}/${s.attempts}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    const practiceItems = [
+      ...item.words.map(w => ({ text: w.w, ipa: w.p, label: w.w, isSentence: false })),
+      ...item.sentences.map((s, idx) => ({ text: s.t, ipa: s.p, label: `Câu mẫu ${idx + 1}`, isSentence: true }))
+    ];
+
+    const detailHtml = `
+      <div class="card">
+        <div class="sound-hero">
+          <div class="sound-hero-left">
+            <div class="big-symbol-box ipa-font">${item.sym}</div>
+            <div>
+              <div class="hero-word">${item.word}</div>
+              <div class="hero-ipa ipa-font">${item.ipaWord}</div>
+              <span class="hero-tag">${item.tag}</span>
+            </div>
+          </div>
+
+          <div class="stats-status-box">
+            <div class="stats-row">
+              <span style="display:inline-flex; align-items:center; gap:5px; color:var(--text-main);">
+                <span class="msr msr-sm" style="color:var(--teal);">mic</span>
+                Phát âm đúng / Tổng lần
+              </span>
+              <span style="color:var(--teal-text); font-size:14px;">${st.correct}/${st.attempts}${st.attempts > 0 ? ` (${accPct}%)` : ''}</span>
+            </div>
+            <div class="progress-bar-bg">
+              <div class="progress-bar-fill" style="width:${accPct}%;"></div>
+            </div>
+            <div style="font-size:11.5px; color:var(--text-muted); margin-top:5px;">
+              ${st.attempts === 0 ? 'Chưa có lượt đọc nào. Hãy chọn từ hoặc câu bên dưới để luyện.' : `Tỷ lệ chính xác hiện tại của âm ${item.sym} là ${accPct}%.`}
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-layout">
+          <div>
+            <div class="section-title"><span class="msr msr-sm">psychology</span> Mô tả chi tiết vị trí cấu âm</div>
+            <div class="anatomy-grid">
+              <div class="anatomy-box lips">
+                <div class="anatomy-head"><span class="msr msr-sm" style="color:#e11d48;">mood</span> 1. Môi (Lips)</div>
+                <div class="anatomy-body">${item.anatomy.lips}</div>
+              </div>
+              <div class="anatomy-box tongue">
+                <div class="anatomy-head"><span class="msr msr-sm" style="color:#059669;">waves</span> 2. Lưỡi (Tongue)</div>
+                <div class="anatomy-body">${item.anatomy.tongue}</div>
+              </div>
+              <div class="anatomy-box jaw">
+                <div class="anatomy-head"><span class="msr msr-sm" style="color:#d97706;">height</span> 3. Độ mở hàm (Jaw)</div>
+                <div class="anatomy-body">${item.anatomy.jaw}</div>
+              </div>
+              <div class="anatomy-box air">
+                <div class="anatomy-head"><span class="msr msr-sm" style="color:#2563eb;">air</span> 4. Luồng hơi & Rung cổ</div>
+                <div class="anatomy-body">${item.anatomy.air}</div>
+              </div>
+            </div>
+
+            <div class="vn-tip">
+              <span class="msr">lightbulb</span>
+              <div><strong>Lưu ý sửa lỗi cho người Việt:</strong> ${item.vnTip}</div>
+            </div>
+
+            <div class="contrast-box">
+              <div class="section-title" style="margin-bottom:4px;"><span class="msr msr-sm">compare_arrows</span> ${item.pairTitle}</div>
+              <div class="pair-grid">
+                ${item.pairs.map(p => `
+                  <button class="pair-btn" onclick="speakText('${p.w1.split(' ')[0]} ... ${p.w2.split(' ')[0]}', Math.min(0.85, currentSpeed))">
+                    <span><strong class="ipa-font">${p.w1}</strong> <span style="color:var(--text-muted)">vs</span> <strong class="ipa-font">${p.w2}</strong></span>
+                    <span class="msr">volume_up</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="practice-panel">
+            <div>
+              <div class="section-title"><span class="msr msr-sm">mic</span> Chọn từ hoặc câu để phát âm</div>
+              <div class="word-chips">
+                ${practiceItems.map(pi => `
+                  <button class="word-chip ${selectedPracticeTarget.text === pi.text ? 'active' : ''}"
+                          data-text="${pi.text.replace(/"/g, '&quot;')}"
+                          onclick="setPracticeTarget('${pi.text.replace(/'/g, "\\'")}', '${pi.ipa.replace(/'/g, "\\'")}')">
+                    <strong>${pi.label}</strong>
+                    ${!pi.isSentence ? `<span class="ipa-mini ipa-font">${pi.ipa}</span>` : ''}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="active-target-card">
+              <div class="target-label">Mục tiêu phát âm hiện tại:</div>
+              <div class="target-phrase" id="activeTargetText">${selectedPracticeTarget.text}</div>
+              <div class="target-ipa ipa-font" id="activeTargetIpa">${selectedPracticeTarget.ipa}</div>
+
+              <div class="btn-row">
+                <button class="btn btn-teal" onclick="speakText(selectedPracticeTarget.text, currentSpeed)">
+                  <span class="msr">volume_up</span> Nghe mẫu
+                </button>
+                <button class="btn btn-light" onclick="speakText(selectedPracticeTarget.text, 0.6)">
+                  <span class="msr">slow_motion_video</span> Nghe chậm
+                </button>
+                <button class="btn btn-mic" id="micBtn" onclick="startSpeechCheck(selectedPracticeTarget.text, 'micBtn', 'speechFeedback', '${item.sym}')">
+                  <span class="msr">mic</span> Đọc kiểm tra
+                </button>
+              </div>
+            </div>
+
+            <div class="feedback-box" id="speechFeedback"></div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    container.innerHTML = gridHtml + detailHtml;
+  } else {
+    container.innerHTML = ch.rules.map((r, rIdx) => `
+      <div class="rule-card">
+        <div class="rule-badge-title">
+          <span class="rule-tag-pill">${r.tag}</span>
+          <h3>${r.title}</h3>
+        </div>
+        <p class="rule-desc">${r.desc}</p>
+        <div class="rule-ex-grid">
+          ${r.examples.map((ex, eIdx) => {
+            const cleanSpeak = ex.text.replace(/\s*\/\s*/g, ', ').trim();
+            const fbId = `rule-fb-${rIdx}-${eIdx}`;
+            const btnId = `rule-btn-${rIdx}-${eIdx}`;
+            return `
+              <div class="rule-ex-item">
+                <div class="rule-ex-top">
+                  <div>
+                    <div class="rule-ex-word">${ex.text}</div>
+                    <div class="rule-ex-ipa ipa-font">${ex.ipa}</div>
+                    <div class="rule-ex-note">${ex.note}</div>
+                  </div>
+                  <div class="mini-btn-group">
+                    <button class="mini-icon-btn" title="Nghe chuẩn" onclick="speakText('${cleanSpeak.replace(/'/g, "\\'")}', currentSpeed)">
+                      <span class="msr msr-sm">volume_up</span>
+                    </button>
+                    <button class="mini-icon-btn mic" id="${btnId}" title="Đọc kiểm tra" onclick="startSpeechCheck('${cleanSpeak.replace(/'/g, "\\'")}', '${btnId}', '${fbId}', null)">
+                      <span class="msr msr-sm">mic</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="feedback-box" id="${fbId}"></div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `).join('');
+  }
+}
+
+// ==========================================
+// 9. TAB LUYỆN PHÁT ÂM (CÂU MẪU & TỰ DO)
+// ==========================================
+function switchPracticeSubtab(sub) {
+  document.getElementById('practice-samples-view').style.display = (sub === 'samples') ? 'block' : 'none';
+  document.getElementById('practice-free-view').style.display = (sub === 'free') ? 'block' : 'none';
+  document.getElementById('subtab-samples').classList.toggle('active', sub === 'samples');
+  document.getElementById('subtab-free').classList.toggle('active', sub === 'free');
+  if (sub === 'free') analyzeFreeText();
+}
+
+function renderSampleCategoryNav() {
+  document.getElementById('sampleCategoryNav').innerHTML = SAMPLE_CATEGORIES.map((cat, idx) => `
+    <button class="chap-pill ${idx === currentSampleCatIdx ? 'active' : ''}" onclick="selectSampleCategory(${idx})">
+      <span class="chap-num">${idx + 1}</span>
+      <span class="msr msr-sm">${cat.icon}</span>
+      <span>${cat.title}</span>
+    </button>
+  `).join('');
+}
+
+function selectSampleCategory(idx) {
+  currentSampleCatIdx = idx;
+  renderSampleCategoryNav();
+  renderSampleSentences();
+}
+
+function renderSampleSentences() {
+  const cat = SAMPLE_CATEGORIES[currentSampleCatIdx];
+  document.getElementById('sampleSentencesList').innerHTML = cat.items.map((item, idx) => {
+    const btnId = `smp-btn-${idx}`;
+    const fbId = `smp-fb-${idx}`;
+    return `
+      <div class="sample-card">
+        <div class="sample-top">
+          <div style="flex:1; min-width:220px;">
+            <div class="sample-sentence">${item.text}</div>
+            <div class="sample-ipa ipa-font">${item.ipa}</div>
+            <div class="sample-guide">
+              <span class="guide-tag tone"><span class="msr msr-xs">equalizer</span> ${item.tone}</span>
+              <span class="guide-tag link"><span class="msr msr-xs">link</span> ${item.link}</span>
+              <span class="guide-tag focus"><span class="msr msr-xs">star</span> ${item.focus}</span>
+            </div>
+          </div>
+          <div class="mini-btn-group">
+            <button class="mini-icon-btn" title="Nghe chuẩn" onclick="speakText('${item.text.replace(/'/g, "\\'")}', currentSpeed)">
+              <span class="msr msr-sm">volume_up</span>
+            </button>
+            <button class="mini-icon-btn" title="Nghe chậm" style="color:var(--text-sub);" onclick="speakText('${item.text.replace(/'/g, "\\'")}', 0.65)">
+              <span class="msr msr-sm">slow_motion_video</span>
+            </button>
+            <button class="mini-icon-btn mic" id="${btnId}" title="Đọc kiểm tra" onclick="startSpeechCheck('${item.text.replace(/'/g, "\\'")}', '${btnId}', '${fbId}', null)">
+              <span class="msr msr-sm">mic</span>
+            </button>
+          </div>
+        </div>
+        <div class="feedback-box" id="${fbId}" style="margin-top:10px;"></div>
+      </div>
+    `;
+  }).join('');
+}
+
+function initFreeExamples() {
+  document.getElementById('freeQuickExamples').innerHTML = FREE_QUICK_EXAMPLES.map((ex, i) => `
+    <button class="word-chip" onclick="useFreeExample(${i})">
+      <span class="msr msr-sm" style="color:var(--teal);">auto_awesome</span> Ví dụ ${i + 1}
+    </button>
+  `).join('');
+}
+
+function useFreeExample(idx) {
+  const inp = document.getElementById('customPhraseInput');
+  inp.value = FREE_QUICK_EXAMPLES[idx];
+  analyzeFreeText();
+  speakText(inp.value, currentSpeed);
+}
+
+function speakCustom(rate) {
+  const text = document.getElementById('customPhraseInput').value.trim();
+  if (text) speakText(text, rate);
+}
+
+function checkCustomPronunciation() {
+  const text = document.getElementById('customPhraseInput').value.trim();
+  if (!text) return;
+  startSpeechCheck(text, 'customMicBtn', 'customFeedback', null);
+}
+
+// ==========================================
+// 10. CHẤM ĐIỂM PHÁT ÂM QUA MICRO (CẬP NHẬT ĐÚNG / TỔNG LẦN)
+// ==========================================
+let activeRecognition = null;
+
+function startSpeechCheck(targetSentence, btnId, feedbackId, soundSymForStats) {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const feedbackEl = document.getElementById(feedbackId);
+  const micBtn = document.getElementById(btnId);
+
+  if (!SpeechRecognition) {
+    feedbackEl.className = 'feedback-box err';
+    feedbackEl.style.display = 'block';
+    feedbackEl.innerHTML = 'Trình duyệt của bạn chưa hỗ trợ nhận diện giọng nói. Hãy mở bằng <strong>Google Chrome</strong> hoặc <strong>Microsoft Edge</strong>.';
+    return;
+  }
+
+  if (activeRecognition) {
+    try { activeRecognition.abort(); } catch (e) {}
+  }
+
+  const recognition = new SpeechRecognition();
+  activeRecognition = recognition;
+  recognition.lang = 'en-US';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 3;
+
+  const originalHtml = micBtn.innerHTML;
+  micBtn.classList.add('recording');
+  micBtn.innerHTML = micBtn.classList.contains('mini-icon-btn')
+    ? '<span class="msr msr-sm">graphic_eq</span>'
+    : '<span class="msr">graphic_eq</span> Đang nghe...';
+  feedbackEl.style.display = 'none';
+
+  recognition.onresult = (event) => {
+    const rawTargetWords = targetSentence.trim().split(/\s+/);
+    const cleanTargetWords = rawTargetWords.map(w => w.toLowerCase().replace(/[^a-z']/g, '')).filter(Boolean);
+
+    let bestSpoken = event.results[0][0].transcript;
+    let bestScore = -1;
+    let bestMatches = [];
+
+    for (let a = 0; a < event.results[0].length; a++) {
+      const altText = event.results[0][a].transcript;
+      const altWords = altText.toLowerCase().replace(/[^a-z'\s]/g, '').split(/\s+/).filter(Boolean);
+      let matched = 0;
+      const flags = rawTargetWords.map(origWord => {
+        const norm = origWord.toLowerCase().replace(/[^a-z']/g, '');
+        const ok = !norm || altWords.includes(norm);
+        if (norm && ok) matched++;
+        return ok;
+      });
+      const sc = Math.round((matched / Math.max(1, cleanTargetWords.length)) * 100);
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestSpoken = altText;
+        bestMatches = flags;
+      }
+    }
+
+    const isPass = bestScore >= 80;
+    recordPronunciationAttempt(soundSymForStats, isPass);
+
+    const wordBadges = rawTargetWords.map((origWord, i) =>
+      `<span class="eval-word ${bestMatches[i] ? 'ok' : 'miss'}">${origWord}</span>`
+    ).join('');
+
+    const stNow = soundSymForStats ? soundStats[soundSymForStats] : null;
+    const ratioNote = stNow ? ` (Tỷ lệ âm này: <strong>${stNow.correct}/${stNow.attempts}</strong>)` : '';
+
+    feedbackEl.style.display = 'block';
+    if (isPass) {
+      feedbackEl.className = 'feedback-box good';
+      feedbackEl.innerHTML = `
+        <div><strong>Chuẩn xác (${bestScore}%)!</strong> Máy nghe được: <em>"${bestSpoken}"</em>.${ratioNote}</div>
+        <div class="word-eval-list">${wordBadges}</div>
+      `;
+    } else if (bestScore >= 50) {
+      feedbackEl.className = 'feedback-box warn';
+      feedbackEl.innerHTML = `
+        <div><strong>Đạt ${bestScore}% — Gần đúng rồi!</strong> Máy nghe được: <em>"${bestSpoken}"</em>.${ratioNote} Luyện lại các từ gạch đỏ:</div>
+        <div class="word-eval-list">${wordBadges}</div>
+      `;
+    } else {
+      feedbackEl.className = 'feedback-box err';
+      feedbackEl.innerHTML = `
+        <div><strong>Đạt ${bestScore}% — Hãy nghe chậm lại rồi đọc lại nhé!</strong> Máy nghe được: <em>"${bestSpoken}"</em>.${ratioNote}</div>
+        <div class="word-eval-list">${wordBadges}</div>
+      `;
+    }
+
+    // Cập nhật ngay số lần đúng/tổng trên thẻ âm mà vẫn giữ khung phản hồi
+    if (soundSymForStats) {
+      const prevHtml = feedbackEl.innerHTML;
+      const prevClass = feedbackEl.className;
+      setTimeout(() => {
+        renderChapterBody();
+        const newFb = document.getElementById(feedbackId);
+        if (newFb) {
+          newFb.className = prevClass;
+          newFb.innerHTML = prevHtml;
+          newFb.style.display = 'block';
+        }
+      }, 250);
+    }
+  };
+
+  recognition.onerror = (e) => {
+    feedbackEl.style.display = 'block';
+    feedbackEl.className = 'feedback-box err';
+    if (e.error === 'no-speech') {
+      feedbackEl.textContent = 'Chưa nhận diện được giọng nói. Hãy đưa micro lại gần và đọc to rõ hơn.';
+    } else if (e.error === 'not-allowed') {
+      feedbackEl.textContent = 'Quyền sử dụng Micro đang bị chặn. Vui lòng cấp quyền Micro trong cài đặt trình duyệt.';
+    } else {
+      feedbackEl.textContent = `Không thể thu âm (${e.error}). Vui lòng thử lại.`;
+    }
+  };
+
+  recognition.onend = () => {
+    micBtn.classList.remove('recording');
+    micBtn.innerHTML = originalHtml;
+    activeRecognition = null;
+  };
+
+  recognition.start();
+}
+
+// ==========================================
+// 11. LUYỆN TAI ĐA CHỦ ĐỀ
+// ==========================================
+function renderDrillCategoryNav() {
+  document.getElementById('drillCategoryNav').innerHTML = DRILL_CATEGORIES.map((cat, idx) => `
+    <button class="chap-pill ${cat.id === currentDrillCat ? 'active' : ''}" onclick="selectDrillCategory('${cat.id}')">
+      <span class="msr msr-sm">${cat.icon}</span>
+      <span>${cat.title}</span>
+    </button>
+  `).join('');
+}
+
+function selectDrillCategory(catId) {
+  currentDrillCat = catId;
+  renderDrillCategoryNav();
+  nextQuizQuestion();
+}
+
+function nextQuizQuestion() {
+  quizAnswered = false;
+  document.getElementById('quizHint').textContent = '';
+
+  const pool = currentDrillCat === 'all'
+    ? DRILL_BANK
+    : DRILL_BANK.filter(q => q.cat === currentDrillCat);
+
+  let nextItem = pool[Math.floor(Math.random() * pool.length)];
+  if (pool.length > 1 && currentQuiz && nextItem.audio === currentQuiz.audio) {
+    nextItem = pool[(pool.indexOf(nextItem) + 1) % pool.length];
+  }
+  currentQuiz = nextItem;
+
+  document.getElementById('quizCatBadge').innerHTML = `<span class="msr msr-xs">hearing</span> ${currentQuiz.label}`;
+  document.getElementById('quizPrompt').textContent = currentQuiz.prompt;
+
+  // Xáo trộn vị trí đáp án
+  const shuffledOpts = [...currentQuiz.options].sort(() => Math.random() - 0.5);
+  document.getElementById('quizOptions').innerHTML = shuffledOpts.map(opt => `
+    <button class="quiz-opt ipa-font" data-val="${opt.replace(/"/g, '&quot;')}" onclick="checkQuizAnswer(this)">${opt}</button>
+  `).join('');
+
+  setTimeout(() => playQuizAudio(currentSpeed), 220);
+}
+
+function playQuizAudio(rate) {
+  if (currentQuiz) speakText(currentQuiz.audio, rate);
+}
+
+function checkQuizAnswer(btn) {
+  if (quizAnswered) return;
+  quizAnswered = true;
+  quizTotal++;
+
+  const chosen = btn.dataset.val;
+  const isRight = chosen === currentQuiz.answer;
+
+  if (isRight) {
+    quizScore++;
+    btn.classList.add('correct');
+    document.getElementById('quizHint').textContent = 'Chính xác! ' + currentQuiz.hint;
+  } else {
+    btn.classList.add('wrong');
+    document.getElementById('quizHint').textContent = 'Chưa đúng. ' + currentQuiz.hint;
+    document.querySelectorAll('.quiz-opt').forEach(b => {
+      if (b.dataset.val === currentQuiz.answer) b.classList.add('correct');
+    });
+  }
+  document.getElementById('quizScore').textContent = quizScore;
+  document.getElementById('quizTotal').textContent = quizTotal;
+}
+
+// ==========================================
+// 12. ĐIỀU HƯỚNG & MODAL
+// ==========================================
+function switchView(view) {
+  ['roadmap', 'practice', 'drill'].forEach(v => {
+    document.getElementById('view-' + v).style.display = (v === view) ? 'block' : 'none';
+    const dBtn = document.getElementById('dtab-' + v);
+    const mBtn = document.getElementById('mtab-' + v);
+    if (dBtn) dBtn.classList.toggle('active', v === view);
+    if (mBtn) mBtn.classList.toggle('active', v === view);
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (view === 'drill' && !currentQuiz) nextQuizQuestion();
+}
+
+function openGuide() { loadVoices(); document.getElementById('guideModal').style.display = 'flex'; }
+function closeGuide() { document.getElementById('guideModal').style.display = 'none'; }
+
+// Khởi chạy ứng dụng
+updateHeaderStats();
+renderChapterNav();
+renderChapterBody();
+renderSampleCategoryNav();
+renderSampleSentences();
+renderDrillCategoryNav();
+initFreeExamples();
+analyzeFreeText();
+</script>
+</body>
+</html>
