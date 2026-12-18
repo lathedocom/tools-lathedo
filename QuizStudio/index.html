@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b111b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Lathedo Quiz Studio</title>
+  <!-- Favicon: Google Material Rounded Quiz Icon on Deep Slate Blue -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23233b5d'/%3E%3Cstop offset='100%25' stop-color='%233d6b99'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Cpath fill='%23e8f1fb' d='M16 50c-1.65 0-3-1.35-3-3V22c0-1.1.9-2 2-2s2 .9 2 2v24h24c1.1 0 2 .9 2 2s-.9 2-2 2H16zm10-8c-2.2 0-4-1.8-4-4V16c0-2.2 1.8-4 4-4h22c2.2 0 4 1.8 4 4v22c0 2.2-1.8 4-4 4H26zm11-7.2c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-.1-6.8c.9 0 1.6-.6 1.8-1.4.4-1.2 1.2-1.8 2.1-2.5 1.1-.9 2.2-1.9 2.2-3.8 0-3-2.5-5.3-5.9-5.3-2.5 0-4.6 1.2-5.5 3.2-.4.9 0 2 .9 2.4.9.4 1.9 0 2.3-.9.4-.8 1.2-1.3 2.2-1.3 1.4 0 2.4.8 2.4 1.9 0 .8-.5 1.3-1.4 2-1.2.9-2.5 2-2.7 4-.1 1 .6 1.7 1.6 1.7z'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- TOP BAR -->
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-badge" title="Lathedo Quiz Studio">
+          <svg class="icon-fill" viewBox="0 0 24 24">
+            <path d="M4 22c-.55 0-1.02-.2-1.41-.59C2.2 21.02 2 20.55 2 20V7c0-.55.45-1 1-1s1 .45 1 1v13h13c.55 0 1 .45 1 1s-.45 1-1 1H4zm4-4c-.55 0-1.02-.2-1.41-.59C6.2 17.02 6 16.55 6 16V4c0-.55.2-1.02.59-1.41C6.98 2.2 7.45 2 8 2h12c.55 0 1.02.2 1.41.59.39.39.59.86.59 1.41v12c0 .55-.2 1.02-.59 1.41-.39.39-.86.59-1.41.59H8zm6.05-3.2c.5 0 .92-.42.92-.92 0-.5-.42-.92-.92-.92s-.92.42-.92.92c0 .5.42.92.92.92zm-.05-3.1c.42 0 .74-.28.86-.68.18-.56.54-.86.98-1.2.52-.42 1.06-.92 1.06-1.82 0-1.42-1.2-2.5-2.85-2.5-1.22 0-2.22.58-2.66 1.54-.18.42.02.92.44 1.1.42.18.92-.02 1.1-.44.2-.4.58-.64 1.08-.64.68 0 1.16.38 1.16.92 0 .4-.24.64-.68.98-.58.44-1.2.96-1.3 1.92-.04.46.32.82.81.82z"/>
+          </svg>
+        </div>
+        <div class="brand-text-col">
+          <span class="brand-title" id="appTitle">Lathedo Quiz Studio</span>
+          <span class="brand-source hidden" id="headerSourceText"></span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="icon-btn" id="btnShowGuide" aria-label="Hướng dẫn" title="Hướng dẫn sử dụng">
+          <svg class="icon" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+        </button>
+
+        <button class="icon-btn" id="btnShowPrompt" aria-label="Tạo Prompt NotebookLM" title="Tạo Prompt NotebookLM">
+          <svg class="icon" viewBox="0 0 24 24">
+            <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/>
+          </svg>
+        </button>
+
+        <button class="icon-btn active" id="btnNavImport" aria-label="Kho đề & Cài đặt" title="Kho đề & Cài đặt">
+          <svg class="icon" viewBox="0 0 24 24">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="12" y1="18" x2="12" y2="12"/>
+            <line x1="9" y1="15" x2="15" y2="15"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- VIEW 1: IMPORT & SETUP -->
+    <section id="viewImport">
+      <div class="card compact-card">
+        <!-- Icon-Driven Quick Toolbar -->
+        <div class="icon-toolbar">
+          <label class="tool-btn" style="cursor:pointer;" title="Mở tệp .lqz / .json / .txt">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span>Mở .lqz</span>
+            <input type="file" id="fileInput" accept=".lqz,.json,.txt,application/json,text/plain" class="hidden" />
+          </label>
+
+          <button class="tool-btn" id="btnPasteClipboard" title="Dán bộ đề mới từ Clipboard">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+            <span>Dán mới</span>
+          </button>
+
+          <button class="tool-btn" id="btnAppendClipboard" title="Nối thêm đợt câu hỏi vào bộ đề hiện tại">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+            <span>Nối thêm</span>
+          </button>
+
+          <button class="tool-btn active" id="btnToggleShuffle" title="Trộn ngẫu nhiên thứ tự câu hỏi">
+            <svg class="icon" viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+            <span>Trộn câu</span>
+          </button>
+
+          <button class="tool-btn" id="btnLoadSample" title="Nạp bộ đề mẫu 6 dạng">
+            <svg class="icon" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+            <span>Mẫu</span>
+          </button>
+        </div>
+
+        <!-- Mastery Progress & Pack Size Selector -->
+        <div class="control-row">
+          <div class="pack-group" id="packChips" title="Chọn gói số câu làm nhanh (ưu tiên câu sai & chưa làm)">
+            <button class="chip-pill selected" data-pack="5">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span>5 câu</span>
+            </button>
+            <button class="chip-pill" data-pack="10">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+              <span>10 câu</span>
+            </button>
+            <button class="chip-pill" data-pack="random">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg>
+              <span>Ngẫu nhiên</span>
+            </button>
+            <button class="chip-pill" data-pack="all">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+              <span>Tất cả</span>
+            </button>
+          </div>
+
+          <div class="mastery-stats" id="masteryStats">
+            <span class="stat-pill stat-ok" title="Số câu đã trả lời đúng">
+              <svg class="icon icon-xs" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+              <strong id="statCorrect">0</strong>
+            </span>
+            <span class="stat-pill stat-bad" title="Số câu trả lời sai (sẽ được ưu tiên)">
+              <svg class="icon icon-xs" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              <strong id="statWrong">0</strong>
+            </span>
+            <span class="stat-pill stat-todo" title="Số câu chưa làm">
+              <svg class="icon icon-xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>
+              <strong id="statUnanswered">0</strong>
+            </span>
+            <button class="mini-icon-btn" id="btnResetMastery" title="Đặt lại tiến độ làm bài của bộ đề này">
+              <svg class="icon icon-xs" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Question Type Filter Strip -->
+        <div class="chip-strip" id="filterChips">
+          <button class="filter-chip selected" data-type="all">
+            <svg class="icon icon-xs" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+            <span>Tất cả</span>
+          </button>
+          <button class="filter-chip" data-type="true_false">
+            <svg class="icon icon-xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>
+            <span>Đúng/Sai</span>
+          </button>
+          <button class="filter-chip" data-type="multiple_choice">
+            <svg class="icon icon-xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+            <span>1 chọn</span>
+          </button>
+          <button class="filter-chip" data-type="multi_select">
+            <svg class="icon icon-xs" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/></svg>
+            <span>Nhiều chọn</span>
+          </button>
+          <button class="filter-chip" data-type="fill_blank">
+            <svg class="icon icon-xs" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+            <span>Điền từ</span>
+          </button>
+          <button class="filter-chip" data-type="matching">
+            <svg class="icon icon-xs" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <span>Ghép cặp</span>
+          </button>
+          <button class="filter-chip" data-type="ordering">
+            <svg class="icon icon-xs" viewBox="0 0 24 24"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>
+            <span>Sắp xếp</span>
+          </button>
+        </div>
+
+        <!-- Auto-detected Deck Info Badge (populated automatically from JSON/Prompt) -->
+        <div class="auto-meta-bar" id="autoMetaBar">
+          <div class="auto-meta-main">
+            <svg class="icon icon-sm" style="color:var(--accent-light);" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+            <div class="auto-meta-text">
+              <div class="auto-title" id="autoMetaTitle">Chưa có bộ đề</div>
+              <div class="auto-source" id="autoMetaSource">Tự động nhận diện tên & nguồn từ JSON NotebookLM</div>
+            </div>
+          </div>
+          <span class="count-badge" id="liveQuestionCount">0 câu</span>
+        </div>
+
+        <!-- JSON Input Area -->
+        <div class="input-wrap">
+          <textarea id="jsonInput" placeholder='Dán JSON từ NotebookLM hoặc mở tệp .lqz tại đây...'></textarea>
+          <div class="textarea-meta">
+            <span id="exportNamePreview" class="export-preview">Tên tệp xuất: lathedo-quiz.lqz</span>
+            <button type="button" id="btnClearJson" class="text-action-btn">Xóa trắng</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: QUIZ STAGE -->
+    <section id="viewQuiz" class="hidden">
+      <div class="quiz-hud">
+        <div class="hud-pill">
+          <svg class="icon icon-xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+          <span id="progressLabel">1/5</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="hud-pill hud-score">
+          <svg class="icon icon-xs" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+          <span id="scoreLiveLabel">0</span>
+        </div>
+      </div>
+
+      <div class="card question-card" id="questionCard">
+        <div class="q-header-row">
+          <div class="type-tag" id="questionBadge"></div>
+          <div class="q-meta-right">
+            <span class="status-dot-tag hidden" id="questionPrevStatus"></span>
+            <span class="ref-tag hidden" id="questionRefTag"></span>
+          </div>
+        </div>
+
+        <div class="question-body" id="questionText"></div>
+
+        <!-- Dynamic Interactive Area -->
+        <div id="interactiveArea"></div>
+
+        <!-- Explanation & Accepted Synonyms -->
+        <div id="feedbackBox" class="explain-card hidden">
+          <div class="explain-head" id="feedbackTitle"></div>
+          <div class="synonym-chips hidden" id="acceptedTermsBox"></div>
+          <p class="explain-text" id="explanationText"></p>
+        </div>
+
+        <div id="swipeHint" class="swipe-hint hidden">
+          <svg class="icon icon-xs" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+          <span>Vuốt trái để sang câu tiếp</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: SUMMARY -->
+    <section id="viewSummary" class="hidden">
+      <div class="card summary-card">
+        <div class="summary-top">
+          <div class="result-ring">
+            <div class="result-pct" id="finalScoreCircle">80%</div>
+            <div class="result-sub" id="finalScoreRatio">4 / 5</div>
+          </div>
+          <div class="summary-info">
+            <h2 id="finalScoreHeadline">Hoàn thành lượt ôn tập!</h2>
+            <div id="summaryMasteryLine" class="summary-mastery"></div>
+            <div id="summarySourceLine" class="summary-source"></div>
+            <div class="summary-actions">
+              <button class="pill-btn pill-primary" id="btnNextPack">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                <span>Gói tiếp theo</span>
+              </button>
+              <button class="pill-btn hidden" id="btnRetryWrong">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <span>Ôn câu sai</span>
+              </button>
+              <button class="pill-btn" id="btnRetryAll">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                <span>Làm lại</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="reviewList"></div>
+    </section>
+  </main>
+
+  <!-- STICKY BOTTOM DOCK -->
+  <div class="bottom-dock" id="bottomDock">
+    <div class="dock-inner" id="dockImport">
+      <button class="pill-btn" id="btnExportLqz" title="Lưu bộ câu hỏi thành tệp .lqz">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+        <span>Lưu .lqz</span>
+      </button>
+      <button class="icon-btn" id="btnExportHtml" title="Xuất tệp HTML độc lập">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      </button>
+      <button class="pill-btn pill-primary dock-grow" id="btnStartQuiz">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <span id="btnStartLabel">Bắt đầu (5 câu)</span>
+      </button>
+    </div>
+
+    <!-- Unified Quiz Dock: Only shows an actionable button (Check OR Next), never a redundant disabled button -->
+    <div class="dock-inner hidden" id="dockQuiz">
+      <button class="icon-btn" id="btnQuitQuiz" aria-label="Thoát" title="Quay lại kho đề">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <button class="pill-btn pill-primary dock-grow hidden" id="btnQuizAction">
+        <span id="btnQuizActionLabel">Kiểm tra đáp án</span>
+        <svg class="icon icon-sm" id="btnQuizActionIcon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+      </button>
+    </div>
+
+    <div class="dock-inner hidden" id="dockSummary">
+      <button class="pill-btn dock-grow" id="btnBackToEdit">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        <span>Quay lại kho đề</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL 1: PROMPT BUILDER -->
+  <div id="promptModal" class="sheet-backdrop hidden">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div class="sheet-title">
+          <svg class="icon" style="color:var(--accent-light);" viewBox="0 0 24 24"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
+          <span>Tạo Prompt NotebookLM</span>
+        </div>
+        <button class="icon-btn" id="btnClosePrompt" aria-label="Đóng">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <span class="scope-label">1. Phạm vi trích xuất:</span>
+      <div class="seg-row" id="scopeChips">
+        <button type="button" class="seg-pill active" data-scope="chapter">
+          <svg class="icon icon-xs" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          <span>Theo Chương</span>
+        </button>
+        <button type="button" class="seg-pill" data-scope="topic">
+          <svg class="icon icon-xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Theo Vấn đề</span>
+        </button>
+        <button type="button" class="seg-pill" data-scope="book">
+          <svg class="icon icon-xs" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          <span>Toàn bộ sách</span>
+        </button>
+      </div>
+
+      <div id="scopeTargetWrap" style="margin-bottom:8px;">
+        <input type="text" id="scopeTargetInput" placeholder="Nhập tên/số chương (VD: Chương 1 và Chương 2)..." />
+      </div>
+
+      <span class="scope-label">2. Số lượng & Đợt tạo:</span>
+      <div class="seg-row" id="batchChips">
+        <button type="button" class="seg-pill active" data-batch="24_1">24 câu (Đợt 1)</button>
+        <button type="button" class="seg-pill" data-batch="48_1">48 câu (1 lượt)</button>
+        <button type="button" class="seg-pill" data-batch="24_2">Đợt 2 (+24 câu)</button>
+        <button type="button" class="seg-pill" data-batch="24_3">Đợt 3 (+24 câu)</button>
+      </div>
+
+      <pre class="prompt-code" id="notebookPromptText"></pre>
+
+      <button class="pill-btn pill-primary" style="width:100%; height:46px;" id="btnCopyPrompt">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span>Sao chép Prompt</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL 2: USER GUIDE -->
+  <div id="guideModal" class="sheet-backdrop hidden">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head" style="margin-bottom:10px;">
+        <div class="sheet-title">
+          <svg class="icon" style="color:var(--accent-light);" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          <span>Hướng dẫn sử dụng</span>
+        </div>
+        <button class="icon-btn" id="btnCloseGuide" aria-label="Đóng">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="guide-step">
+        <div class="guide-badge">1</div>
+        <div>
+          <div class="guide-title">Lấy Prompt & Tạo dữ liệu từ NotebookLM</div>
+          <p class="guide-desc">Nạp sách/tài liệu vào <strong>NotebookLM</strong> &rarr; bấm biểu tượng <strong>✨</strong> để chọn phạm vi và copy Prompt. Dán vào NotebookLM, AI sẽ tự xuất <strong>Tên bộ đề, Nguồn sách</strong> và bộ câu hỏi JSON chuẩn.</p>
+        </div>
+      </div>
+
+      <div class="guide-step">
+        <div class="guide-badge">2</div>
+        <div>
+          <div class="guide-title">Dán vào ứng dụng & Tự sửa lỗi JSON</div>
+          <p class="guide-desc">Bấm <strong>Dán mới</strong> (hoặc <strong>Nối thêm</strong> để gộp nhiều đợt). Ứng dụng tự nhận diện tên đề, nguồn tài liệu làm tên tệp xuất, tự sửa lỗi dấu phẩy và lọc bỏ câu bị AI xuất thiếu đáp án.</p>
+        </div>
+      </div>
+
+      <div class="guide-step">
+        <div class="guide-badge">3</div>
+        <div>
+          <div class="guide-title">Ôn tập thông minh theo gói 5 / 10 câu</div>
+          <p class="guide-desc">Chọn gói <strong>5 câu</strong>, <strong>10 câu</strong>, <strong>Ngẫu nhiên</strong> hoặc <strong>Tất cả</strong>. Hệ thống tự lưu trạng thái từng câu và luôn <strong>ưu tiên câu sai &rarr; câu chưa làm</strong>. Khi trả lời đúng 100% toàn bộ bộ đề, bảng chúc mừng sẽ xuất hiện.</p>
+        </div>
+      </div>
+
+      <div class="guide-step">
+        <div class="guide-badge">4</div>
+        <div>
+          <div class="guide-title">Thao tác 6 dạng câu hỏi & Lưu .lqz</div>
+          <p class="guide-desc">Hỗ trợ Đúng/Sai, 1 chọn, Nhiều chọn, Điền từ, Ghép cặp cân đối 2 cột và <strong>Kéo thả</strong> sắp xếp thứ tự. Bấm <strong>Lưu .lqz</strong> để lưu bộ đề gọn nhẹ kèm nguồn tài liệu cho lần học sau.</p>
+        </div>
+      </div>
+
+      <button class="pill-btn pill-primary" style="width:100%; height:44px; margin-top:4px;" id="btnDoneGuide">Đã hiểu</button>
+    </div>
+  </div>
+
+  <!-- MODAL 3: 100% MASTERY CELEBRATION -->
+  <div id="masteryModal" class="sheet-backdrop hidden">
+    <div class="sheet-panel" style="max-width:440px; text-align:center;">
+      <div class="sheet-handle"></div>
+      <div class="trophy-circle">
+        <svg class="icon icon-xl" viewBox="0 0 24 24">
+          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+          <path d="M4 22h16"/>
+          <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+          <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+        </svg>
+      </div>
+      <h2 style="margin:0 0 6px; font-size:1.25rem;">Hoàn thành xuất sắc 100%!</h2>
+      <p id="masteryModalDesc" style="margin:0 0 18px; font-size:0.9rem; color:var(--text-muted);"></p>
+      <div style="display:flex; gap:8px;">
+        <button class="pill-btn" style="flex:1;" id="btnMasteryReset">Đặt lại tiến độ</button>
+        <button class="pill-btn pill-primary" style="flex:1;" id="btnMasteryClose">Tuyệt vời</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast">
+    <svg class="icon icon-xs" style="color:var(--accent-light);" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+    <span id="toastMsg">Đã lưu</span>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/parser.js"></script>
+  <script src="js/prompt.js"></script>
+  <script src="js/quiz.js"></script>
+  <script src="js/io.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
