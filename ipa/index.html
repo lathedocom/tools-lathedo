@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>American Accent IPA — Lộ trình phát âm chuẩn giọng Mỹ</title>
+
+<!-- Google Fonts: Be Vietnam Pro, Noto Sans (IPA Unicode), Material Symbols Rounded Filled -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..700,1,0" rel="stylesheet">
+
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23e14949'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='800' font-size='26'%3EIPA%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=14">
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-logo ipa-font">IPA</div>
+      <div class="brand-name">American Accent IPA</div>
+    </div>
+
+    <nav class="desktop-nav" aria-label="Điều hướng chính">
+      <button class="top-nav-btn active" id="dtab-roadmap" onclick="switchView('roadmap')">
+        <span class="msr msr-sm">school</span> Lộ trình
+      </button>
+      <button class="top-nav-btn" id="dtab-practice" onclick="switchView('practice')">
+        <span class="msr msr-sm">record_voice_over</span> Luyện phát âm
+      </button>
+      <button class="top-nav-btn" id="dtab-drill" onclick="switchView('drill')">
+        <span class="msr msr-sm">hearing</span> Luyện tai
+      </button>
+    </nav>
+
+    <div class="header-right">
+      <div class="pill-stat" title="Số lần phát âm đúng / Tổng số lần phát âm">
+        <span class="msr">verified</span> <span id="totalRatioLabel">0/0</span>
+      </div>
+      <button class="pill-mode" id="micModeBtn" onclick="toggleMicMode()" title="Chuyển chế độ Micro: Chấm từ (STT) ↔ Đo cao độ & Nghe lại giọng">
+        <span class="msr msr-sm" id="micModeIcon">mic</span> <span id="micModeLabel">Chấm từ</span>
+      </button>
+      <button class="pill-speed" onclick="cycleSpeed()" title="Đổi tốc độ đọc mẫu">
+        <span class="msr msr-sm">speed</span> <span id="speedLabel">0.95x</span>
+      </button>
+      <button class="icon-circle-btn" onclick="openGuide()" aria-label="Hướng dẫn" title="Hướng dẫn & Chọn giọng đọc">
+        <span class="msr">help</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <!-- ================= VIEW 1: LỘ TRÌNH ================= -->
+  <section id="view-roadmap">
+    <div class="chapter-bar-shell">
+      <div class="chapter-nav" id="chapterNav"></div>
+    </div>
+    <div class="card" id="chapterBanner"></div>
+    <div id="chapterContent"></div>
+  </section>
+
+  <!-- ================= VIEW 2: LUYỆN PHÁT ÂM ================= -->
+  <section id="view-practice" style="display:none;">
+    <div class="subtab-bar">
+      <button class="subtab-btn active" id="subtab-samples" onclick="switchPracticeSubtab('samples')">
+        <span class="msr msr-sm">library_books</span> Câu mẫu theo lộ trình
+      </button>
+      <button class="subtab-btn" id="subtab-free" onclick="switchPracticeSubtab('free')">
+        <span class="msr msr-sm">edit_note</span> Luyện tự do
+      </button>
+    </div>
+
+    <!-- SUBTAB 2A: CÂU MẪU -->
+    <div id="practice-samples-view">
+      <div class="card">
+        <div class="banner-header">
+          <div class="step-badge"><span class="msr msr-sm">record_voice_over</span></div>
+          <div>
+            <h2>Kho Câu Mẫu Luyện Phát Âm</h2>
+            <p>Đầy đủ phiên âm IPA cả câu, mũi tên lên/xuống giọng (↗ ↘) và ký hiệu nối âm (‿) chia theo đủ 8 chương chuẩn lộ trình phát âm tiếng Anh Mỹ.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="chapter-bar-shell">
+        <div class="chapter-nav" id="sampleCategoryNav"></div>
+      </div>
+
+      <div id="sampleSentencesList"></div>
+    </div>
+
+    <!-- SUBTAB 2B: LUYỆN TỰ DO -->
+    <div id="practice-free-view" style="display:none;">
+      <div class="card">
+        <div class="banner-header">
+          <div class="step-badge"><span class="msr msr-sm">auto_fix_high</span></div>
+          <div>
+            <h2>Luyện Phát Âm Tự Do — Phân tích IPA, Ngữ điệu & Nối âm</h2>
+            <p>Nhập từ, cụm từ hoặc câu tiếng Anh bất kỳ để xem phiên âm IPA giọng Mỹ chuẩn, hướng dẫn lên/xuống giọng và điểm nối âm trước khi bấm Micro kiểm tra.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><span class="msr msr-sm">keyboard</span> 1. Nhập từ, cụm từ hoặc câu tiếng Anh</div>
+        <textarea id="customPhraseInput" class="studio-textarea" oninput="analyzeFreeText()" placeholder="Ví dụ: What is your name?">What is your name?</textarea>
+        <div class="word-chips" id="freeQuickExamples" style="margin-bottom:14px;"></div>
+
+        <div class="section-title"><span class="msr msr-sm">analytics</span> 2. Phiên âm IPA, Ngữ điệu & Hướng dẫn nối âm</div>
+        <div class="analyzer-box" id="freeAnalyzerOutput"></div>
+
+        <div class="btn-row">
+          <button class="btn btn-teal" onclick="speakCustom(currentSpeed)">
+            <span class="msr">volume_up</span> Nghe chuẩn
+          </button>
+          <button class="btn btn-light" onclick="speakCustom(0.65)">
+            <span class="msr">slow_motion_video</span> Nghe chậm
+          </button>
+          <button class="btn btn-mic" id="customMicBtn" onclick="checkCustomPronunciation()">
+            <span class="msr">mic</span> Đọc & So sánh
+          </button>
+        </div>
+
+        <div id="customFeedback" class="feedback-box" style="margin-top:14px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= VIEW 3: LUYỆN TAI ĐA CHỦ ĐỀ ================= -->
+  <section id="view-drill" style="display:none;">
+    <div class="card">
+      <div class="banner-header">
+        <div class="step-badge"><span class="msr msr-sm">hearing</span></div>
+        <div>
+          <h2>Luyện Tai Chuyên Sâu (Ear Training)</h2>
+          <p>Chọn chuyên đề bạn muốn luyện nghe bên dưới: Nguyên âm dễ nhầm, Phụ âm dễ nhầm, Đuôi -ED/-S, Trọng âm, Ngữ điệu hoặc Nối âm.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="chapter-bar-shell">
+      <div class="chapter-nav" id="drillCategoryNav"></div>
+    </div>
+
+    <div class="card quiz-box">
+      <div class="quiz-cat-badge" id="quizCatBadge"></div>
+      <div style="font-size:13.5px; color:var(--text-muted); margin-bottom:8px;">
+        Kết quả luyện nghe: <strong style="color:var(--teal); font-size:16px;" id="quizScore">0</strong> / <span id="quizTotal">0</span>
+      </div>
+      <div class="quiz-prompt" id="quizPrompt">Nghe mẫu và chọn đáp án đúng:</div>
+      <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+        <button class="btn btn-teal" style="min-width:155px;" onclick="playQuizAudio(currentSpeed)">
+          <span class="msr">volume_up</span> Nghe chuẩn
+        </button>
+        <button class="btn btn-light" style="min-width:145px;" onclick="playQuizAudio(0.65)">
+          <span class="msr">slow_motion_video</span> Nghe chậm
+        </button>
+      </div>
+      <div id="quizHint" style="font-size:13.5px; color:var(--brand); font-weight:600; min-height:24px; max-width:560px; margin:0 auto;"></div>
+      <div class="quiz-options" id="quizOptions"></div>
+      <button class="btn btn-light" style="min-width:190px;" onclick="nextQuizQuestion()">
+        Câu tiếp theo <span class="msr msr-sm">arrow_forward</span>
+      </button>
+    </div>
+  </section>
+</main>
+
+<!-- Mobile Bottom Navigation -->
+<nav class="bottom-bar" aria-label="Điều hướng di động">
+  <button class="nav-tab active" id="mtab-roadmap" onclick="switchView('roadmap')">
+    <span class="msr">school</span>
+    <span>Lộ trình</span>
+  </button>
+  <button class="nav-tab" id="mtab-practice" onclick="switchView('practice')">
+    <span class="msr">record_voice_over</span>
+    <span>Luyện phát âm</span>
+  </button>
+  <button class="nav-tab" id="mtab-drill" onclick="switchView('drill')">
+    <span class="msr">hearing</span>
+    <span>Luyện tai</span>
+  </button>
+</nav>
+
+<!-- Guide & Voice Settings Modal -->
+<div class="modal-backdrop" id="guideModal" onclick="if(event.target===this) closeGuide()">
+  <div class="modal-box">
+    <h2><span class="msr">help</span> Hướng dẫn & Cài đặt giọng đọc</h2>
+    <p>Ứng dụng hỗ trợ luyện phát âm tiếng Anh giọng Mỹ (General American) theo lộ trình 8 chương bài bản từ âm đơn đến ngữ điệu và nối âm tự nhiên.</p>
+    <h4>1. Thống kê Đúng / Tổng số lần phát âm</h4>
+    <p>Mỗi thẻ nguyên âm/phụ âm hiển thị trực tiếp tỷ lệ <strong>Số lần phát âm đúng / Tổng số lần đọc</strong> (ví dụ <code>8/10</code>) giúp bạn theo dõi độ ổn định thực tế của mình qua từng ngày luyện tập.</p>
+    <h4>2. Phân tích Ngữ điệu, Trọng âm & Chẩn đoán lỗi phát âm</h4>
+    <p>Khi bấm <strong>Đọc kiểm tra</strong>, ứng dụng đo cao độ thực tế (Pitch F0) để vẽ biểu đồ đường giọng, chỉ rõ bạn nên <strong>nâng cao</strong> hay <strong>hạ thấp</strong> giọng cuối câu, đồng thời chẩn đoán lỗi sai cụ thể của từng từ bị lệch.</p>
+    <h4>3. Nhận diện Mặt chữ thường gặp (Spelling Patterns)</h4>
+    <p>Mỗi âm IPA đều đi kèm các cụm mặt chữ hay gặp nhất trong tiếng Anh Mỹ (ví dụ <span class="ipa-font">/iː/</span> có <code>ee, ea, e+C+e, ie/ei, -ique, -y/-ey</code>). Chạm trực tiếp vào từng từ ví dụ để nghe phát âm chuẩn Mỹ.</p>
+    <h4>4. Ký hiệu ngữ điệu & nối âm</h4>
+    <p>• <strong>↗</strong> : Lên giọng (câu hỏi Yes/No, trước dấu phẩy liệt kê).<br>
+       • <strong>↘</strong> : Xuống giọng (câu trần thuật, câu hỏi WH-).<br>
+       • <strong>‿</strong> : Nối âm liền mạch giữa 2 từ (ví dụ: <span class="ipa-font">/wʌt‿ɪz jʊɹ neɪm/</span>).</p>
+    <h4>5. Chọn giọng đọc Tiếng Anh Mỹ (en-US)</h4>
+    <select id="voiceSelect" class="voice-select" onchange="onVoiceChange()"></select>
+    <div style="display:flex; gap:8px; margin-top:6px;">
+      <button class="btn btn-light" style="flex:1;" onclick="speakText('What is your name? Welcome to American Accent IPA.', currentSpeed)">
+        <span class="msr">volume_up</span> Nghe thử
+      </button>
+      <button class="btn btn-teal" style="flex:1;" onclick="closeGuide()">
+        <span class="msr">check_circle</span> Đóng
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Scripts chức năng theo thứ tự phụ thuộc (tương thích cả GitHub Pages & mở local file://) -->
+<script src="js/data-chapters.js"></script>
+<script src="js/data-practice.js"></script>
+<script src="js/ipa-engine.js"></script>
+<script src="js/speech.js?v=14"></script>
+<script src="js/ui-roadmap.js"></script>
+<script src="js/ui-practice.js"></script>
+<script src="js/ui-drill.js"></script>
+<script src="js/app.js?v=14"></script>
+</body>
+</html>
