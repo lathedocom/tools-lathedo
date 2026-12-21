@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Pinyin - Luyện Phát Âm Tiếng Trung Chuẩn Khẩu Hình</title>
+
+  <!-- Favicon SVG nội tuyến (tránh lỗi 404 favicon.ico) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23fa5252'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='34' font-family='sans-serif' font-weight='900'%3E拼%3C/text%3E%3C/svg%3E" />
+
+  <!-- Tailwind CSS v4 (qua unpkg.com để tương thích chính sách CSP) -->
+  <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+
+  <!-- Google Fonts: Nunito (Rounded), Noto Sans SC, Material Symbols Rounded -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700&family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0" rel="stylesheet" />
+
+  <!-- Cấu hình Design Tokens cho Tailwind CSS v4 -->
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "Nunito", sans-serif;
+      --font-chinese: "Noto Sans SC", sans-serif;
+
+      --color-coral-50: #fff5f5;
+      --color-coral-100: #ffe3e3;
+      --color-coral-200: #ffc9c9;
+      --color-coral-300: #ffa8a8;
+      --color-coral-400: #ff8787;
+      --color-coral-500: #ff6b6b;
+      --color-coral-600: #fa5252;
+      --color-coral-700: #e03131;
+      --color-coral-800: #c92a2a;
+      --color-coral-900: #a51111;
+
+      --color-jade-50: #e6fcf5;
+      --color-jade-100: #c3fae8;
+      --color-jade-200: #96f2d7;
+      --color-jade-300: #63e6be;
+      --color-jade-400: #38d9a9;
+      --color-jade-500: #20c997;
+      --color-jade-600: #12b886;
+      --color-jade-700: #0ca678;
+      --color-jade-800: #099268;
+      --color-jade-900: #087f5b;
+
+      --color-amberTone-50: #fff9db;
+      --color-amberTone-100: #fff3bf;
+      --color-amberTone-400: #fcc419;
+      --color-amberTone-500: #fab005;
+      --color-amberTone-600: #f59f00;
+    }
+  </style>
+
+  <!-- CSS tùy chỉnh của ứng dụng -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="flex flex-col selection:bg-jade-100 selection:text-jade-800">
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <!-- Logo: Language Pinyin -->
+      <button onclick="switchTab('start')" class="flex items-center gap-2.5 shrink-0 text-left cursor-pointer group">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-coral-500 to-coral-700 text-white flex items-center justify-center shadow-sm group-active:scale-95 transition">
+          <span class="material-symbols-rounded text-[26px]">language_pinyin</span>
+        </div>
+        <span class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-none">Pinyin</span>
+      </button>
+
+      <!-- Desktop Navigation (5 Tabs Icon-Driven) -->
+      <nav id="desktop-nav" class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-2xl">
+        <button data-nav="start" class="nav-item min-h-[44px] flex items-center gap-1.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer">
+          <span class="material-symbols-rounded text-[20px]">school</span>
+          Bắt Đầu
+        </button>
+        <button data-nav="studio" class="nav-item min-h-[44px] flex items-center gap-1.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer">
+          <span class="material-symbols-rounded text-[20px]">grid_view</span>
+          Ghép Âm
+        </button>
+        <button data-nav="rules" class="nav-item min-h-[44px] flex items-center gap-1.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer">
+          <span class="material-symbols-rounded text-[20px]">menu_book</span>
+          Quy Tắc
+        </button>
+        <button data-nav="compare" class="nav-item min-h-[44px] flex items-center gap-1.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer">
+          <span class="material-symbols-rounded text-[20px]">compare_arrows</span>
+          So Sánh
+        </button>
+        <button data-nav="practice" class="nav-item min-h-[44px] flex items-center gap-1.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer">
+          <span class="material-symbols-rounded text-[20px]">hearing</span>
+          Luyện Tập
+        </button>
+      </nav>
+
+      <!-- Cụm nút công cụ: Bộ đếm to rõ, Tốc độ, Giọng đọc, Hướng dẫn -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button onclick="openStatsSheet()" class="min-h-[46px] flex items-center gap-1.5 bg-amberTone-50 hover:bg-amberTone-100 active:scale-95 border-2 border-amberTone-400/70 px-3 sm:px-3.5 rounded-2xl transition cursor-pointer shadow-2xs" title="Xem thống kê số lần phát âm đúng">
+          <span class="material-symbols-rounded text-amberTone-600 text-[22px]">verified</span>
+          <span class="text-xs font-extrabold text-slate-600 hidden sm:inline">Đúng:</span>
+          <span id="global-correct-count" class="text-base sm:text-lg font-black text-coral-700 leading-none">0</span>
+        </button>
+
+        <button id="btn-toggle-speed" onclick="toggleSpeechRate()" class="min-h-[46px] min-w-[46px] px-2.5 sm:px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-extrabold text-xs flex items-center justify-center gap-1 transition cursor-pointer" title="Đổi tốc độ đọc mẫu">
+          <span class="material-symbols-rounded text-[20px] text-jade-700">speed</span>
+          <span id="speed-label">0.95x</span>
+        </button>
+
+        <button id="btn-audio-settings" onclick="openAudioSettingsSheet()" class="min-h-[46px] min-w-[46px] px-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-extrabold text-xs flex items-center justify-center gap-1 transition cursor-pointer" title="Cài đặt Âm thanh & Giọng đọc">
+          <span class="material-symbols-rounded text-[22px] text-coral-600">tune</span>
+          <span class="hidden lg:inline">Giọng đọc</span>
+        </button>
+
+        <button onclick="openGuideSheet()" class="min-h-[46px] min-w-[46px] rounded-2xl bg-blue-50 hover:bg-blue-100 active:scale-95 border border-blue-200 text-blue-700 flex items-center justify-center transition cursor-pointer" title="Hướng dẫn sử dụng từng bước">
+          <span class="material-symbols-rounded text-[22px]">question_mark</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="flex-1 max-w-7xl mx-auto w-full px-3 sm:px-6 pt-4 pb-safe">
+
+    <!-- ==================== TAB 1: BẮT ĐẦU (LỘ TRÌNH 4 BƯỚC CHO NGƯỜI MỚI) ==================== -->
+    <section id="view-start" class="space-y-5">
+      <!-- Banner giới thiệu -->
+      <div class="bg-slate-900 text-white rounded-3xl p-5 sm:p-7 space-y-4 shadow-sm">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-jade-600/25 border border-jade-400/40 text-jade-200 text-xs font-extrabold">
+          <span class="material-symbols-rounded text-[16px]">menu_book</span>
+          LỘ TRÌNH 4 BƯỚC CHO NGƯỜI MỚI
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-black tracking-tight leading-snug">
+          Làm chủ phát âm Pinyin theo khẩu hình chuẩn
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-300 font-semibold max-w-2xl leading-relaxed">
+          Pinyin sử dụng bảng chữ cái Latinh nhưng có vị trí đặt môi, lưỡi và luồng hơi riêng biệt. Hãy kết hợp nghe giọng bản xứ và quan sát hướng dẫn khẩu hình trực quan để xây dựng nền tảng phát âm tự nhiên ngay từ đầu.
+        </p>
+        <div class="flex flex-wrap items-center gap-2.5 pt-1">
+          <button onclick="switchTab('studio')" class="min-h-[52px] px-5 rounded-2xl bg-coral-600 hover:bg-coral-500 active:scale-95 text-white font-black text-sm flex items-center gap-2 transition cursor-pointer">
+            <span class="material-symbols-rounded text-[22px]">grid_view</span>
+            Ghép Âm Ngay
+          </button>
+          <button onclick="openGuideSheet()" class="min-h-[52px] px-5 rounded-2xl bg-white/10 hover:bg-white/15 active:scale-95 text-white border border-white/15 font-extrabold text-sm flex items-center gap-2 transition cursor-pointer">
+            <span class="material-symbols-rounded text-[20px]">question_mark</span>
+            Cách dùng ứng dụng
+          </button>
+        </div>
+      </div>
+
+      <!-- Bước 1: Công thức ghép 1 âm tiết -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-xs p-5 space-y-4">
+        <div class="flex items-start gap-3">
+          <span class="w-9 h-9 rounded-2xl bg-coral-100 text-coral-700 font-black text-base flex items-center justify-center shrink-0">1</span>
+          <div>
+            <h3 class="text-base sm:text-lg font-black text-slate-900">Pinyin là gì? Công thức ghép 1 âm tiết</h3>
+            <p class="text-xs sm:text-sm text-slate-600 font-semibold mt-0.5">
+              Pinyin là hệ thống ghi âm cách đọc của chữ Hán. Mỗi chữ Hán tương ứng với <strong>1 âm tiết</strong> gồm 3 thành phần:
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-7 gap-2.5 items-center text-center">
+          <div class="md:col-span-2 rounded-2xl bg-coral-50/70 border border-coral-200 p-4">
+            <div class="text-[11px] font-black uppercase text-coral-700">Thanh mẫu</div>
+            <div class="text-3xl font-black text-slate-900 my-1">m</div>
+            <div class="text-xs font-bold text-slate-600">Phụ âm đứng đầu (21 âm)</div>
+          </div>
+          <div class="text-xl font-black text-slate-400">+</div>
+          <div class="md:col-span-2 rounded-2xl bg-jade-50/70 border border-jade-200 p-4">
+            <div class="text-[11px] font-black uppercase text-jade-800">Vận mẫu</div>
+            <div class="text-3xl font-black text-slate-900 my-1">a</div>
+            <div class="text-xs font-bold text-slate-600">Phần vần đứng sau (36 âm)</div>
+          </div>
+          <div class="text-xl font-black text-slate-400">+</div>
+          <div class="rounded-2xl bg-amberTone-50 border border-amberTone-400/60 p-4">
+            <div class="text-[11px] font-black uppercase text-amber-900">Thanh điệu</div>
+            <div class="text-3xl font-black text-coral-700 my-1">ā</div>
+            <div class="text-xs font-bold text-slate-600">Đường cao độ</div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs sm:text-sm font-bold text-slate-700">
+            Ví dụ ghép lại: <strong class="text-slate-900">m + a + Thanh 1</strong> = <strong class="text-coral-700 text-base">mā</strong> (<span class="font-chinese">妈</span> - Mẹ)
+          </div>
+          <button onclick="speakMandarin('妈', false, this)" class="min-h-[44px] px-4 rounded-xl bg-jade-600 hover:bg-jade-700 active:scale-95 text-white text-xs font-black flex items-center gap-1.5 transition cursor-pointer">
+            <span class="material-symbols-rounded text-[19px]">volume_up</span>
+            Nghe mẫu mā
+          </button>
+        </div>
+      </div>
+
+      <!-- Bước 2: 5 Thanh điệu -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-xs p-5 space-y-4 cv-auto">
+        <div class="flex items-start gap-3">
+          <span class="w-9 h-9 rounded-2xl bg-amberTone-100 text-amber-900 font-black text-base flex items-center justify-center shrink-0">2</span>
+          <div>
+            <h3 class="text-base sm:text-lg font-black text-slate-900">Làm quen 5 Thanh điệu theo đường cao độ</h3>
+            <p class="text-xs sm:text-sm text-slate-600 font-semibold mt-0.5">
+              Cùng âm tiết <strong>ma</strong> nhưng đổi đường cao độ sẽ thành nghĩa hoàn toàn khác. Chạm từng thẻ để nghe:
+            </p>
+          </div>
+        </div>
+        <div id="start-tones-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
+      </div>
+
+      <!-- Bước 3: 6 Vận mẫu đơn -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-xs p-5 space-y-4 cv-auto">
+        <div class="flex items-start gap-3">
+          <span class="w-9 h-9 rounded-2xl bg-jade-100 text-jade-800 font-black text-base flex items-center justify-center shrink-0">3</span>
+          <div>
+            <h3 class="text-base sm:text-lg font-black text-slate-900">Nắm vững 6 Vận mẫu đơn gốc (a, o, e, i, u, ü)</h3>
+            <p class="text-xs sm:text-sm text-slate-600 font-semibold mt-0.5">
+              Mọi vận mẫu kép và vận mẫu mũi đều được ghép từ 6 nguyên âm cốt lõi này. Quan sát vị trí môi và lưỡi:
+            </p>
+          </div>
+        </div>
+        <div id="start-vowels-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- Bước 4: Lộ trình 6 nhóm thanh mẫu -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-xs p-5 space-y-4 cv-auto">
+        <div class="flex items-start gap-3">
+          <span class="w-9 h-9 rounded-2xl bg-blue-100 text-blue-800 font-black text-base flex items-center justify-center shrink-0">4</span>
+          <div>
+            <h3 class="text-base sm:text-lg font-black text-slate-900">Luyện 21 Thanh mẫu theo 6 vị trí môi – lưỡi</h3>
+            <p class="text-xs sm:text-sm text-slate-600 font-semibold mt-0.5">
+              Học lần lượt từ dễ đến khó theo từng nhóm cơ quan phát âm. Bấm <strong>Luyện nhóm này</strong> để thực hành ngay:
+            </p>
+          </div>
+        </div>
+        <div id="start-roadmap-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: BẢNG GHÉP ÂM CHUẨN ==================== -->
+    <section id="view-studio" class="hidden space-y-4">
+      <!-- Thanh chọn chế độ Cơ bản / Đầy đủ -->
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5">
+        <div class="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-slate-700">
+          <span class="material-symbols-rounded text-coral-600 text-[20px]">tune</span>
+          <span>Mức độ bảng ghép:</span>
+        </div>
+        <div class="inline-flex bg-slate-100 p-1 rounded-2xl gap-1">
+          <button id="btn-level-basic" onclick="setStudioLevel('basic')" class="min-h-[42px] px-3.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-1 transition cursor-pointer">
+            <span class="material-symbols-rounded text-[18px]">eco</span>
+            Cơ bản (11+6)
+          </button>
+          <button id="btn-level-full" onclick="setStudioLevel('full')" class="min-h-[42px] px-3.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-1 transition cursor-pointer">
+            <span class="material-symbols-rounded text-[18px]">apps</span>
+            Đầy đủ (21+36)
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- CỘT TRÁI (5/12): THẺ ÂM TIẾT + BỘ ĐẾM TO RÕ + BIỂU ĐỒ CAO ĐỘ + MIC -->
+        <div class="lg:col-span-5 lg:sticky lg:top-20 space-y-3">
+          <div id="swipe-syllable-card" class="bg-white rounded-3xl border border-slate-200 shadow-xs p-4 sm:p-5 select-none touch-pan-y">
+
+            <!-- Hàng trạng thái trên -->
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span id="rule-pill" class="inline-flex items-center gap-1 text-xs font-extrabold px-3 py-1.5 rounded-full bg-jade-50 text-jade-800 border border-jade-200">
+                <span class="material-symbols-rounded text-[16px]">check_circle</span>
+                Tổ hợp chuẩn phổ thông
+              </span>
+            </div>
+
+            <!-- Khối Bộ Đếm Phát Âm Đúng To Rõ (5 ngôi sao + Thanh tiến độ) -->
+            <button onclick="openStatsSheet()" class="w-full mb-3.5 p-3 rounded-2xl bg-amberTone-50/90 hover:bg-amberTone-100/80 border border-amberTone-400/60 text-left transition cursor-pointer" title="Bấm xem bảng thống kê chi tiết">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="w-9 h-9 rounded-xl bg-white border border-amberTone-400/50 text-amberTone-600 flex items-center justify-center shrink-0">
+                    <span class="material-symbols-rounded text-[22px]">workspace_premium</span>
+                  </span>
+                  <div>
+                    <div class="text-[11px] font-extrabold text-slate-600 uppercase leading-none">Số lần phát âm đúng</div>
+                    <div class="flex items-baseline gap-1 mt-0.5">
+                      <span id="current-syl-count" class="text-2xl font-black text-coral-700 leading-none">0</span>
+                      <span class="text-xs font-black text-slate-500">lần</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <div id="current-syl-stars" class="flex items-center justify-end gap-0.5"></div>
+                  <div id="current-syl-badge" class="text-[10px] font-extrabold text-slate-500 mt-0.5">Chưa luyện</div>
+                </div>
+              </div>
+              <div class="w-full h-2 bg-white rounded-full overflow-hidden mt-2.5 border border-amberTone-400/30">
+                <div id="current-syl-bar" class="h-full bg-amberTone-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </button>
+
+            <!-- Khung hiển thị Pinyin lớn + Nút chuyển trái/phải -->
+            <div class="relative bg-slate-50/90 rounded-3xl border border-slate-200/80 py-5 px-12 text-center">
+              <button onclick="prevValidFinal()" class="absolute left-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-2xl bg-white hover:bg-slate-100 active:scale-90 border border-slate-200 text-slate-700 flex items-center justify-center transition cursor-pointer" title="Âm trước">
+                <span class="material-symbols-rounded text-2xl">chevron_left</span>
+              </button>
+
+              <div id="display-pinyin" class="text-5xl sm:text-6xl font-black text-slate-900 tracking-tight leading-none">bā</div>
+              <div id="display-hanzi-hint" class="mt-2 text-base font-extrabold text-slate-600 font-chinese">八 (bā)</div>
+
+              <!-- Chips thành phần -->
+              <div class="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-xs font-extrabold">
+                <span class="px-2.5 py-0.5 rounded-full bg-coral-50 text-coral-700 border border-coral-200">
+                  Thanh: <strong id="chip-init">b</strong>
+                </span>
+                <span class="text-slate-400">+</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-jade-50 text-jade-800 border border-jade-200">
+                  Vận: <strong id="chip-fin">a</strong>
+                </span>
+                <span class="text-slate-400">+</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-amberTone-50 text-amber-900 border border-amberTone-400/50">
+                  Thanh <strong id="chip-tone">1</strong>
+                </span>
+              </div>
+
+              <!-- 3 Chỉ báo khẩu hình vật lý Icon-Driven -->
+              <div id="studio-physical-badges" class="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-extrabold"></div>
+
+              <div class="mt-2.5 text-[11px] font-bold text-slate-400 flex items-center justify-center gap-1">
+                <span class="material-symbols-rounded text-[15px]">swipe</span>
+                Vuốt trái / phải để đổi nhanh âm
+              </div>
+
+              <button onclick="nextValidFinal()" class="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-2xl bg-white hover:bg-slate-100 active:scale-90 border border-slate-200 text-slate-700 flex items-center justify-center transition cursor-pointer" title="Âm tiếp theo">
+                <span class="material-symbols-rounded text-2xl">chevron_right</span>
+              </button>
+            </div>
+
+            <!-- 3 Nút hành động chính (To rõ, Icon-Driven) -->
+            <div class="mt-3.5 grid grid-cols-12 gap-2.5">
+              <button id="btn-studio-play" onclick="playCurrentSyllable(false, this)" class="col-span-5 min-h-[56px] px-3 rounded-2xl bg-jade-600 hover:bg-jade-700 active:scale-95 text-white font-black text-sm sm:text-base flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer">
+                <span class="material-symbols-rounded text-[24px]">volume_up</span>
+                <span>Nghe</span>
+              </button>
+              <button id="btn-studio-slow" onclick="playCurrentSyllable(true, this)" class="col-span-3 min-h-[56px] px-2 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-black text-xs flex flex-col items-center justify-center leading-tight transition cursor-pointer">
+                <span class="material-symbols-rounded text-[22px] text-jade-700">slow_motion_video</span>
+                <span>0.7x</span>
+              </button>
+              <button id="btn-studio-mic" onclick="triggerStudioSpeech()" class="col-span-4 min-h-[56px] px-3 rounded-2xl bg-coral-600 hover:bg-coral-700 active:scale-95 text-white font-black text-sm sm:text-base flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer">
+                <span class="material-symbols-rounded text-[24px]">mic</span>
+                <span id="btn-studio-mic-label">Phát âm</span>
+              </button>
+            </div>
+
+            <!-- Thanh công cụ Pro: Chế độ Nhại theo (Shadowing), Ghi âm & So sánh Mẫu ↔ Bạn -->
+            <div class="mt-2.5 grid grid-cols-12 gap-2">
+              <button id="btn-shadowing-toggle" onclick="toggleShadowingMode()" class="col-span-4 min-h-[46px] px-2 rounded-2xl border-2 text-xs font-extrabold flex items-center justify-center gap-1 transition cursor-pointer" title="Tự động nghe mẫu rồi bật Micro ngay để luyện nhại theo">
+                <span class="material-symbols-rounded text-[19px]">record_voice_over</span>
+                <span>Nhại theo</span>
+              </button>
+              <button id="btn-rec-toggle" onclick="toggleVoiceRecorder()" class="col-span-4 min-h-[46px] px-2 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-extrabold text-xs flex items-center justify-center gap-1 transition cursor-pointer">
+                <span id="rec-icon" class="material-symbols-rounded text-[19px] text-coral-600">radio_button_checked</span>
+                <span id="rec-label">Ghi âm (5s)</span>
+              </button>
+              <button id="btn-rec-compare" onclick="compareRecordedWithNative(this)" disabled class="col-span-4 min-h-[46px] px-2 rounded-2xl bg-jade-50 disabled:bg-slate-50 text-jade-800 disabled:text-slate-300 border border-jade-200 disabled:border-slate-200 font-extrabold text-xs flex items-center justify-center gap-1 transition cursor-pointer disabled:cursor-not-allowed" title="Nghe giọng mẫu rồi nghe ngay giọng bạn vừa ghi">
+                <span class="material-symbols-rounded text-[19px]">compare_arrows</span>
+                <span>Mẫu ↔ Bạn</span>
+              </button>
+              <button id="btn-rec-play" onclick="playRecordedVoice()" disabled class="hidden"></button>
+            </div>
+
+            <!-- Nút bật Cảm biến phân tích phát âm trực tiếp (YIN+DTW, VOT bật hơi, Uốn lưỡi) -->
+            <button id="btn-dsp-live" onclick="toggleDspLiveSensor()" class="w-full mt-2.5 min-h-[46px] px-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-extrabold text-xs flex items-center justify-between gap-2 transition cursor-pointer">
+              <span class="flex items-center gap-2">
+                <span id="dsp-live-icon" class="material-symbols-rounded text-[20px] text-jade-400">sensors</span>
+                <span id="dsp-live-label">Cảm biến phát âm trực tiếp</span>
+              </span>
+              <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-white/15 text-jade-300">YIN • VOT • Lưỡi</span>
+            </button>
+
+            <!-- Phòng thí nghiệm DSP: Đường cao độ YIN+DTW, Thước bật hơi VOT & Cảm biến Uốn lưỡi -->
+            <div id="pitch-visualizer-wrap" class="hidden mt-3 rounded-2xl bg-slate-50 border border-slate-200/80 p-3 space-y-2.5">
+              <div class="flex items-center justify-between text-[11px] font-extrabold">
+                <span class="flex items-center gap-1.5 text-slate-700">
+                  <span class="material-symbols-rounded text-[16px] text-coral-600">show_chart</span>
+                  Cao độ thanh điệu (YIN + DTW)
+                </span>
+                <div class="flex items-center gap-2.5 text-[10px]">
+                  <span class="flex items-center gap-1 text-jade-700"><span class="w-3 h-0.5 bg-jade-600 inline-block"></span>Mẫu</span>
+                  <span class="flex items-center gap-1 text-coral-700"><span class="w-3 h-0.5 bg-coral-600 inline-block"></span>Giọng bạn</span>
+                </div>
+              </div>
+              <canvas id="pitch-canvas" width="360" height="84" class="w-full h-[84px] rounded-xl bg-white border border-slate-200/70 block"></canvas>
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-rounded text-[15px] text-slate-400">mic</span>
+                <div class="flex-1 h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                  <div id="pitch-vol-bar" class="h-full bg-coral-500 rounded-full transition-[width] duration-75" style="width:0%"></div>
+                </div>
+              </div>
+
+              <!-- Mũi nhọn 2: Thước đo lực bật hơi (VOT Detector) -->
+              <div id="dsp-vot-panel" class="hidden rounded-xl bg-white border border-slate-200/80 p-2.5 space-y-1.5">
+                <div class="flex items-center justify-between gap-2 text-[11px] font-extrabold">
+                  <span class="flex items-center gap-1 text-slate-800">
+                    <span class="material-symbols-rounded text-[16px] text-coral-600">air</span>
+                    Thước đo bật hơi (VOT)
+                  </span>
+                  <span id="dsp-vot-target" class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amberTone-100 text-amber-950">Mục tiêu: Không bật hơi</span>
+                </div>
+                <div class="relative w-full h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+                  <div class="absolute left-[38%] top-0 bottom-0 w-0.5 bg-slate-400 z-10" title="Ngưỡng bật hơi ~38ms"></div>
+                  <div id="dsp-vot-bar" class="h-full bg-jade-500 rounded-full transition-[width] duration-100" style="width: 0%"></div>
+                </div>
+                <div class="flex items-center justify-between text-[10px] font-bold text-slate-500">
+                  <span>Nhẹ (b, d, g)</span>
+                  <span id="dsp-vot-val" class="font-black text-slate-800">0 ms</span>
+                  <span>Bật mạnh (p, t, k 💨)</span>
+                </div>
+              </div>
+
+              <!-- Mũi nhọn 3: Cảm biến Uốn lưỡi vs Thẳng lưỡi (Spectral Centroid) -->
+              <div id="dsp-centroid-panel" class="hidden rounded-xl bg-white border border-slate-200/80 p-2.5 space-y-1.5">
+                <div class="flex items-center justify-between gap-2 text-[11px] font-extrabold">
+                  <span class="flex items-center gap-1 text-slate-800">
+                    <span class="material-symbols-rounded text-[16px] text-blue-600">u_turn_left</span>
+                    Cảm biến vị trí lưỡi (Phổ âm)
+                  </span>
+                  <span id="dsp-centroid-target" class="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-blue-900">Mục tiêu: Uốn lưỡi</span>
+                </div>
+                <div class="relative w-full h-3 rounded-full bg-gradient-to-r from-amberTone-400 via-blue-400 to-jade-500 border border-slate-200">
+                  <div id="dsp-centroid-dot" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-white border-2 border-slate-900 shadow-sm transition-[left] duration-100" style="left: 50%"></div>
+                </div>
+                <div class="flex items-center justify-between text-[10px] font-bold text-slate-500">
+                  <span>Uốn lưỡi (zh/ch/sh)</span>
+                  <span id="dsp-centroid-val" class="font-black text-slate-800">— kHz</span>
+                  <span>Thẳng (z/c/s)</span>
+                </div>
+              </div>
+
+              <!-- Tóm tắt kết quả DSP ngay trong khung -->
+              <div id="dsp-live-summary" class="hidden rounded-xl bg-jade-50 border border-jade-200 px-2.5 py-2 text-[11px] font-bold text-slate-800 leading-relaxed"></div>
+            </div>
+
+            <!-- Phản hồi giọng nói & Nút tự chấm (+1) -->
+            <div class="mt-3 rounded-2xl bg-slate-50 border border-slate-200/80 p-3 text-xs">
+              <div class="flex items-start justify-between gap-2">
+                <div id="studio-speech-status" class="font-bold text-slate-600 flex items-start gap-1.5 min-w-0 flex-1 leading-relaxed">
+                  <span class="material-symbols-rounded text-[18px] text-coral-600 shrink-0 mt-0.5">graphic_eq</span>
+                  <span>Bấm "Phát âm" để chấm điểm 3 trục cho <strong id="prompt-target-syl" class="text-slate-900">bā</strong> hoặc ghi âm so sánh.</span>
+                </div>
+                <button onclick="manualIncrementCurrent()" class="shrink-0 min-h-[38px] px-3 rounded-xl bg-white hover:bg-jade-50 text-jade-700 border border-slate-200 hover:border-jade-300 font-extrabold text-xs flex items-center gap-1 transition cursor-pointer" title="Tự cộng +1 lần phát âm đúng">
+                  <span class="material-symbols-rounded text-[16px]">add_task</span>
+                  +1
+                </button>
+              </div>
+            </div>
+
+            <!-- Nút mở Bottom Sheet hướng dẫn khẩu hình chi tiết -->
+            <button onclick="openArticulationSheet()" class="w-full mt-3 min-h-[50px] px-4 rounded-2xl bg-blue-50 hover:bg-blue-100/80 active:scale-[0.99] border border-blue-200/80 text-blue-950 text-xs sm:text-sm font-extrabold flex items-center justify-between gap-2 transition cursor-pointer">
+              <span class="flex items-center gap-2 text-left min-w-0">
+                <span class="material-symbols-rounded text-blue-600 text-[22px] shrink-0">tips_and_updates</span>
+                <span id="quick-tip-preview" class="line-clamp-1">Xem khẩu hình chi tiết & cách tự kiểm tra...</span>
+              </span>
+              <span class="material-symbols-rounded text-blue-600 text-[22px] shrink-0">expand_less</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- CỘT PHẢI (7/12): 5 THANH ĐIỆU + 21 THANH MẪU (+ y, w, Ø) + 36 VẬN MẪU -->
+        <div class="lg:col-span-7 space-y-4">
+
+          <!-- 1. Thanh Điệu -->
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-xs p-4">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-amberTone-100 text-amber-800 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-rounded text-[22px]">trending_up</span>
+                </span>
+                <div>
+                  <h2 class="text-sm sm:text-base font-black text-slate-900">1. Thanh Điệu (5 thanh)</h2>
+                  <p class="text-[11px] text-slate-500 font-bold">Chạm từng thanh hoặc nghe nối tiếp các thanh có nghĩa</p>
+                </div>
+              </div>
+              <button onclick="playFourTonesChain()" class="min-h-[44px] px-3.5 rounded-2xl bg-amberTone-50 hover:bg-amberTone-100 text-amber-950 border border-amberTone-400/50 text-xs font-extrabold flex items-center gap-1 transition cursor-pointer shrink-0">
+                <span class="material-symbols-rounded text-[19px]">playlist_play</span>
+                Nghe tất cả
+              </button>
+            </div>
+            <div id="tone-selector-grid" class="grid grid-cols-5 gap-2"></div>
+          </div>
+
+          <!-- 2. 21 Thanh Mẫu (+ y, w, Ø) -->
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-xs p-4">
+            <div class="flex items-center gap-2.5 mb-3">
+              <span class="w-9 h-9 rounded-xl bg-coral-100 text-coral-700 flex items-center justify-center shrink-0">
+                <span class="material-symbols-rounded text-[22px]">record_voice_over</span>
+              </span>
+              <div>
+                <h2 class="text-sm sm:text-base font-black text-slate-900">2. 21 Thanh Mẫu (+ y, w, Ø)</h2>
+                <p class="text-[11px] text-slate-500 font-bold">Biểu tượng gió là âm bật hơi mạnh • <strong>Ø</strong> là âm tiết không phụ âm đầu</p>
+              </div>
+            </div>
+            <div id="initials-container" class="space-y-3"></div>
+          </div>
+
+          <!-- 3. 36 Vận Mẫu -->
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-xs p-4">
+            <div class="flex items-center gap-2.5 mb-3">
+              <span class="w-9 h-9 rounded-xl bg-jade-100 text-jade-800 flex items-center justify-center shrink-0">
+                <span class="material-symbols-rounded text-[22px]">graphic_eq</span>
+              </span>
+              <div>
+                <h2 class="text-sm sm:text-base font-black text-slate-900">3. 36 Vận Mẫu (Nguyên âm & vần)</h2>
+                <p class="text-[11px] text-slate-500 font-bold">Tự động làm mờ vận mẫu không tồn tại với thanh mẫu đang chọn</p>
+              </div>
+            </div>
+            <div id="finals-container" class="space-y-3"></div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: QUY TẮC PINYIN ==================== -->
+    <section id="view-rules" class="hidden space-y-5">
+
+      <!-- 3.1: 16 Âm tiết đọc thẳng -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-xs p-5">
+        <div class="flex items-start gap-3 mb-4">
+          <div class="w-11 h-11 rounded-2xl bg-coral-100 text-coral-700 flex items-center justify-center shrink-0">
+            <span class="material-symbols-rounded text-2xl">bolt</span>
+          </div>
+          <div>
+            <h2 class="text-base sm:text-lg font-black text-slate-900">1. 16 Âm Tiết Đọc Thẳng (整体认读音节)</h2>
+            <p class="text-xs text-slate-600 font-semibold mt-0.5">
+              Đọc liền thành một khối thống nhất thay vì tách ghép. Chạm vào từng thẻ để nghe chuẩn:
+            </p>
+          </div>
+        </div>
+        <div id="whole-syllables-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2"></div>
+      </div>
+
+      <!-- 3.2: Quy tắc Biến Điệu -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-xs p-5 space-y-4 cv-auto">
+        <div class="flex items-start gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-jade-100 text-jade-800 flex items-center justify-center shrink-0">
+            <span class="material-symbols-rounded text-2xl">swap_vert</span>
+          </div>
+          <div>
+            <h2 class="text-base sm:text-lg font-black text-slate-900">2. Quy Tắc Biến Điệu (变调) — Viết vs Đọc Thực Tế</h2>
+            <p class="text-xs text-slate-600 font-semibold mt-0.5">
+              Dấu thanh trên chữ viết giữ nguyên, nhưng khi nói nối tiếp sẽ đổi cao độ để tự nhiên hơn:
+            </p>
+          </div>
+        </div>
+        <div id="tone-sandhi-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </div>
+
+      <!-- 3.3: Thanh nhẹ, Nhi hóa, Quy tắc đặt dấu thanh & Dấu cách âm -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 cv-auto">
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-xs p-5 space-y-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-9 h-9 rounded-xl bg-amberTone-100 text-amber-800 flex items-center justify-center">
+              <span class="material-symbols-rounded text-[21px]">air</span>
+            </span>
+            <h3 class="text-base font-black text-slate-900">3. Thanh Nhẹ (轻声) & Nhi Hóa (儿化)</h3>
+          </div>
+          <div class="space-y-2.5 text-xs text-slate-700 leading-relaxed">
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+              <p class="font-extrabold text-slate-900 mb-1">Thanh nhẹ (không ghi dấu):</p>
+              <p class="mb-2.5">Phát âm ngắn, nhẹ, thả lỏng lực hơi; độ cao nương theo thanh đứng trước nó.</p>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="speakMandarin('妈妈', false, this)" class="min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 hover:border-jade-500 font-extrabold text-slate-800 flex items-center gap-1.5 cursor-pointer">
+                  <span class="material-symbols-rounded text-[18px] text-jade-600">volume_up</span> māma (妈妈)
+                </button>
+                <button onclick="speakMandarin('谢谢', false, this)" class="min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 hover:border-jade-500 font-extrabold text-slate-800 flex items-center gap-1.5 cursor-pointer">
+                  <span class="material-symbols-rounded text-[18px] text-jade-600">volume_up</span> xièxie (谢谢)
+                </button>
+                <button onclick="speakMandarin('我们', false, this)" class="min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 hover:border-jade-500 font-extrabold text-slate-800 flex items-center gap-1.5 cursor-pointer">
+                  <span class="material-symbols-rounded text-[18px] text-jade-600">volume_up</span> wǒmen (我们)
+                </button>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+              <p class="font-extrabold text-slate-900 mb-1">Nhi hóa (儿化 - Erhua):</p>
+              <p class="mb-2.5">Thêm <strong>r</strong> vào cuối vần để uốn lưỡi liền mạch trong cùng 1 âm tiết.</p>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="speakMandarin('花儿', false, this)" class="min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 hover:border-coral-500 font-extrabold text-slate-800 flex items-center gap-1.5 cursor-pointer">
+                  <span class="material-symbols-rounded text-[18px] text-coral-600">volume_up</span> huār (花儿)
+                </button>
+                <button onclick="speakMandarin('哪儿', false, this)" class="min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 hover:border-coral-500 font-extrabold text-slate-800 flex items-center gap-1.5 cursor-pointer">
+                  <span class="material-symbols-rounded text-[18px] text-coral-600">volume_up</span> nǎr (哪儿)
+                </button>
+                <button onclick="speakMandarin('一点儿', false, this)" class="min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 hover:border-coral-500 font-extrabold text-slate-800 flex items-center gap-1.5 cursor-pointer">
+                  <span class="material-symbols-rounded text-[18px] text-coral-600">volume_up</span> yìdiǎnr (一点儿)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-xs p-5 space-y-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-9 h-9 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center">
+              <span class="material-symbols-rounded text-[21px]">edit_note</span>
+            </span>
+            <h3 class="text-base font-black text-slate-900">4. Đặt Dấu Thanh & Dấu Cách Âm (')</h3>
+          </div>
+          <div class="space-y-2.5 text-xs text-slate-700 leading-relaxed">
+            <div class="p-3.5 rounded-2xl bg-blue-50/60 border border-blue-200/70">
+              <p class="font-extrabold text-blue-950 mb-1">Thứ tự ưu tiên đặt dấu thanh:</p>
+              <div class="flex flex-wrap items-center gap-1.5 font-black text-sm text-coral-700 my-2">
+                <span class="px-2.5 py-0.5 rounded-lg bg-white border border-blue-200">a</span> ›
+                <span class="px-2.5 py-0.5 rounded-lg bg-white border border-blue-200">o / e</span> ›
+                <span class="px-2.5 py-0.5 rounded-lg bg-white border border-blue-200">i / u / ü</span>
+              </div>
+              <ul class="list-disc pl-4 space-y-1 font-semibold">
+                <li><strong>Khi i và u đi liền nhau (iu, ui):</strong> Đặt dấu ở nguyên âm đứng sau (<strong>liù</strong>, <strong>guì</strong>).</li>
+                <li><strong>Chữ i:</strong> Khi đặt dấu thanh phải bỏ dấu chấm trên đầu (<strong>mǐ</strong>, <strong>lín</strong>).</li>
+                <li><strong>Quy tắc ü:</strong> Sau <strong>j, q, x, y</strong> bỏ 2 chấm (ju, qu, xu, yu); sau <strong>n, l</strong> giữ 2 chấm (nǚ, lǜ).</li>
+              </ul>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+              <p class="font-extrabold text-slate-900 mb-1">Dấu cách âm (') — Tách ranh giới âm tiết:</p>
+              <p class="mb-2.5">Khi âm tiết thứ 2 bắt đầu bằng <strong>a, o, e</strong> đứng liền sau âm tiết khác, thêm dấu <strong>'</strong>:</p>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="speakMandarin('西安', false, this)" class="min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 hover:border-jade-500 font-extrabold text-slate-800 flex items-center gap-1.5 cursor-pointer">
+                  <span class="material-symbols-rounded text-[18px] text-jade-600">volume_up</span> Xī'ān (西安 - 2 âm)
+                </button>
+                <button onclick="speakMandarin('先', false, this)" class="min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 hover:border-coral-500 font-extrabold text-slate-800 flex items-center gap-1.5 cursor-pointer">
+                  <span class="material-symbols-rounded text-[18px] text-coral-600">volume_up</span> xiān (先 - 1 âm)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: SO SÁNH KHẨU HÌNH & CẶP DỄ NHẦM ==================== -->
+    <section id="view-compare" class="hidden space-y-4">
+      <div class="bg-gradient-to-r from-coral-600 to-coral-700 text-white rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black flex items-center gap-2">
+            <span class="material-symbols-rounded">compare_arrows</span>
+            So Sánh Khẩu Hình & Cặp Âm Dễ Nhầm
+          </h2>
+          <p class="text-xs sm:text-sm text-coral-100 font-semibold mt-0.5">
+            Nghe luân phiên A↔B, đối chiếu vị trí môi – lưỡi – luồng hơi và bấm Micro chấm điểm từng âm.
+          </p>
+        </div>
+        <div class="bg-white/15 rounded-2xl px-3.5 py-2.5 text-xs font-bold border border-white/20 shrink-0 max-w-xs">
+          💡 <strong>Mẹo tờ giấy:</strong> Đặt giấy cách miệng 5cm. Âm bật hơi (p, t, k, q, c, ch) phải làm giấy bay rõ rệt!
+        </div>
+      </div>
+
+      <!-- Bộ lọc nhóm Icon-Driven -->
+      <div id="compare-filter-bar" class="flex gap-2 overflow-x-auto no-scrollbar pb-1 snap-x">
+        <button data-filter="all" class="cmp-filter-btn snap-start min-h-[48px] px-4 rounded-2xl bg-slate-800 text-white text-xs sm:text-sm font-extrabold whitespace-nowrap flex items-center gap-1.5 cursor-pointer">
+          <span class="material-symbols-rounded text-[18px]">apps</span> Tất cả
+        </button>
+        <button data-filter="aspiration" class="cmp-filter-btn snap-start min-h-[48px] px-4 rounded-2xl bg-white text-slate-700 border border-slate-200 text-xs sm:text-sm font-extrabold whitespace-nowrap flex items-center gap-1.5 cursor-pointer">
+          <span class="material-symbols-rounded text-[18px] text-coral-600">air</span> Bật hơi
+        </button>
+        <button data-filter="tongue" class="cmp-filter-btn snap-start min-h-[48px] px-4 rounded-2xl bg-white text-slate-700 border border-slate-200 text-xs sm:text-sm font-extrabold whitespace-nowrap flex items-center gap-1.5 cursor-pointer">
+          <span class="material-symbols-rounded text-[18px] text-jade-600">u_turn_left</span> Thẳng / Uốn lưỡi
+        </button>
+        <button data-filter="nasals" class="cmp-filter-btn snap-start min-h-[48px] px-4 rounded-2xl bg-white text-slate-700 border border-slate-200 text-xs sm:text-sm font-extrabold whitespace-nowrap flex items-center gap-1.5 cursor-pointer">
+          <span class="material-symbols-rounded text-[18px] text-blue-600">graphic_eq</span> Mũi (-n / -ng)
+        </button>
+        <button data-filter="traps" class="cmp-filter-btn snap-start min-h-[48px] px-4 rounded-2xl bg-white text-slate-700 border border-slate-200 text-xs sm:text-sm font-extrabold whitespace-nowrap flex items-center gap-1.5 cursor-pointer">
+          <span class="material-symbols-rounded text-[18px] text-amberTone-600">tips_and_updates</span> Khẩu hình đặc biệt
+        </button>
+      </div>
+
+      <!-- Lưới thẻ so sánh -->
+      <div id="compare-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- ==================== TAB 5: LUYỆN TẬP (NGHE PHẢN XẠ + LUYỆN TỰ DO) ==================== -->
+    <section id="view-practice" class="hidden max-w-4xl mx-auto space-y-4">
+      <!-- Sub-tab switcher -->
+      <div class="grid grid-cols-2 gap-2 bg-white p-1.5 rounded-2xl border border-slate-200">
+        <button id="btn-sub-quiz" onclick="switchPracticeSubtab('quiz')" class="min-h-[48px] rounded-xl bg-coral-600 text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer">
+          <span class="material-symbols-rounded text-[20px]">hearing</span>
+          Nghe Phản Xạ
+        </button>
+        <button id="btn-sub-tools" onclick="switchPracticeSubtab('tools')" class="min-h-[48px] rounded-xl text-slate-600 hover:text-slate-900 text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer">
+          <span class="material-symbols-rounded text-[20px]">edit_note</span>
+          Luyện Tự Do
+        </button>
+      </div>
+
+      <!-- 5A: LUYỆN NGHE PHẢN XẠ -->
+      <div id="subview-quiz" class="bg-white rounded-3xl border border-slate-200 shadow-xs p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 mb-4">
+          <div class="flex items-center gap-2.5">
+            <div class="w-11 h-11 rounded-2xl bg-jade-100 text-jade-800 flex items-center justify-center">
+              <span class="material-symbols-rounded text-2xl">hearing</span>
+            </div>
+            <div>
+              <h2 class="text-base sm:text-lg font-black text-slate-900">Luyện Nghe Phản Xạ</h2>
+              <p class="text-xs text-slate-500 font-bold">Nghe âm chuẩn zh-CN và chọn đúng ký hiệu Pinyin</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <div class="bg-amberTone-50 border border-amberTone-400/50 px-3.5 py-2 rounded-2xl flex items-center gap-1">
+              <span class="material-symbols-rounded text-coral-600 text-[20px]">local_fire_department</span>
+              <span id="quiz-streak-val" class="text-sm font-black text-slate-900">0</span>
+            </div>
+            <div class="bg-jade-50 border border-jade-200 px-3.5 py-2 rounded-2xl flex items-center gap-1">
+              <span class="material-symbols-rounded text-jade-700 text-[20px]">task_alt</span>
+              <span id="quiz-accuracy-val" class="text-sm font-black text-jade-900">0/0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5 Chủ đề luyện nghe Icon-Driven -->
+        <div id="quiz-topic-bar" class="flex gap-2 overflow-x-auto no-scrollbar pb-2 mb-4 snap-x">
+          <button data-topic="tones" class="q-topic-btn snap-start min-h-[48px] px-4 rounded-2xl border-2 border-coral-600 bg-coral-50 text-coral-900 text-xs sm:text-sm font-extrabold whitespace-nowrap flex items-center gap-1.5 cursor-pointer">
+            <span class="material-symbols-rounded text-[18px]">trending_up</span> Thanh điệu
+          </button>
+          <button data-topic="aspirated" class="q-topic-btn snap-start min-h-[48px] px-4 rounded-2xl border-2 border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-extrabold whitespace-nowrap flex items-center gap-1.5 cursor-pointer">
+            <span class="material-symbols-rounded text-[18px]">air</span> Bật hơi
+          </button>
+          <button data-topic="confused" class="q-topic-btn snap-start min-h-[48px] px-4 rounded-2xl border-2 border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-extrabold whitespace-nowrap flex items-center gap-1.5 cursor-pointer">
+            <span class="material-symbols-rounded text-[18px]">u_turn_left</span> z / zh / j
+          </button>
+          <button data-topic="nasals" class="q-topic-btn snap-start min-h-[48px] px-4 rounded-2xl border-2 border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-extrabold whitespace-nowrap flex items-center gap-1.5 cursor-pointer">
+            <span class="material-symbols-rounded text-[18px]">graphic_eq</span> Mũi trước / sau
+          </button>
+          <button data-topic="mixed" class="q-topic-btn snap-start min-h-[48px] px-4 rounded-2xl border-2 border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-extrabold whitespace-nowrap flex items-center gap-1.5 cursor-pointer">
+            <span class="material-symbols-rounded text-[18px]">shuffle</span> Hỗn hợp
+          </button>
+        </div>
+
+        <!-- Nút nghe câu hỏi -->
+        <div class="bg-slate-50 rounded-3xl border border-slate-200/80 p-5 text-center mb-4">
+          <div class="flex items-center justify-center gap-2.5">
+            <button onclick="playQuizQuestion(false, this)" class="min-h-[56px] px-6 rounded-2xl bg-jade-600 hover:bg-jade-700 active:scale-95 text-white font-black text-sm sm:text-base flex items-center gap-2 shadow-xs transition cursor-pointer">
+              <span class="material-symbols-rounded text-2xl">volume_up</span>
+              Nghe Âm Thanh
+            </button>
+            <button onclick="playQuizQuestion(true, this)" class="min-h-[56px] px-4 rounded-2xl bg-white hover:bg-slate-100 active:scale-95 text-slate-800 border border-slate-200 font-extrabold text-xs sm:text-sm flex items-center gap-1 transition cursor-pointer">
+              <span class="material-symbols-rounded text-[20px]">slow_motion_video</span>
+              0.7x
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 Đáp án lớn -->
+        <div id="quiz-choices-grid" class="grid grid-cols-2 gap-3 mb-4"></div>
+
+        <!-- Kết quả -->
+        <div id="quiz-result-banner" class="hidden rounded-2xl p-3.5 border mb-4 text-xs sm:text-sm font-bold"></div>
+
+        <div class="flex justify-end">
+          <button onclick="nextQuizQuestion()" class="min-h-[50px] px-6 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white font-extrabold text-sm flex items-center gap-1.5 transition cursor-pointer">
+            <span>Câu tiếp theo</span>
+            <span class="material-symbols-rounded text-[20px]">arrow_forward</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 5B: LUYỆN TỰ DO (3 BƯỚC: NHẬP CÂU -> THẺ ÂM TIẾT & BIẾN ĐIỆU -> THU ÂM CHẤM ĐIỂM) -->
+      <div id="subview-tools" class="hidden max-w-2xl mx-auto space-y-4">
+
+        <!-- BƯỚC 1: Nhập từ, cụm từ hoặc câu tiếng Trung của bạn -->
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-xs p-5 space-y-3.5">
+          <div class="flex items-start gap-2.5">
+            <span class="material-symbols-rounded text-coral-600 text-[22px] mt-0.5 shrink-0">edit</span>
+            <h2 class="text-base sm:text-lg font-black text-slate-900 leading-snug">
+              1. Nhập từ, cụm từ hoặc câu tiếng Trung của bạn
+            </h2>
+          </div>
+
+          <div>
+            <button onclick="clearFreePracticeInput()" class="min-h-[38px] px-4 rounded-full bg-white hover:bg-slate-50 active:scale-95 border border-slate-300 text-xs font-extrabold text-slate-700 transition cursor-pointer">
+              Xóa nội dung
+            </button>
+          </div>
+
+          <textarea id="custom-pinyin-input" rows="2" oninput="debouncedAnalyzeCustomPinyin()" class="w-full rounded-2xl border border-slate-300 p-3.5 text-lg sm:text-xl font-extrabold text-slate-900 font-chinese focus:outline-none focus:ring-2 focus:ring-coral-500 transition" placeholder="Nhập chữ Hán (vd: 你好，今天天气真不错！) hoặc Pinyin (vd: ni3 hao3)...">你好，今天天气真不错！</textarea>
+
+          <!-- Mẫu thử nhanh -->
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-bold text-slate-500">Mẫu thử nhanh:</span>
+            <button onclick="setFreePracticeSample('你好')" class="min-h-[34px] px-3 rounded-full bg-slate-50 hover:bg-coral-50 border border-slate-200 hover:border-coral-300 font-extrabold text-slate-700 transition cursor-pointer">
+              你好 (Biến điệu thanh 3)
+            </button>
+            <button onclick="setFreePracticeSample('不是吧，真的假的？')" class="min-h-[34px] px-3 rounded-full bg-slate-50 hover:bg-coral-50 border border-slate-200 hover:border-coral-300 font-extrabold text-slate-700 font-chinese transition cursor-pointer">
+              不是吧，真的假的？
+            </button>
+            <button onclick="setFreePracticeSample('我想喝一杯冰美式')" class="min-h-[34px] px-3 rounded-full bg-slate-50 hover:bg-coral-50 border border-slate-200 hover:border-coral-300 font-extrabold text-slate-700 font-chinese transition cursor-pointer">
+              我想喝一杯冰美式
+            </button>
+            <button onclick="setFreePracticeSample('请问洗手间在哪儿？')" class="min-h-[34px] px-3 rounded-full bg-slate-50 hover:bg-coral-50 border border-slate-200 hover:border-coral-300 font-extrabold text-slate-700 font-chinese transition cursor-pointer">
+              请问洗手间在哪儿？
+            </button>
+            <button onclick="setFreePracticeSample('最近忙啥呢？')" class="min-h-[34px] px-3 rounded-full bg-slate-50 hover:bg-coral-50 border border-slate-200 hover:border-coral-300 font-extrabold text-slate-700 font-chinese transition cursor-pointer">
+              最近忙啥呢？
+            </button>
+          </div>
+
+          <!-- 2 Nút nghe mẫu chuẩn & nghe chậm tách âm (0.55x) -->
+          <div class="space-y-2.5 pt-1">
+            <button id="btn-free-play-normal" onclick="speakCustomPhrase(this)" class="w-full min-h-[48px] px-5 rounded-full bg-coral-600 hover:bg-coral-700 active:scale-[0.99] text-white text-sm font-black flex items-center justify-center gap-2 shadow-xs transition cursor-pointer">
+              <span class="material-symbols-rounded text-[21px]">volume_up</span>
+              <span>Nghe mẫu chuẩn</span>
+            </button>
+            <button id="btn-free-play-slow" onclick="speakSlowSyllableBySyllable(this)" class="w-full min-h-[46px] px-5 rounded-full bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-800 border border-slate-300 text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition cursor-pointer">
+              <span class="material-symbols-rounded text-[20px] text-slate-600">schedule</span>
+              <span>Nghe chậm tách âm (0.55x)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- BƯỚC 2: Phiên âm Pinyin, Đường nét thanh điệu & Quy tắc biến điệu -->
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-xs p-5 space-y-4">
+          <div class="space-y-1">
+            <div class="flex items-start gap-2.5">
+              <span class="material-symbols-rounded text-blue-600 text-[22px] mt-0.5 shrink-0">vital_signs</span>
+              <h2 class="text-base sm:text-lg font-black text-slate-900 leading-snug">
+                2. Phiên âm Pinyin, Đường nét thanh điệu & Quy tắc biến điệu
+              </h2>
+            </div>
+            <p class="text-xs font-bold text-slate-500 pl-8">
+              👉 Bấm vào từng chữ để nghe riêng âm tiết đó
+            </p>
+          </div>
+
+          <!-- Lưới các thẻ âm tiết -->
+          <div id="free-practice-cards-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 items-stretch"></div>
+
+          <!-- Lưu ý biến điệu -->
+          <div id="sandhi-warnings-box" class="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 text-xs text-slate-700 space-y-1.5"></div>
+
+          <!-- Hướng dẫn ngữ điệu cả câu -->
+          <div id="sentence-intonation-box" class="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 text-xs text-slate-700 space-y-1.5"></div>
+
+          <!-- Chú thích đường nét 5 thanh điệu -->
+          <div class="space-y-1.5 text-xs font-bold text-slate-700">
+            <div class="rounded-xl bg-slate-100/80 px-3.5 py-2">Thanh 1 (ˉ): Cao &amp; phẳng (5 → 5)</div>
+            <div class="rounded-xl bg-slate-100/80 px-3.5 py-2">Thanh 2 (ˊ): Hỏi ngược đi lên (3 → 5)</div>
+            <div class="rounded-xl bg-slate-100/80 px-3.5 py-2">Thanh 3 (ˇ): Trầm thấp (2 → 1 → 4)</div>
+            <div class="rounded-xl bg-slate-100/80 px-3.5 py-2">Thanh 4 (ˋ): Rơi mạnh dứt khoát (5 → 1)</div>
+            <div class="rounded-xl bg-slate-100/80 px-3.5 py-2">Thanh nhẹ: Ngắn, lướt nhẹ</div>
+          </div>
+        </div>
+
+        <!-- BƯỚC 3: Thu âm & Chấm điểm phát âm trực tiếp -->
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-xs p-5 space-y-4">
+          <div class="space-y-1">
+            <div class="flex items-start gap-2.5">
+              <span class="material-symbols-rounded text-jade-600 text-[22px] mt-0.5 shrink-0">mic</span>
+              <h2 class="text-base sm:text-lg font-black text-slate-900 leading-snug">
+                3. Thu âm &amp; Chấm điểm phát âm trực tiếp
+              </h2>
+            </div>
+            <p id="free-mic-status" class="text-xs font-extrabold text-jade-700 pl-8">
+              Sẵn sàng nhận diện giọng nói
+            </p>
+          </div>
+
+          <div class="py-3 flex flex-col items-center justify-center gap-3 text-center">
+            <button id="btn-custom-sentence-mic" onclick="startCustomSentenceCheck()" class="w-20 h-20 rounded-full bg-coral-600 hover:bg-coral-700 active:scale-95 text-white shadow-lg flex items-center justify-center transition cursor-pointer" title="Bấm để thu âm và chấm điểm">
+              <span class="material-symbols-rounded text-[38px]">mic</span>
+            </button>
+            <div id="free-pitch-bar-wrap" class="hidden w-full max-w-xs flex items-center gap-2">
+              <span class="text-[10px] font-extrabold text-coral-600 shrink-0">F0</span>
+              <div class="flex-1 h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                <div id="free-pitch-vol" class="h-full bg-coral-500 rounded-full transition-[width] duration-75" style="width:0%"></div>
+              </div>
+            </div>
+            <p class="text-xs font-bold text-slate-500">
+              Bấm vào micro và đọc to câu tiếng Trung ở trên
+            </p>
+          </div>
+
+          <div id="custom-sentence-feedback" class="hidden rounded-2xl bg-slate-50 border border-slate-200 p-3.5 text-xs space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Khối đệm thực cuối trang: đảm bảo thanh toolbar dưới trên Mobile không bao giờ che mất nội dung -->
+    <div class="h-28 md:hidden" aria-hidden="true"></div>
+  </main>
+
+  <!-- ==================== THANH ĐIỀU KHIỂN NỔI MINI (MOBILE STUDIO) ==================== -->
+  <div id="mobile-studio-minibar" class="minibar-hidden md:hidden fixed inset-x-3 z-30">
+    <div class="bg-slate-900/95 backdrop-blur text-white rounded-2xl shadow-lg border border-white/10 px-3 py-2 flex items-center justify-between gap-2">
+      <button onclick="scrollToStudioCard()" class="flex items-center gap-2.5 min-w-0 text-left cursor-pointer">
+        <span id="mini-bar-pinyin" class="text-xl font-black text-white leading-none">bā</span>
+        <span id="mini-bar-hanzi" class="text-sm font-bold text-slate-300 font-chinese">八</span>
+        <span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-amberTone-500/20 text-amberTone-400 border border-amberTone-400/30">
+          ★ <span id="mini-bar-count">0</span>
+        </span>
+      </button>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="playCurrentSyllable(false, this)" class="w-11 h-11 rounded-xl bg-jade-600 hover:bg-jade-500 active:scale-95 text-white flex items-center justify-center transition cursor-pointer" title="Nghe mẫu">
+          <span class="material-symbols-rounded text-[22px]">volume_up</span>
+        </button>
+        <button onclick="triggerStudioSpeech()" class="w-11 h-11 rounded-xl bg-coral-600 hover:bg-coral-500 active:scale-95 text-white flex items-center justify-center transition cursor-pointer" title="Phát âm">
+          <span class="material-symbols-rounded text-[22px]">mic</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MOBILE BOTTOM NAVIGATION (5 TABS) ==================== -->
+  <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-2 pt-1.5 bottom-nav-safe">
+    <div class="grid grid-cols-5 gap-1">
+      <button data-nav="start" class="mobile-nav-item min-h-[56px] rounded-2xl flex flex-col items-center justify-center gap-0.5 transition">
+        <span class="material-symbols-rounded text-[24px]">school</span>
+        <span class="text-[11px] font-extrabold">Bắt Đầu</span>
+      </button>
+      <button data-nav="studio" class="mobile-nav-item min-h-[56px] rounded-2xl flex flex-col items-center justify-center gap-0.5 transition">
+        <span class="material-symbols-rounded text-[24px]">grid_view</span>
+        <span class="text-[11px] font-extrabold">Ghép Âm</span>
+      </button>
+      <button data-nav="rules" class="mobile-nav-item min-h-[56px] rounded-2xl flex flex-col items-center justify-center gap-0.5 transition">
+        <span class="material-symbols-rounded text-[24px]">menu_book</span>
+        <span class="text-[11px] font-extrabold">Quy Tắc</span>
+      </button>
+      <button data-nav="compare" class="mobile-nav-item min-h-[56px] rounded-2xl flex flex-col items-center justify-center gap-0.5 transition">
+        <span class="material-symbols-rounded text-[24px]">compare_arrows</span>
+        <span class="text-[11px] font-extrabold">So Sánh</span>
+      </button>
+      <button data-nav="practice" class="mobile-nav-item min-h-[56px] rounded-2xl flex flex-col items-center justify-center gap-0.5 transition">
+        <span class="material-symbols-rounded text-[24px]">hearing</span>
+        <span class="text-[11px] font-extrabold">Luyện Tập</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== BOTTOM SHEET 1: HƯỚNG DẪN SỬ DỤNG TỪNG BƯỚC ==================== -->
+  <div id="guide-sheet" class="sheet-hidden fixed inset-0 z-50 pointer-events-none">
+    <div id="guide-sheet-backdrop" onclick="closeGuideSheet()" class="absolute inset-0 bg-slate-900/45"></div>
+    <div id="guide-sheet-panel" class="absolute bottom-0 inset-x-0 md:max-w-lg md:mx-auto bg-white rounded-t-3xl shadow-xl p-5 pointer-events-auto max-h-[85dvh] overflow-y-auto space-y-4">
+      <div class="w-12 h-1.5 bg-slate-200 rounded-full mx-auto"></div>
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-lg font-black text-slate-900 flex items-center gap-2">
+          <span class="material-symbols-rounded text-blue-600">question_mark</span>
+          Hướng Dẫn Sử Dụng Từng Bước
+        </h3>
+        <button onclick="closeGuideSheet()" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+
+      <div class="space-y-2.5 text-xs sm:text-sm">
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-start gap-3">
+          <span class="w-8 h-8 rounded-xl bg-coral-100 text-coral-700 flex items-center justify-center shrink-0"><span class="material-symbols-rounded text-[19px]">school</span></span>
+          <div>
+            <div class="font-black text-slate-900">Bước 1: Nắm nền tảng tại tab Bắt Đầu</div>
+            <p class="text-slate-600 font-semibold mt-0.5 leading-relaxed">Xem công thức ghép 1 âm tiết, nghe 5 đường cao độ thanh điệu và 6 vận mẫu đơn gốc trước khi ghép âm.</p>
+          </div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-start gap-3">
+          <span class="w-8 h-8 rounded-xl bg-jade-100 text-jade-800 flex items-center justify-center shrink-0"><span class="material-symbols-rounded text-[19px]">grid_view</span></span>
+          <div>
+            <div class="font-black text-slate-900">Bước 2: Ghép âm & Xem khẩu hình vật lý</div>
+            <p class="text-slate-600 font-semibold mt-0.5 leading-relaxed">Chọn chế độ <strong>Cơ bản</strong> để luyện gọn 11 thanh mẫu + 6 vận mẫu đơn, chạm <strong>Nghe</strong> / <strong>0.7x</strong> và mở thẻ xanh để xem vị trí môi – lưỡi chi tiết.</p>
+          </div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-start gap-3">
+          <span class="w-8 h-8 rounded-xl bg-amberTone-100 text-amber-900 flex items-center justify-center shrink-0"><span class="material-symbols-rounded text-[19px]">mic</span></span>
+          <div>
+            <div class="font-black text-slate-900">Bước 3: Phát âm, Biểu đồ cao độ & Nhại theo</div>
+            <p class="text-slate-600 font-semibold mt-0.5 leading-relaxed">Bật <strong>Nhại theo</strong> để nghe mẫu rồi nói ngay. Bấm <strong>Phát âm</strong> để chấm điểm 3 trục (Thanh mẫu • Vận mẫu • Thanh điệu), xem đường cao độ trực tiếp và nhận hướng dẫn sửa khẩu hình chi tiết.</p>
+          </div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-start gap-3">
+          <span class="w-8 h-8 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center shrink-0"><span class="material-symbols-rounded text-[19px]">compare_arrows</span></span>
+          <div>
+            <div class="font-black text-slate-900">Bước 4: Phân biệt cặp dễ nhầm & Quy tắc</div>
+            <p class="text-slate-600 font-semibold mt-0.5 leading-relaxed">Vào tab <strong>So Sánh</strong> nghe luân phiên A↔B các cặp bật hơi/uốn lưỡi, và xem 16 âm đọc thẳng + biến điệu tại tab <strong>Quy Tắc</strong>.</p>
+          </div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-start gap-3">
+          <span class="w-8 h-8 rounded-xl bg-coral-100 text-coral-700 flex items-center justify-center shrink-0"><span class="material-symbols-rounded text-[19px]">hearing</span></span>
+          <div>
+            <div class="font-black text-slate-900">Bước 5: Luyện nghe phản xạ & Luyện tự do</div>
+            <p class="text-slate-600 font-semibold mt-0.5 leading-relaxed">Kiểm tra tai nghe tại tab <strong>Luyện Tập</strong>, hoặc nhập bất kỳ câu tiếng Trung / Pinyin nào ở mục <strong>Luyện Tự Do</strong> để xem thẻ âm tiết, biến điệu và thu âm chấm điểm.</p>
+          </div>
+        </div>
+      </div>
+
+      <button onclick="closeGuideSheet()" class="w-full min-h-[48px] rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-sm cursor-pointer">
+        Đã hiểu, bắt đầu học!
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== BOTTOM SHEET 2: HƯỚNG DẪN KHẨU HÌNH CHI TIẾT ==================== -->
+  <div id="articulation-sheet" class="sheet-hidden fixed inset-0 z-50 pointer-events-none">
+    <div id="bottom-sheet-backdrop" onclick="closeArticulationSheet()" class="absolute inset-0 bg-slate-900/45"></div>
+    <div id="bottom-sheet-panel" class="absolute bottom-0 inset-x-0 md:max-w-lg md:mx-auto bg-white rounded-t-3xl shadow-xl p-5 pointer-events-auto max-h-[82dvh] overflow-y-auto space-y-4">
+      <div class="w-12 h-1.5 bg-slate-200 rounded-full mx-auto"></div>
+      <div class="flex items-center justify-between gap-2">
+        <h3 id="sheet-title" class="text-lg font-black text-slate-900 flex items-center gap-2"></h3>
+        <button onclick="closeArticulationSheet()" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+      <div id="sheet-body" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- ==================== BOTTOM SHEET 3: CÀI ĐẶT ÂM THANH & GIỌNG ĐỌC ==================== -->
+  <div id="audio-settings-sheet" class="sheet-hidden fixed inset-0 z-50 pointer-events-none">
+    <div id="audio-sheet-backdrop" onclick="closeAudioSettingsSheet()" class="absolute inset-0 bg-slate-900/45"></div>
+    <div id="audio-sheet-panel" class="absolute bottom-0 inset-x-0 md:max-w-lg md:mx-auto bg-white rounded-t-3xl shadow-xl p-5 pointer-events-auto max-h-[85dvh] overflow-y-auto space-y-4">
+      <div class="w-12 h-1.5 bg-slate-200 rounded-full mx-auto"></div>
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-lg font-black text-slate-900 flex items-center gap-2">
+          <span class="material-symbols-rounded text-coral-600">settings_voice</span>
+          Cài Đặt Âm Thanh & Giọng Đọc
+        </h3>
+        <button onclick="closeAudioSettingsSheet()" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+
+      <div class="space-y-2">
+        <label class="text-xs font-black text-slate-500 uppercase">Chế độ phát âm thanh</label>
+        <div class="grid grid-cols-1 gap-2" id="audio-mode-radios">
+          <button onclick="setAudioMode('auto')" data-mode="auto" class="audio-mode-btn min-h-[48px] px-3.5 rounded-2xl border-2 text-left flex items-center justify-between transition cursor-pointer">
+            <div>
+              <div class="text-xs sm:text-sm font-black">Tự động (Hệ thống → Online)</div>
+              <div class="text-[11px] font-semibold opacity-75">Ưu tiên giọng zh-CN máy, tự chuyển Online nếu lỗi</div>
+            </div>
+            <span class="material-symbols-rounded text-[20px]">auto_awesome</span>
+          </button>
+          <button onclick="setAudioMode('system')" data-mode="system" class="audio-mode-btn min-h-[48px] px-3.5 rounded-2xl border-2 text-left flex items-center justify-between transition cursor-pointer">
+            <div>
+              <div class="text-xs sm:text-sm font-black">Giọng hệ thống (Web Speech)</div>
+              <div class="text-[11px] font-semibold opacity-75">Đọc ngoại tuyến, phản hồi tức thì</div>
+            </div>
+            <span class="material-symbols-rounded text-[20px]">smartphone</span>
+          </button>
+          <button onclick="setAudioMode('online')" data-mode="online" class="audio-mode-btn min-h-[48px] px-3.5 rounded-2xl border-2 text-left flex items-center justify-between transition cursor-pointer">
+            <div>
+              <div class="text-xs sm:text-sm font-black">Giọng chuẩn Online (Audio)</div>
+              <div class="text-[11px] font-semibold opacity-75">Giọng chuẩn Bắc Kinh (cần Internet, không phụ thuộc máy)</div>
+            </div>
+            <span class="material-symbols-rounded text-[20px]">cloud_done</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <label for="voice-select-dropdown" class="text-xs font-black text-slate-500 uppercase">Giọng zh-CN trên thiết bị</label>
+          <span id="voice-count-badge" class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Đang quét...</span>
+        </div>
+        <select id="voice-select-dropdown" onchange="onSelectVoice(this.value)" class="w-full min-h-[48px] rounded-2xl border border-slate-300 bg-slate-50 px-3 text-xs sm:text-sm font-extrabold text-slate-800 focus:outline-none focus:ring-2 focus:ring-jade-500"></select>
+      </div>
+
+      <div class="pt-1">
+        <button onclick="AudioEngine.speak('你好', { btnEl: this })" class="w-full min-h-[50px] rounded-2xl bg-jade-600 hover:bg-jade-700 active:scale-95 text-white font-extrabold text-sm flex items-center justify-center gap-1.5 transition cursor-pointer">
+          <span class="material-symbols-rounded text-[20px]">volume_up</span>
+          Nghe thử (你好 - nǐ hǎo)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== BOTTOM SHEET 4: THỐNG KÊ SỐ LẦN PHÁT ÂM ĐÚNG ==================== -->
+  <div id="stats-sheet" class="sheet-hidden fixed inset-0 z-50 pointer-events-none">
+    <div id="stats-sheet-backdrop" onclick="closeStatsSheet()" class="absolute inset-0 bg-slate-900/45"></div>
+    <div id="stats-sheet-panel" class="absolute bottom-0 inset-x-0 md:max-w-lg md:mx-auto bg-white rounded-t-3xl shadow-xl p-5 pointer-events-auto max-h-[85dvh] overflow-y-auto space-y-4">
+      <div class="w-12 h-1.5 bg-slate-200 rounded-full mx-auto"></div>
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-lg font-black text-slate-900 flex items-center gap-2">
+          <span class="material-symbols-rounded text-amberTone-600">emoji_events</span>
+          Thống Kê Phát Âm Đúng
+        </h3>
+        <button onclick="closeStatsSheet()" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+
+      <!-- 3 Chỉ số tổng quan -->
+      <div class="grid grid-cols-3 gap-2.5 text-center">
+        <div class="rounded-2xl bg-amberTone-50 border border-amberTone-400/50 p-3">
+          <div id="stats-total-hits" class="text-2xl font-black text-coral-700">0</div>
+          <div class="text-[11px] font-extrabold text-slate-600">Tổng lần đúng</div>
+        </div>
+        <div class="rounded-2xl bg-jade-50 border border-jade-200 p-3">
+          <div id="stats-mastered-count" class="text-2xl font-black text-jade-800">0</div>
+          <div class="text-[11px] font-extrabold text-slate-600">Thành thạo (≥5)</div>
+        </div>
+        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3">
+          <div id="stats-practiced-count" class="text-2xl font-black text-slate-800">0</div>
+          <div class="text-[11px] font-extrabold text-slate-600">Âm đã luyện</div>
+        </div>
+      </div>
+
+      <!-- Bộ lọc danh sách thống kê -->
+      <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-2xl">
+        <button onclick="setStatsFilter('all')" data-sfilter="all" class="stats-filter-btn min-h-[40px] rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 transition cursor-pointer">
+          <span class="material-symbols-rounded text-[16px]">list</span> Tất cả
+        </button>
+        <button onclick="setStatsFilter('mastered')" data-sfilter="mastered" class="stats-filter-btn min-h-[40px] rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 transition cursor-pointer">
+          <span class="material-symbols-rounded text-[16px]">workspace_premium</span> Thành thạo
+        </button>
+        <button onclick="setStatsFilter('learning')" data-sfilter="learning" class="stats-filter-btn min-h-[40px] rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 transition cursor-pointer">
+          <span class="material-symbols-rounded text-[16px]">pending</span> Đang luyện
+        </button>
+      </div>
+
+      <!-- Danh sách từng âm tiết & tiến độ -->
+      <div class="space-y-2">
+        <div id="stats-items-list" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- Đặt lại tiến độ an toàn (2 bước) -->
+      <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+        <span class="text-[11px] font-bold text-slate-400">Tự động lưu trên trình duyệt</span>
+        <button id="btn-reset-stats" onclick="handleResetStatsClick()" class="min-h-[40px] px-3.5 rounded-xl bg-slate-100 hover:bg-coral-50 text-slate-600 hover:text-coral-700 text-xs font-extrabold flex items-center gap-1 transition cursor-pointer">
+          <span class="material-symbols-rounded text-[16px]">restart_alt</span>
+          <span id="reset-stats-label">Đặt lại</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast thông báo nổi -->
+  <div id="toast-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200 w-[92%] max-w-md flex justify-center">
+    <div id="toast-content" class="bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-lg text-xs sm:text-sm font-extrabold text-center"></div>
+  </div>
+
+  <!-- ==================== NẠP CÁC FILE JAVASCRIPT CHỨC NĂNG ==================== -->
+  <script src="https://unpkg.com/pinyin-pro"></script>
+  <script src="data.js"></script>
+  <script src="audio.js"></script>
+  <script src="speech.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
