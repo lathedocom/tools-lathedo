@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#F6F3EC">
+    <meta name="description" content="Ứng dụng luyện tập Lưới Schulte và các phiên bản nâng cấp.">
+    <title>SCHULTE</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=1798795429272">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=1798795429272">
+</head>
+<body class="flex flex-col justify-between wada-bg">
+<!-- =========================================================
+         1. HEADER TỐI GIẢN (Thương hiệu • Chuỗi ngày • Tệp • Công cụ)
+         ========================================================= -->
+    <header class="w-full max-w-xl mx-auto px-3 pt-2.5 pb-1 flex items-center justify-between gap-2 shrink-0">
+        <!-- Logo & Trạng thái tệp -->
+        <div class="flex items-center gap-2 min-w-0">
+            <div class="w-8 h-8 rounded-xl wada-primary-bg flex items-center justify-center shrink-0 shadow-xs">
+                <i data-lucide="grid-3x3" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+                <h1 class="text-sm font-extrabold tracking-tight leading-none truncate">SCHULTE</h1>
+                <div id="header-file-badge" class="text-[10px] font-semibold opacity-65 flex items-center gap-1 mt-0.5 truncate"><span class="w-1.5 h-1.5 rounded-full wada-accent-bg inline-block"></span><span class="truncate max-w-[95px]">schulte-progress.json</span></div>
+            </div>
+        </div>
+
+        <!-- Cụm nút Icon-Driven bên phải -->
+        <div class="flex items-center gap-1.5 shrink-0">
+            <!-- Chuỗi ngày luyện tập (Streak) -->
+            <div class="h-8 px-2 rounded-xl wada-surface border flex items-center gap-1" title="Chuỗi ngày luyện tập liên tiếp">
+                <i data-lucide="flame" class="w-3.5 h-3.5 wada-accent-text"></i>
+                <span id="hud-streak" class="font-mono-num text-xs font-extrabold">1d</span>
+            </div>
+
+            <!-- Quản lý tệp tiến độ -->
+            <button id="btn-file-manager" class="h-8 px-2 rounded-xl wada-surface border flex items-center gap-1 active:scale-95 transition-transform max-w-[96px]" title="Quản lý tệp tiến độ JSON">
+                <i data-lucide="folder-sync" class="w-3.5 h-3.5 shrink-0"></i>
+                <span id="hud-file-status" class="text-[10px] font-bold truncate">schulte-progress.json</span>
+            </button>
+
+            <!-- Tải gói mã nguồn tách file (.zip) -->
+            
+
+            <!-- Bật/Tắt âm thanh -->
+            <button id="btn-sound" class="w-8 h-8 rounded-xl wada-surface border flex items-center justify-center active:scale-95 transition-transform" title="Bật/Tắt âm thanh">
+                <i data-lucide="volume-2" id="icon-sound-on" class="w-4 h-4"></i>
+                <i data-lucide="volume-x" id="icon-sound-off" class="w-4 h-4 hidden opacity-50"></i>
+            </button>
+
+            <!-- Thống kê & Cấp bậc -->
+            <button id="btn-stats" class="w-8 h-8 rounded-xl wada-surface border flex items-center justify-center active:scale-95 transition-transform" title="Thống kê &amp; Mốc cấp bậc">
+                <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+            </button>
+
+            <!-- Hướng dẫn nhanh -->
+            <button id="btn-help" class="w-8 h-8 rounded-xl wada-surface border flex items-center justify-center active:scale-95 transition-transform" title="Hướng dẫn luyện tập">
+                <i data-lucide="help-circle" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- =========================================================
+         2. THANH HUD TRẠNG THÁI (Mục tiêu • Đồng hồ • Lỗi • Nút Play/Pause)
+         ========================================================= -->
+    <section class="w-full max-w-xl mx-auto px-3 py-1 shrink-0">
+        <div class="wada-surface border rounded-2xl px-2.5 py-2 flex items-center justify-between gap-2 shadow-2xs">
+            <!-- Mục tiêu tiếp theo (NEXT) -->
+            <button id="btn-toggle-target" class="flex items-center gap-2 px-1 py-0.5 rounded-xl transition-opacity active:scale-95" title="Chạm để ẩn/hiện mục tiêu">
+                <div id="hud-target-icon-box" class="w-8 h-8 rounded-xl wada-accent-bg flex items-center justify-center shrink-0">
+                    <i data-lucide="crosshair" class="w-4 h-4"></i>
+                </div>
+                <div class="text-left min-w-[36px]">
+                    <span class="text-[9px] uppercase font-bold opacity-60 block leading-none">NEXT</span>
+                    <div id="hud-target" class="font-mono-num text-base font-extrabold leading-tight flex items-center gap-1 mt-0.5"><span>1</span></div>
+                </div>
+            </button>
+
+            <!-- Đồng hồ • Lỗi • Kỷ lục -->
+            <div class="flex items-center gap-3 sm:gap-4">
+                <div class="text-center">
+                    <span class="text-[9px] uppercase font-bold opacity-60 block leading-none">TIME</span>
+                    <div id="hud-timer" class="font-mono-num text-base sm:text-lg font-extrabold leading-tight mt-0.5">00.00<span class="text-xs font-semibold opacity-60">s</span></div>
+                </div>
+                <div class="text-center">
+                    <span class="text-[9px] uppercase font-bold opacity-60 block leading-none">ERR</span>
+                    <div id="hud-errors" class="font-mono-num text-sm sm:text-base font-extrabold wada-accent-text leading-tight mt-0.5">0</div>
+                </div>
+                <div class="hidden xs:block sm:block text-center">
+                    <span class="text-[9px] uppercase font-bold opacity-60 block leading-none">BEST</span>
+                    <div id="hud-best" class="font-mono-num text-sm font-extrabold opacity-80 leading-tight mt-0.5">25.13s</div>
+                </div>
+            </div>
+
+            <!-- Nút Bắt đầu / Tạm dừng & Làm mới -->
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btn-start-pause" class="h-9 px-3 rounded-xl wada-accent-bg font-extrabold text-xs flex items-center gap-1.5 shadow-xs active:scale-95 transition-transform">
+                    <i data-lucide="play" id="icon-play" class="w-3.5 h-3.5 fill-current"></i>
+                    <i data-lucide="pause" id="icon-pause" class="w-3.5 h-3.5 fill-current hidden"></i>
+                    <span id="label-start-pause">Bắt đầu</span>
+                </button>
+                <button id="btn-reset" class="w-9 h-9 rounded-xl border wada-border bg-white/60 flex items-center justify-center active:scale-95 transition-transform" title="Tạo bảng mới">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         3. SÂN CHƠI LƯỚI SCHULTE TRUNG TÂM
+         ========================================================= -->
+    <main class="flex-1 w-full max-w-xl mx-auto px-3 flex flex-col items-center justify-center min-h-0">
+        <!-- Thanh đếm ngược chế độ Ghi nhớ / Mù -->
+        <div id="memory-bar-wrapper" class="hidden w-full max-w-[450px] mb-1.5 px-1">
+            <div class="flex items-center justify-between text-[10px] font-bold mb-0.5">
+                <span class="flex items-center gap-1 wada-accent-text">
+                    <i data-lucide="eye" class="w-3 h-3"></i>
+                    <span>GHI NHỚ VỊ TRÍ</span>
+                </span>
+                <span id="memory-countdown-text" class="font-mono-num">4.0s</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-black/10 overflow-hidden">
+                <div id="memory-progress" class="h-full wada-accent-bg transition-all duration-75" style="width: 100%;"></div>
+            </div>
+        </div>
+
+        <!-- Khung bảng vuông -->
+        <div id="board-container" class="board-square relative rounded-[24px] p-2 sm:p-2.5 wada-surface border shadow-sm flex items-center justify-center">
+            <!-- Lưới ô Schulte -->
+            <div id="schulte-grid" class="w-full h-full grid gap-1.5 sm:gap-2" style="grid-template-columns: repeat(5, minmax(0px, 1fr)); grid-template-rows: repeat(5, minmax(0px, 1fr));"></div>
+
+            <!-- Tâm điểm đỏ cố định mắt (Sanzo Wada Cinnabar Dot) -->
+            <div id="center-focus-dot" class="pointer-events-none absolute top-1/2 left-1/2 w-2.5 h-2.5 rounded-full wada-accent-bg focus-dot-anim z-10 shadow-xs"></div>
+
+            <!-- Màn đếm ngược 3 - 2 - 1 sau khi bấm Bắt đầu / Tiếp tục -->
+            <div id="overlay-countdown" class="hidden absolute inset-0 rounded-[22px] flex flex-col items-center justify-center p-4 text-center z-30 backdrop-blur-md" style="background-color: color-mix(in srgb, var(--wada-bg) 96%, transparent);">
+                <span class="text-[10px] font-extrabold uppercase tracking-widest opacity-60 mb-1">CHUẨN BỊ</span>
+                <div id="countdown-number" class="font-mono-num text-6xl sm:text-7xl font-extrabold wada-accent-text leading-none">3</div>
+                <span class="text-xs font-semibold opacity-70 mt-2">Đưa mắt về tâm bảng</span>
+            </div>
+
+            <!-- Màn che Tạm dừng (Anti-Cheat Pause Overlay) -->
+            <div id="overlay-pause" class="hidden absolute inset-0 rounded-[22px] flex flex-col items-center justify-center p-4 text-center z-20 backdrop-blur-md" style="background-color: color-mix(in srgb, var(--wada-bg) 96%, transparent);">
+                <div class="w-12 h-12 rounded-2xl wada-primary-bg flex items-center justify-center mb-2.5 shadow-sm">
+                    <i data-lucide="pause" class="w-6 h-6"></i>
+                </div>
+                <h2 class="text-lg font-extrabold tracking-tight">Đang tạm dừng</h2>
+                <p class="text-xs opacity-70 mt-0.5 mb-4 max-w-[220px]">Bảng đã được ẩn để đảm bảo kết quả công bằng.</p>
+                <button id="btn-resume-overlay" class="px-6 py-2.5 rounded-xl wada-accent-bg font-extrabold text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-sm active:scale-95 transition-transform">
+                    <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+                    <span>Tiếp tục</span>
+                </button>
+            </div>
+
+            <!-- Màn hình Kết quả & Xếp hạng sau ván chơi -->
+            <div id="overlay-result" class="hidden absolute inset-0 rounded-[22px] flex flex-col items-center justify-between p-3.5 sm:p-4 text-center z-25 backdrop-blur-md overflow-y-auto thin-scroll" style="background-color: color-mix(in srgb, var(--wada-bg) 97%, transparent);">
+                <!-- Header kết quả -->
+                <div class="w-full">
+                    <div class="flex items-center justify-center gap-1.5 mb-0.5">
+                        <span id="result-tier-name" class="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full wada-primary-bg">Cao thủ</span>
+                        <span id="result-record-badge" class="hidden text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full wada-accent-bg">Kỷ lục mới!</span>
+                    </div>
+                    <div id="result-time" class="font-mono-num text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight mt-1">18.42s</div>
+                    <p id="result-next-milestone" class="text-[11px] font-semibold opacity-75 mt-0.5">Cần giảm thêm 2.42s để lên Đại kiện tướng</p>
+
+                    <!-- Thanh 5 bậc xếp hạng -->
+                    <div id="result-tier-bars" class="grid grid-cols-5 gap-1 mt-2 max-w-[260px] mx-auto">
+                        <div class="h-1.5 rounded-full bg-black/10"></div>
+                        <div class="h-1.5 rounded-full bg-black/10"></div>
+                        <div class="h-1.5 rounded-full bg-black/10"></div>
+                        <div class="h-1.5 rounded-full bg-black/10"></div>
+                        <div class="h-1.5 rounded-full bg-black/10"></div>
+                    </div>
+                </div>
+
+                <!-- 3 chỉ số phụ -->
+                <div class="grid grid-cols-3 gap-1.5 w-full my-1.5">
+                    <div class="p-2 rounded-xl wada-surface border">
+                        <span class="text-[9px] font-bold uppercase opacity-60 block">Chính xác</span>
+                        <span id="result-accuracy" class="font-mono-num text-sm font-extrabold">100%</span>
+                    </div>
+                    <div class="p-2 rounded-xl wada-surface border">
+                        <span class="text-[9px] font-bold uppercase opacity-60 block">Chạm sai</span>
+                        <span id="result-errors" class="font-mono-num text-sm font-extrabold wada-accent-text">0</span>
+                    </div>
+                    <div class="p-2 rounded-xl wada-surface border">
+                        <span class="text-[9px] font-bold uppercase opacity-60 block">Kỷ lục</span>
+                        <span id="result-best" class="font-mono-num text-sm font-extrabold">18.42s</span>
+                    </div>
+                </div>
+
+                <!-- Khu vực Tự động lưu tiến độ sau ván -->
+                <div class="w-full p-2.5 rounded-2xl wada-surface border space-y-1.5 my-1 text-left">
+                    <div class="flex items-center justify-between gap-2 px-0.5">
+                        <span class="text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1 shrink-0">
+                            <i data-lucide="hard-drive-download" class="w-3.5 h-3.5 wada-accent-text"></i>
+                            <span>Tiến độ</span>
+                        </span>
+                        <span id="post-save-feedback" class="text-[10px] font-bold wada-accent-text truncate">Đã lưu cục bộ</span>
+                    </div>
+
+                    <button id="btn-save-auto-file" class="w-full py-2 px-3 rounded-xl wada-primary-bg text-xs font-extrabold flex items-center justify-between active:scale-98 transition-transform">
+                        <span class="flex items-center gap-1.5 truncate">
+                            <i data-lucide="save" class="w-3.5 h-3.5 shrink-0"></i>
+                            <span id="label-save-auto-file" class="truncate">Lưu vào: schulte-progress.json</span>
+                        </span>
+                        <span id="badge-save-target" class="text-[9px] px-1.5 py-0.5 rounded bg-white/15 font-mono-num shrink-0">Tự động</span>
+                    </button>
+                </div>
+
+                <!-- Nút Ván mới -->
+                <button id="btn-play-again" class="w-full py-2.5 rounded-xl wada-accent-bg font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-transform">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    <span>Ván mới</span>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- =========================================================
+         4. BOTTOM ICON-DRIVEN DOCK (8 Chế độ • Kích thước • Thị giác)
+         ========================================================= -->
+    <footer class="w-full max-w-xl mx-auto px-3 pb-2.5 pt-1 space-y-2 shrink-0">
+        <!-- Hàng 1: 8 Chế độ luyện tập dạng Icon + Nhãn 1 từ -->
+        <div class="grid grid-cols-4 sm:grid-cols-8 gap-1" id="mode-selector">
+            <button data-mode="classic" class="mode-btn py-1.5 px-0.5 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all wada-primary-bg border-transparent" title="Cổ điển (1 → N²)">
+                <i data-lucide="arrow-up-0-1" class="w-4 h-4"></i>
+                <span class="text-[9.5px] font-bold tracking-tight">Tăng</span>
+            </button>
+            <button data-mode="reverse" class="mode-btn py-1.5 px-0.5 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all wada-surface wada-border" title="Đếm ngược (N² → 1)">
+                <i data-lucide="arrow-down-1-0" class="w-4 h-4"></i>
+                <span class="text-[9.5px] font-bold tracking-tight">Giảm</span>
+            </button>
+            <button data-mode="alphabet" class="mode-btn py-1.5 px-0.5 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all wada-surface wada-border" title="Chữ cái (A → Z)">
+                <i data-lucide="case-upper" class="w-4 h-4"></i>
+                <span class="text-[9.5px] font-bold tracking-tight">Chữ</span>
+            </button>
+            <button data-mode="gorbov" class="mode-btn py-1.5 px-0.5 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all wada-surface wada-border" title="Gorbov-Schulte 2 màu xen kẽ">
+                <i data-lucide="contrast" class="w-4 h-4"></i>
+                <span class="text-[9.5px] font-bold tracking-tight">2 Màu</span>
+            </button>
+            <button data-mode="shapes" class="mode-btn py-1.5 px-0.5 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all wada-surface wada-border" title="Hình học &amp; Màu sắc (Phi ngôn ngữ)">
+                <i data-lucide="shapes" class="w-4 h-4"></i>
+                <span class="text-[9.5px] font-bold tracking-tight">Hình</span>
+            </button>
+            <button data-mode="colors" class="mode-btn py-1.5 px-0.5 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all wada-surface wada-border" title="Bảng màu sắc (Phân biệt sắc độ)">
+                <i data-lucide="palette" class="w-4 h-4"></i>
+                <span class="text-[9.5px] font-bold tracking-tight">Màu</span>
+            </button>
+            <button data-mode="shuffle" class="mode-btn py-1.5 px-0.5 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all wada-surface wada-border" title="Xáo trộn động sau mỗi bước">
+                <i data-lucide="shuffle" class="w-4 h-4"></i>
+                <span class="text-[9.5px] font-bold tracking-tight">Đảo</span>
+            </button>
+            <button data-mode="memory" class="mode-btn py-1.5 px-0.5 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all wada-surface wada-border" title="Ghi nhớ / Mù">
+                <i data-lucide="eye-off" class="w-4 h-4"></i>
+                <span class="text-[9.5px] font-bold tracking-tight">Mù</span>
+            </button>
+        </div>
+
+        <!-- Hàng 2: Kích thước lưới & 3 Công cụ hỗ trợ thị giác -->
+        <div class="flex items-center justify-between gap-2">
+            <!-- Kích thước 3×3 đến 7×7 -->
+            <div class="flex items-center gap-1" id="size-selector">
+                <button data-size="3" class="size-btn px-2.5 py-1.5 rounded-xl border text-[11px] font-mono-num font-extrabold transition-all wada-surface wada-border">3×3</button>
+                <button data-size="4" class="size-btn px-2.5 py-1.5 rounded-xl border text-[11px] font-mono-num font-extrabold transition-all wada-surface wada-border">4×4</button>
+                <button data-size="5" class="size-btn px-2.5 py-1.5 rounded-xl border text-[11px] font-mono-num font-extrabold transition-all wada-accent-bg border-transparent">5×5</button>
+                <button data-size="6" class="size-btn px-2.5 py-1.5 rounded-xl border text-[11px] font-mono-num font-extrabold transition-all wada-surface wada-border">6×6</button>
+                <button data-size="7" class="size-btn px-2.5 py-1.5 rounded-xl border text-[11px] font-mono-num font-extrabold transition-all wada-surface wada-border">7×7</button>
+            </div>
+
+            <!-- 3 công cụ thị giác dạng icon -->
+            <div class="flex items-center gap-1">
+                <button id="btn-opt-dot" class="opt-btn w-8 h-8 rounded-xl border flex items-center justify-center transition-all wada-primary-bg border-transparent" title="Chấm đỏ cố định tâm mắt">
+                    <i data-lucide="target" class="w-4 h-4"></i>
+                </button>
+                <button id="btn-opt-dim" class="opt-btn w-8 h-8 rounded-xl border flex items-center justify-center transition-all wada-primary-bg border-transparent" title="Làm mờ ô đã hoàn thành">
+                    <i data-lucide="ghost" class="w-4 h-4"></i>
+                </button>
+                <button id="btn-opt-next" class="opt-btn w-8 h-8 rounded-xl border flex items-center justify-center transition-all wada-primary-bg border-transparent" title="Hiện gợi ý mục tiêu tiếp theo">
+                    <i data-lucide="eye" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- =========================================================
+         5. MODAL THỐNG KÊ, XU HƯỚNG & MỐC ĐÁNH GIÁ 5 CẤP BẬC
+         ========================================================= -->
+    <div id="modal-stats" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-4 bg-black/45 backdrop-blur-xs">
+        <div class="w-full max-w-md max-h-[88dvh] rounded-3xl wada-bg border wada-border shadow-2xl flex flex-col overflow-hidden">
+            <!-- Header Modal -->
+            <div class="px-4 py-3 border-b wada-border flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="trophy" class="w-4 h-4 wada-accent-text"></i>
+                    <h2 class="text-sm font-extrabold uppercase tracking-wider">Tiến độ &amp; Cấp bậc</h2>
+                </div>
+                <button id="btn-close-stats" class="w-8 h-8 rounded-xl wada-surface border flex items-center justify-center active:scale-95">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Nội dung cuộn -->
+            <div class="p-4 space-y-3.5 overflow-y-auto thin-scroll">
+                <!-- Bộ lọc chế độ & kích thước -->
+                <div class="grid grid-cols-2 gap-2">
+                    <select id="stats-filter-mode" class="w-full px-3 py-2 rounded-xl wada-surface border text-xs font-bold outline-none">
+                        <option value="classic">Tăng (1 → N²)</option>
+                        <option value="reverse">Giảm (N² → 1)</option>
+                        <option value="alphabet">Chữ cái (A → Z)</option>
+                        <option value="gorbov">Gorbov 2 Màu</option>
+                        <option value="shapes">Hình học &amp; Màu</option>
+                        <option value="colors">Bảng màu sắc</option>
+                        <option value="shuffle">Xáo trộn động</option>
+                        <option value="memory">Ghi nhớ / Mù</option>
+                    </select>
+                    <select id="stats-filter-size" class="w-full px-3 py-2 rounded-xl wada-surface border text-xs font-mono-num font-bold outline-none">
+                        <option value="3">Lưới 3×3</option>
+                        <option value="4">Lưới 4×4</option>
+                        <option value="5">Lưới 5×5</option>
+                        <option value="6">Lưới 6×6</option>
+                        <option value="7">Lưới 7×7</option>
+                    </select>
+                </div>
+
+                <!-- 4 Thẻ tổng quan -->
+                <div class="grid grid-cols-4 gap-1.5 text-center">
+                    <div class="p-2 rounded-2xl wada-surface border">
+                        <span class="text-[9px] font-bold uppercase opacity-60 block">Tổng ván</span>
+                        <span id="stat-total-games" class="font-mono-num text-sm font-extrabold">0</span>
+                    </div>
+                    <div class="p-2 rounded-2xl wada-surface border">
+                        <span class="text-[9px] font-bold uppercase opacity-60 block">Streak</span>
+                        <span id="stat-streak" class="font-mono-num text-sm font-extrabold wada-accent-text">0d</span>
+                    </div>
+                    <div class="p-2 rounded-2xl wada-surface border">
+                        <span class="text-[9px] font-bold uppercase opacity-60 block">Kỷ lục</span>
+                        <span id="stat-best-time" class="font-mono-num text-sm font-extrabold">--</span>
+                    </div>
+                    <div class="p-2 rounded-2xl wada-surface border">
+                        <span class="text-[9px] font-bold uppercase opacity-60 block">Trung bình</span>
+                        <span id="stat-avg-time" class="font-mono-num text-sm font-extrabold">--</span>
+                    </div>
+                </div>
+
+                <!-- Biểu đồ đường xu hướng 15 lượt gần nhất -->
+                <div class="p-3 rounded-2xl wada-surface border">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[11px] font-bold uppercase opacity-75">Xu hướng tốc độ (15 ván gần nhất)</span>
+                        <span class="text-[10px] opacity-60">Thấp hơn = Nhanh hơn</span>
+                    </div>
+                    <div id="stats-chart-container" class="w-full h-28 flex items-center justify-center"></div>
+                </div>
+
+                <!-- Bảng 5 mốc đánh giá cấp bậc -->
+                <div class="p-3 rounded-2xl wada-surface border space-y-1.5">
+                    <span class="text-[11px] font-bold uppercase opacity-75 block mb-1">Mốc đánh giá 5 cấp bậc</span>
+                    <div id="stats-benchmarks-list" class="space-y-1 text-xs"></div>
+                </div>
+
+                <!-- Quản lý tệp tiến độ JSON -->
+                <div class="p-3 rounded-2xl wada-surface border space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold uppercase opacity-75">Tệp tiến độ tự động</span>
+                        <span id="backup-toast" class="text-[11px] font-bold wada-accent-text truncate max-w-[170px]">schulte-progress.json</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btn-export-json" class="py-2.5 px-3 rounded-xl wada-primary-bg text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-transform">
+                            <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                            <span>Lưu vào tệp</span>
+                        </button>
+                        <button id="btn-stats-open-file" class="py-2.5 px-3 rounded-xl border wada-border bg-white/50 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-transform">
+                            <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
+                            <span>Đổi / Mở tệp</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Lịch sử gần đây -->
+                <div class="p-3 rounded-2xl wada-surface border">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[11px] font-bold uppercase opacity-75">Lịch sử gần đây</span>
+                        <button id="btn-clear-data" class="text-[10px] font-bold wada-accent-text px-2 py-0.5 rounded-lg border border-transparent hover:border-current transition-colors">Xóa dữ liệu</button>
+                    </div>
+                    <div id="stats-history-list" class="space-y-1.5 max-h-36 overflow-y-auto thin-scroll text-xs"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         6. MODAL HƯỚNG DẪN LUYỆN TẬP
+         ========================================================= -->
+    <div id="modal-help" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-4 bg-black/45 backdrop-blur-xs">
+        <div class="w-full max-w-md max-h-[85dvh] rounded-3xl wada-bg border wada-border shadow-2xl flex flex-col overflow-hidden">
+            <div class="px-4 py-3 border-b wada-border flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="book-open" class="w-4 h-4 wada-accent-text"></i>
+                    <h2 class="text-sm font-extrabold uppercase tracking-wider">Phương pháp Schulte</h2>
+                </div>
+                <button id="btn-close-help" class="w-8 h-8 rounded-xl wada-surface border flex items-center justify-center active:scale-95">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="p-4 space-y-2.5 overflow-y-auto thin-scroll text-xs leading-relaxed">
+                <div class="p-2.5 rounded-2xl wada-surface border flex items-start gap-2.5">
+                    <i data-lucide="target" class="w-4 h-4 wada-accent-text shrink-0 mt-0.5"></i>
+                    <div>
+                        <strong class="block">Quy tắc Thị giác ngoại vi</strong>
+                        <span class="opacity-80">Giữ ánh nhìn cố định vào <b>chấm đỏ giữa bảng</b>. Dùng vùng nhìn xung quanh để quét số/hình thay vì đảo mắt liên tục.</span>
+                    </div>
+                </div>
+                <div class="p-2.5 rounded-2xl wada-surface border flex items-start gap-2.5">
+                    <i data-lucide="contrast" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                    <div>
+                        <strong class="block">Chế độ Gorbov 2 Màu</strong>
+                        <span class="opacity-80">Chọn xen kẽ: <b>Xanh chàm tăng dần (1, 2, 3...)</b> và <b>Đỏ chu sa giảm dần (12, 11, 10...)</b> giúp rèn chuyển đổi chú ý.</span>
+                    </div>
+                </div>
+                <div class="p-2.5 rounded-2xl wada-surface border flex items-start gap-2.5">
+                    <i data-lucide="shapes" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                    <div>
+                        <strong class="block">Chế độ Hình học (Phi ngôn ngữ)</strong>
+                        <span class="opacity-80">Tìm đúng cặp <b>Hình dạng + Màu (Chàm / Đỏ chu sa)</b> hiển thị trên ô NEXT.</span>
+                    </div>
+                </div>
+                <div class="p-2.5 rounded-2xl wada-surface border flex items-start gap-2.5">
+                    <i data-lucide="palette" class="w-4 h-4 wada-accent-text shrink-0 mt-0.5"></i>
+                    <div>
+                        <strong class="block">Chế độ Bảng màu (Sắc độ)</strong>
+                        <span class="opacity-80">Quan sát ô màu mẫu trên <b>NEXT</b> và chạm đúng ô màu tương ứng trong bảng.</span>
+                    </div>
+                </div>
+                <div class="p-2.5 rounded-2xl wada-surface border flex items-start gap-2.5">
+                    <i data-lucide="timer" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                    <div>
+                        <strong class="block">Đếm ngược 3 - 2 - 1 &amp; Tạm dừng</strong>
+                        <span class="opacity-80">Bấm <b>Bắt đầu</b> để có 3 nhịp chuẩn bị đưa mắt vào tâm bảng, hoặc chạm thẳng ô đầu tiên để bắt đầu ngay.</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         7. MODAL TIẾP TỤC TIẾN ĐỘ KHI MỞ LẠI TRANG WEB
+         ========================================================= -->
+    <div id="modal-startup" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs hidden">
+        <div class="w-full max-w-sm rounded-3xl wada-bg border wada-border shadow-2xl p-4 space-y-3.5">
+            <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl wada-primary-bg flex items-center justify-center shrink-0">
+                        <i data-lucide="history" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-extrabold uppercase tracking-wider">Tiếp tục tiến độ?</h2>
+                        <p id="startup-local-info" class="text-[11px] font-semibold opacity-70 mt-0.5">8 ván • 1d Streak</p>
+                    </div>
+                </div>
+                <button id="btn-close-startup" class="w-8 h-8 rounded-xl wada-surface border flex items-center justify-center active:scale-95">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Thông tin tệp đã liên kết trước đó -->
+            <div id="startup-handle-row" class="px-3 py-2 rounded-2xl wada-surface border flex items-center justify-between gap-2 text-xs">
+                <span class="flex items-center gap-1.5 font-bold truncate">
+                    <i data-lucide="file-json" class="w-4 h-4 wada-accent-text shrink-0"></i>
+                    <span id="startup-handle-name" class="truncate">schulte-progress.json</span>
+                </span>
+                <span class="text-[10px] font-bold opacity-60 shrink-0">Đã liên kết</span>
+            </div>
+
+            <div class="space-y-2.5">
+                <!-- Nút chính 1 chạm: Tự động mở từ file đã liên kết (hoặc tiếp tục dữ liệu máy) -->
+                <button id="btn-startup-continue-primary" class="w-full py-3.5 px-4 rounded-2xl wada-accent-bg font-extrabold text-xs uppercase tracking-wider flex items-center justify-between shadow-sm active:scale-98 transition-transform">
+                    <span class="flex items-center gap-2 truncate">
+                        <i data-lucide="play" class="w-4 h-4 fill-current shrink-0"></i>
+                        <span id="label-startup-primary" class="truncate">Tiếp tục (schulte-progress.json)</span>
+                    </span>
+                    <span id="badge-startup-primary" class="text-[10px] px-2 py-0.5 rounded-lg bg-black/15 shrink-0">Tự động mở</span>
+                </button>
+
+                <!-- Nút phụ: Chọn tệp tiến độ khác / Bắt đầu mới -->
+                <div class="grid grid-cols-2 gap-2 pt-0.5">
+                    <button id="btn-startup-open-file" class="py-3 px-3 rounded-2xl wada-primary-bg font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-transform">
+                        <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
+                        <span>Chọn tệp (.json)</span>
+                    </button>
+                    <button id="btn-startup-fresh" class="py-3 px-3 rounded-2xl border wada-border bg-white/40 font-bold text-xs opacity-80 flex items-center justify-center gap-1.5 active:scale-95 transition-transform">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                        <span>Bắt đầu mới</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Input file ẩn dùng chung cho cơ chế fallback Mobile/Safari -->
+            <input id="input-import-json" type="file" accept=".json,application/json" class="hidden">
+        </div>
+    </div>
+
+    <!-- TOAST THÔNG BÁO NHANH TRÊN MOBILE -->
+    <div id="global-toast" class="fixed top-14 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-2xl wada-primary-bg text-xs font-bold shadow-lg flex items-center gap-2 max-w-[90vw] hidden">
+        <i data-lucide="check-circle-2" class="w-4 h-4 wada-accent-text shrink-0"></i>
+        <span id="global-toast-text" class="truncate">Đã tự động nạp: schulte-progress.json</span>
+    </div>
+    <script defer src="js/audio.js?v=1798795429272"></script>
+    <script defer src="js/catalog.js?v=1798795429272"></script>
+    <script defer src="js/storage.js?v=1798795429272"></script>
+    <script defer src="js/fileManager.js?v=1798795429272"></script>
+    <script defer src="js/app.js?v=1798795429272"></script>
+</body>
+</html>
