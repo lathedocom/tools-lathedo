@@ -1,0 +1,153 @@
+/* =========================================================
+           BẢNG MÀU TỐI GIẢN SANZO WADA
+           1. Nền giấy Washi ngà ấm: #F6F3EC
+           2. Mực xanh chàm (Prussian Blue): #1D3557
+           3. Điểm nhấn đỏ chu sa (Cinnabar Red): #D94E34
+           ========================================================= */
+        :root {
+            --wada-bg: #F6F3EC;
+            --wada-primary: #1D3557;
+            --wada-accent: #D94E34;
+            --wada-surface: #FFFFFF;
+            --wada-border: rgba(29, 53, 87, 0.14);
+            --wada-muted: rgba(29, 53, 87, 0.06);
+        }
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: var(--wada-bg);
+            color: var(--wada-primary);
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            touch-action: manipulation;
+        }
+
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Tiện ích màu Sanzo Wada */
+        .wada-bg { background-color: var(--wada-bg); }
+        .wada-primary-bg { background-color: var(--wada-primary); color: var(--wada-bg); }
+        .wada-accent-bg { background-color: var(--wada-accent); color: var(--wada-bg); }
+        .wada-accent-text { color: var(--wada-accent); }
+        .wada-surface {
+            background-color: color-mix(in srgb, var(--wada-surface) 78%, var(--wada-bg));
+            border-color: var(--wada-border);
+        }
+        .wada-border { border-color: var(--wada-border); }
+
+        /* Khung lưới vuông co giãn thông minh trên mọi màn hình Mobile & Desktop */
+        .board-square {
+            width: min(92vw, 52dvh, 450px);
+            height: min(92vw, 52dvh, 450px);
+        }
+
+        @media (min-height: 760px) {
+            .board-square {
+                width: min(92vw, 56dvh, 480px);
+                height: min(92vw, 56dvh, 480px);
+            }
+        }
+
+        /* Ô lưới Schulte */
+        #schulte-grid {
+            contain: layout style;
+        }
+
+        .schulte-cell {
+            background-color: color-mix(in srgb, var(--wada-surface) 88%, var(--wada-bg));
+            border: 1.5px solid var(--wada-border);
+            color: var(--wada-primary);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            line-height: 1;
+            cursor: pointer;
+            touch-action: manipulation;
+            contain: layout style paint;
+            will-change: transform;
+            transition: transform 75ms ease, background-color 110ms ease, opacity 140ms ease, border-color 110ms ease;
+            box-shadow: 0 2px 0 rgba(29, 53, 87, 0.08);
+        }
+
+        .schulte-cell:active {
+            transform: scale(0.93);
+        }
+
+        /* Chế độ Gorbov 2 màu */
+        .schulte-cell.gorbov-primary {
+            background-color: var(--wada-primary);
+            color: var(--wada-bg);
+            border-color: var(--wada-primary);
+        }
+
+        .schulte-cell.gorbov-accent {
+            background-color: var(--wada-accent);
+            color: var(--wada-bg);
+            border-color: var(--wada-accent);
+        }
+
+        /* Ô đã hoàn thành (làm mờ) */
+        .schulte-cell.solved-dim {
+            opacity: 0.16;
+            background-color: var(--wada-muted) !important;
+            border-color: transparent !important;
+            box-shadow: none;
+            transform: scale(0.95);
+        }
+
+        /* Rung nhẹ khi chạm sai */
+        @keyframes cellShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-4px); }
+            50% { transform: translateX(4px); }
+            75% { transform: translateX(-3px); }
+        }
+
+        .cell-error {
+            animation: cellShake 220ms ease;
+            border-color: var(--wada-accent) !important;
+            box-shadow: 0 0 0 2px rgba(217, 78, 52, 0.35) !important;
+        }
+
+        /* Nhịp thở nhẹ của chấm đỏ tâm điểm mắt */
+        @keyframes focusPulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.9; }
+            50% { transform: translate(-50%, -50%) scale(1.22); opacity: 0.65; }
+        }
+
+        .focus-dot-anim {
+            animation: focusPulse 2.4s ease-in-out infinite;
+        }
+
+        /* Hiệu ứng số đếm ngược 3 - 2 - 1 */
+        @keyframes countPop {
+            0% { transform: scale(0.65); opacity: 0.2; }
+            45% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .countdown-pop {
+            animation: countPop 350ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Thanh cuộn mỏng cho modal */
+        .thin-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+        .thin-scroll::-webkit-scrollbar-thumb {
+            background: rgba(29, 53, 87, 0.2);
+            border-radius: 999px;
+        }
